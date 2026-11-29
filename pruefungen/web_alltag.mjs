@@ -42,6 +42,7 @@ function web_alltag_starte() {
   if (!web_alltag_baue(ziel)) return web_alltag_ende();
   web_alltag_pruefe_standorte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'), ziel);
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
+  web_alltag_pruefe_seo(ziel);
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
@@ -116,6 +117,26 @@ export function web_alltag_pruefe_kacheln(startseite, liste = fehler) {
   if (kf6 > cs3) liste.push('Startseite Pforzheim: Reihenfolge nicht wie Stadtseite (sofort frei zuerst).');
   if (block.includes('Teststraße 1')) liste.push('Startseite Pforzheim: dauerhaft belegte Wohnung als Kachel.');
   if (!/href="\/pforzheim\/"[^>]*>Alle Wohnungen in Pforzheim anzeigen/.test(block)) liste.push('Startseite Pforzheim: „Alle Wohnungen in Pforzheim anzeigen“ fehlt.');
+}
+
+// -----------------------------------------------------------------
+// 6. ALLTAGSFALL SEO: Sitemap mit Stadt- und Wohnungsseiten (ohne Weiterleitungen), robots.txt, JSON-LD je Wohnung
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_seo(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
+  const sitemap = lies('sitemap.xml');
+  ['/', '/pforzheim/', '/a/kf6/', '/impressum/'].forEach(u => {
+    if (!sitemap.includes(`<loc>https://a.l8street.com${u}</loc>`)) liste.push(`Sitemap: ${u} fehlt.`);
+  });
+  if (sitemap.includes('/mhlacker/')) liste.push('Sitemap enthält eine Weiterleitungs-Adresse (/mhlacker/).');
+  if (!lies('robots.txt').includes('Sitemap: https://a.l8street.com/sitemap.xml')) liste.push('robots.txt ohne Sitemap-Verweis.');
+  const treffer = lies('a/kf6/index.html').match(/<script type="application\/ld\+json">(.+?)<\/script>/);
+  let daten = null;
+  try { daten = treffer ? JSON.parse(treffer[1]) : null; } catch (e) { daten = null; }
+  if (!daten) return liste.push('Wohnungsseite /a/kf6/: JSON-LD fehlt oder ist kaputt.');
+  if (daten.address?.postalCode !== '75177' || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: Adresse falsch.');
+  if (daten.url !== 'https://a.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
+  if (daten.aggregateRating) liste.push('JSON-LD darf keine Bewertungen enthalten (fremde Quellen).');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

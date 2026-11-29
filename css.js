@@ -176,6 +176,18 @@ const SHARED_CSS = `
       margin: 0;
     }
 
+    /* STARTSEITE: freie Wohnungen je Standort als waagerecht scrollbare Reihe */
+    .kachel-reihe {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(240px, 280px);
+      gap: 1rem;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      padding-bottom: 0.5rem;
+    }
+    .kachel-reihe .apt-card { scroll-snap-align: start; }
+
     /* CLUSTER CARDS OPTIMIERUNG */
     .cluster-main-link {
       font-size: 1.25rem;

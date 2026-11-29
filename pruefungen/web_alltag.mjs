@@ -4,6 +4,9 @@
 //  1. Gleicher Ort in zwei Schreibweisen (Mühlacker / Muehlacker) ergibt EINEN Standort-Knopf, angezeigt mit Umlaut.
 //  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, aufgerundet) und den Wohnungspreis.
 //  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
+//  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
+//  5. Startseite: je Standort Überschrift „📍 Pforzheim“, darunter die freien Wohnungen als Kacheln
+//     (Reihenfolge wie Stadtseite, belegte nicht) und „Alle Wohnungen in Pforzheim anzeigen“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -16,11 +19,11 @@ const fehler = [];
 
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
 export const WEB_ALLTAG_WOHNUNGEN = [
-  { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker',
+  { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker, Niefern-Öschelbronn, Teubingen',
     internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: '', pricePerNight: 89, beds: 8, bedrooms: 4 },
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: '', pricePerNight: 89, beds: 6, bedrooms: 3 },
-  { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim',
+  { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
     internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: '', pricePerNight: 70 }
 ];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' } };
@@ -34,6 +37,7 @@ function web_alltag_starte() {
   if (!web_alltag_baue(ziel)) return web_alltag_ende();
   web_alltag_pruefe_standorte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'), ziel);
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
+  web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -71,6 +75,8 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
   const knoepfe = [...startseite.matchAll(/class="sub-region-btn">📍 ([^<]+)</g)].map(m => m[1].trim());
   if (knoepfe.some(k => /Muehlacker|Oeschel|Boeblingen/.test(k))) liste.push(`Startseite zeigt noch Ersatz-Schreibweise: ${knoepfe.join(', ')}`);
   if (!knoepfe.includes('Mühlacker')) liste.push(`Standort-Knopf „Mühlacker“ fehlt: ${knoepfe.join(', ')}`);
+  ['Niefern', 'Teubingen'].filter(k => knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ sollte unter dem richtigen Ort laufen.`));
+  ['Niefern-Öschelbronn', 'Tübingen'].filter(k => !knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ fehlt.`));
   if (ziel && fs.existsSync(path.join(ziel, 'mhlacker'))) liste.push('Kaputte Stadtseite /mhlacker/ wird noch gebaut.');
   const stadtseite = ziel ? path.join(ziel, 'muehlacker', 'index.html') : '';
   if (ziel && !fs.existsSync(stadtseite)) return liste.push('Stadtseite /muehlacker/ fehlt.');
@@ -88,6 +94,19 @@ export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
   if (!text.includes('Ganze Wohnung ab 89 € / Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € / Nacht“ fehlt.');
   if (!text.includes('ab 70 € / Nacht')) liste.push('Wohnung ohne Bettenzahl: alte Anzeige „ab 70 € / Nacht“ fehlt.');
   if (/ab 70 € pro Person/.test(text)) liste.push('Wohnung ohne Bettenzahl zeigt geratenen Preis pro Person.');
+}
+
+// -----------------------------------------------------------------
+// 5. ALLTAGSFALL STARTSEITE: freie Wohnungen als Kacheln je Standort
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_kacheln(startseite, liste = fehler) {
+  const block = startseite.split('class="cluster-card"').find(b => b.includes('cluster-main-link">📍 Pforzheim<'));
+  if (!block) return liste.push('Startseite: Standort mit Überschrift „📍 Pforzheim“ fehlt.');
+  const kf6 = block.indexOf('Bertholdstraße 19'), cs3 = block.indexOf('Calwer Straße 112');
+  if (kf6 < 0 || cs3 < 0) liste.push('Startseite Pforzheim: Kacheln der freien Wohnungen KF6/CS3 fehlen.');
+  if (kf6 > cs3) liste.push('Startseite Pforzheim: Reihenfolge nicht wie Stadtseite (sofort frei zuerst).');
+  if (block.includes('Teststraße 1')) liste.push('Startseite Pforzheim: dauerhaft belegte Wohnung als Kachel.');
+  if (!/href="\/pforzheim\/"[^>]*>Alle Wohnungen in Pforzheim anzeigen/.test(block)) liste.push('Startseite Pforzheim: „Alle Wohnungen in Pforzheim anzeigen“ fehlt.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

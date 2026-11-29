@@ -4,6 +4,7 @@ function renderApartmentHtml({
   bedrooms,
   beds,
   price,
+  proPerson,
   description,
   aptCode,
   galleryItemsHtml,
@@ -65,6 +66,7 @@ function renderApartmentHtml({
         <div>
           <article style="background: var(--pico-card-background-color); border: 1px solid var(--pico-border-color); padding: 1.2rem; border-radius: 12px;">
             <h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">${price} € pro Nacht</h3>
+            ${proPerson ? `<p style="font-weight: 600; margin-bottom: 0.2rem;">= ab ${proPerson} € pro Person/Nacht (bei ${beds} Personen)</p>` : ''}
             <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">gesamt für alle Personen<br><small>(unabhängig von Anzahl der Personen)</small></p>
             <hr style="margin: 1rem 0;">
             <strong>Kontakt</strong><br>

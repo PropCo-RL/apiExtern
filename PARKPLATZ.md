@@ -2,11 +2,13 @@
 
 Ideen, bewusst noch nicht umgesetzt (Inhaber 29.11.: erst nach 1–2 Wochen angehen). Nach jeder Umsetzung: Handy-Screenshots prüfen, ob alles sauber aussieht.
 
-1. Doppelte Standort-Schreibweisen entfernen (Mühlacker/Muehlacker, Böblingen/Boeblingen …): ä/ö/ü/ß als ae/oe/ue/ss werten, Anzeige mit Umlaut; vorher prüfen, ob Ads-Sitelinks auf wegfallende Stadtseiten zeigen.
-2. Preis pro Person zeigen: ohne bekannte Personenzahl als „ab X € pro Person/Nacht bei voller Belegung“ (Nachtpreis ÷ Betten); sobald im Formular Personen eingegeben sind, den echten Preis pro Person zeigen.
 3. WhatsApp- und Anruf-Knopf auf dem Handy dauerhaft unten sichtbar.
 4. Gesamtpreis schon in Schritt 1 des Buchungsformulars zeigen, sobald Daten und Personen eingegeben sind.
 5. Standortliste auf der Startseite kürzen (Ortssuche oder Karte), Wohnungen weiter nach oben.
 6. „Abrechnungszyklus“ aus Schritt 1 nach hinten verschieben.
 7. Bestes Foto zuerst (z. B. Schlafzimmer statt Flur).
 8. Kaputter Standort-Knopf „St.“ (Mannheim) und Schreibweise „Stuttgart-Sued“.
+9. Hinweis: `home_s_karte_mitSpezialCss` und `home_s_bewertung_mitSpezialCss` haben keine Endung .html – die Karte wird daher nicht geladen.
+10. Hinweis: generate.js hat über 500 Zeilen (Richtwert 350) – bei nächster größerer Änderung aufteilen.
+
+Erledigt 29.11.: doppelte Standort-Schreibweisen, Preis pro Person (Nachtpreis ÷ echte Bettenzahl).

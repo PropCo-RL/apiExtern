@@ -1,7 +1,7 @@
 // Goldene Fälle für gads_api.mjs (reine Logik, ohne Netzwerk)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen } from './gads_api.mjs';
+import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
   const z = gads_baue_berichtszeilen([
@@ -21,4 +21,14 @@ test('Sitelinks: nur fehlende anlegen, je Sitelink Asset + Verknüpfung', () => 
   assert.equal(ops[0].assetOperation.create.sitelinkAsset.linkText, 'Wohnungen in Karlsruhe');
   assert.equal(ops[0].assetOperation.create.resourceName, ops[1].campaignAssetOperation.create.asset);
   assert.equal(ops[1].campaignAssetOperation.create.fieldType, 'SITELINK');
+});
+
+test('Bewertungs-Titel: anhängen, Pins behalten, nicht doppelt, max. 15, Länge <= 30', () => {
+  const op = gads_baue_titel_operation({ id: '1', responsiveSearchAd: { headlines: [{ text: 'A', pinnedField: 'HEADLINE_1' }, { text: 'B' }] } });
+  const h = op.adOperation.update.responsiveSearchAd.headlines;
+  assert.deepEqual(h, [{ text: 'A', pinnedField: 'HEADLINE_1' }, { text: 'B' }, { text: '4,4/5 aus über 600 Bewertungen' }]);
+  assert.equal(op.adOperation.updateMask, 'responsive_search_ad.headlines');
+  assert.ok(h[2].text.length <= 30);
+  assert.equal(gads_baue_titel_operation({ id: '1', responsiveSearchAd: { headlines: h } }), null);
+  assert.equal(gads_baue_titel_operation({ id: '1', responsiveSearchAd: { headlines: Array.from({ length: 15 }, (_, i) => ({ text: 'T' + i })) } }), null);
 });

@@ -2,6 +2,7 @@
 // GADS API – eigener Zugang zur Google Ads API (ersetzt Adspirer)
 // Aufruf: node gads_api.mjs bericht    -> Kosten/Klicks/Conversions je Tag + Anzeigengruppe (30 Tage) nach BigQuery
 //         node gads_api.mjs sitelinks  -> Stadt-Sitelinks (Pforzheim, Karlsruhe) anlegen, falls noch nicht vorhanden
+//         node gads_api.mjs titel      -> Bewertungs-Titel „4,4/5 aus über 600 Bewertungen“ in beide Anzeigen
 // Zugang: Dienstkonto (Secret GAPPSCRIPT_SA_CREDENTIALS_WRITE bzw. GCP_SA_KEY, in Google Ads als Nutzer „Standard“)
 //         + Developer-Token (Secret G_ADS_KEY). Ziel BigQuery: google_ads.kosten_taeglich (EU)
 // Lauf: .github/workflows/gads.yml (täglich Bericht; Sitelinks nur von Hand)
@@ -18,7 +19,13 @@ export const GADS = {
     { linkText: 'Wohnungen in Karlsruhe', url: 'https://a.l8street.com/karlsruhe/' }
   ],
   SITELINK_TEXT1: 'Alle freien Monteurwohnungen',
-  SITELINK_TEXT2: 'Verfügbarkeit live prüfen'
+  SITELINK_TEXT2: 'Verfügbarkeit live prüfen',
+  // Bewertungs-Titel (Inhaber 29.11.): muss auf der Zielseite belegt sein (Elfsight 4,4 / 639), ohne Sternsymbol
+  BEWERTUNG_TITEL: '4,4/5 aus über 600 Bewertungen',
+  ANZEIGEN: [
+    { anzeigengruppe: '192140250216', anzeige: '792916672225' }, // Pforzheim
+    { anzeigengruppe: '199423026181', anzeige: '833052975533' } // Karlsruhe
+  ]
 };
 
 // -----------------------------------------------------------------
@@ -30,6 +37,7 @@ export async function gads_starte_lauf(aktion) {
   }
   const token = await gads_hole_token();
   if (aktion === 'sitelinks') return gads_lege_sitelinks_an(token);
+  if (aktion === 'titel') return gads_ergaenze_bewertungstitel(token);
   return gads_schreibe_bericht(token);
 }
 
@@ -169,6 +177,33 @@ export function gads_baue_sitelink_operationen(vorhandeneTexte) {
         asset, fieldType: 'SITELINK' } } }
     ];
   });
+}
+
+// -----------------------------------------------------------------
+// 5. BEWERTUNGS-TITEL IN DIE ANZEIGEN (einmalig, nur wo er fehlt)
+// -----------------------------------------------------------------
+async function gads_ergaenze_bewertungstitel(token) {
+  const ids = GADS.ANZEIGEN.map(a => a.anzeige).join(', ');
+  const ergebnisse = await gads_frage_ab(token, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines
+    FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
+  const operationen = ergebnisse.map(r => gads_baue_titel_operation(r.adGroupAd?.ad)).filter(Boolean);
+  if (operationen.length === 0) {
+    console.log('Google Ads: Bewertungs-Titel ist schon in allen Anzeigen (oder kein Platz) – nichts zu tun.');
+    return;
+  }
+  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
+    { 'developer-token': process.env.G_ADS_KEY });
+  console.log(`Google Ads: Bewertungs-Titel in ${operationen.length} Anzeige(n) ergänzt (wird von Google geprüft).`);
+}
+
+// Anzeige -> Update-Operation mit angehängtem Titel; null wenn schon vorhanden oder 15 Titel voll (reine Logik, getestet)
+export function gads_baue_titel_operation(anzeige) {
+  const titel = anzeige?.responsiveSearchAd?.headlines || [];
+  if (!anzeige?.id || titel.length >= 15 || titel.some(t => t.text === GADS.BEWERTUNG_TITEL)) return null;
+  const neu = titel.map(t => (t.pinnedField ? { text: t.text, pinnedField: t.pinnedField } : { text: t.text }));
+  neu.push({ text: GADS.BEWERTUNG_TITEL });
+  return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`,
+    responsiveSearchAd: { headlines: neu } }, updateMask: 'responsive_search_ad.headlines' } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

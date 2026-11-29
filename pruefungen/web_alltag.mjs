@@ -18,7 +18,7 @@ const fehler = [];
 export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker',
     internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: '', pricePerNight: 89, beds: 8, bedrooms: 4 },
-  { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Niefern',
+  { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: '', pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim',
     internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: '', pricePerNight: 70 }
@@ -72,7 +72,10 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
   if (knoepfe.some(k => /Muehlacker|Oeschel|Boeblingen/.test(k))) liste.push(`Startseite zeigt noch Ersatz-Schreibweise: ${knoepfe.join(', ')}`);
   if (!knoepfe.includes('Mühlacker')) liste.push(`Standort-Knopf „Mühlacker“ fehlt: ${knoepfe.join(', ')}`);
   if (ziel && fs.existsSync(path.join(ziel, 'mhlacker'))) liste.push('Kaputte Stadtseite /mhlacker/ wird noch gebaut.');
-  if (ziel && !fs.existsSync(path.join(ziel, 'muehlacker', 'index.html'))) liste.push('Stadtseite /muehlacker/ fehlt.');
+  const stadtseite = ziel ? path.join(ziel, 'muehlacker', 'index.html') : '';
+  if (ziel && !fs.existsSync(stadtseite)) return liste.push('Stadtseite /muehlacker/ fehlt.');
+  const treffer = ziel ? (fs.readFileSync(stadtseite, 'utf8').match(/Calwer Straße 112/g) || []).length : 1;
+  if (treffer !== 1) liste.push(`Wohnung mit beiden Schreibweisen steht ${treffer}× auf /muehlacker/ (erwartet 1×).`);
 }
 
 // -----------------------------------------------------------------

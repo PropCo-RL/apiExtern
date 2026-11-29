@@ -88,7 +88,8 @@ async function screens_fotografiere(basis) {
         const hoehe = Math.min(await seite.evaluate(() => document.documentElement.scrollHeight), MAX_HOEHE);
         const datei = path.join(AUSGABE, `${name}_${geraet}.png`);
         await seite.screenshot({ path: datei, fullPage: true, clip: { x: 0, y: 0, width: viewport.width, height: hoehe } });
-        bilder.push({ name: `${name}_${geraet}`, datei });
+        const breit = await seite.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+        bilder.push({ name: `${name}_${geraet}${breit ? ' (Seite breiter als der Bildschirm – horizontales Scrollen!)' : ''}`, datei });
       }
       await seite.close();
     }

@@ -235,6 +235,7 @@ async function buildSite() {
         regionsMap[cleanKey] = { name: regName, list: [] };
       }
       regionsMap[cleanKey].name = bessererStadtName(regionsMap[cleanKey].name, regName);
+      if (regionsMap[cleanKey].list.some(item => item.apt === apt)) return; // gleiche Wohnung, zweite Schreibweise
 
       regionsMap[cleanKey].list.push({
         apt: apt,

@@ -13,3 +13,5 @@ Ideen, bewusst noch nicht umgesetzt (Inhaber 29.11.: erst nach 1–2 Wochen ange
 Erledigt 29.11.: doppelte Standort-Schreibweisen, Preis pro Person (Nachtpreis ÷ echte Bettenzahl).
 Erledigt 29.11. (2): Kurzformen/Tippfehler der Standorte (Niefern, Teubingen, Vaihingen, St./St. Leon Rot, Stuttgart-Sued) zusammengeführt; Startseite mit „📍 Ort“ und bis zu 5 freien Wohnungen als Kacheln.
 11. Google-Ads-Zielseiten (Stadtseiten): Anruf-/WhatsApp-Knopf dauerhaft sichtbar, kurzer Ortstext (Lage, Anfahrt, Firmen in der Nähe) und 3–4 FAQ (Mindestdauer, Rechnung, Parken) – erst nach Messung der Anfragen je Stadt.
+12. Hinweis (Copilot #20): `seoFuegeEin` nutzt `String.replace` – ein `$&`/`$'` im Wohnungstitel würde das JSON-LD verfälschen; Ersetzungsfunktion verwenden.
+13. Hinweis (Copilot #20): Sitemap-Pfade werden nicht URL-kodiert – Sonderzeichen wie `&` oder `#` im Ordnernamen ergäben ungültige Einträge.

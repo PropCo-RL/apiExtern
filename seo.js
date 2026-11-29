@@ -13,8 +13,8 @@ const SEO = {
   ANBIETER: 'L8 Street GmbH'
 };
 
-// Wohnung -> <script type="application/ld+json"> (LodgingBusiness); anonyme Wohnungen nur mit Ort, ohne Straße
-function seoWohnungJsonLd({ title, pfad, city, displayAddress, isAnonymous, price, beds, bedrooms, images }) {
+// Wohnung -> <script type="application/ld+json"> (LodgingBusiness); immer nur Ort, nie Straße/PLZ (Inhaber 29.11.: Schutz vor Nachbarn)
+function seoWohnungJsonLd({ title, pfad, city, price, beds, bedrooms, images }) {
   const daten = {
     '@context': 'https://schema.org',
     '@type': 'LodgingBusiness',
@@ -22,21 +22,13 @@ function seoWohnungJsonLd({ title, pfad, city, displayAddress, isAnonymous, pric
     url: `${SEO.BASIS}/${pfad}/`, // gleicher Pfad wie Seite und Sitemap
     telephone: SEO.TELEFON,
     brand: { '@type': 'Organization', name: SEO.ANBIETER },
-    address: seoAdresse(city, displayAddress, isAnonymous),
+    address: { '@type': 'PostalAddress', addressLocality: city || undefined, addressCountry: 'DE' },
     priceRange: price ? `ab ${price} € pro Nacht` : undefined,
     numberOfRooms: Number(bedrooms) || undefined,
     image: (images || []).slice(0, 3),
     description: `Monteurwohnung in ${city || 'der Region'}${beds ? ` mit ${beds} Betten` : ''}.` // nur Angaben aus dem Sheet
   };
   return `<script type="application/ld+json">${JSON.stringify(daten).replace(/</g, '\\u003c')}</script>`;
-}
-
-// „Straße Nr, PLZ Ort“ -> PostalAddress; unklar -> nur Ort
-function seoAdresse(city, displayAddress, isAnonymous) {
-  const adresse = { '@type': 'PostalAddress', addressLocality: city || undefined, addressCountry: 'DE' };
-  const treffer = !isAnonymous && String(displayAddress || '').replace(/<[^>]*>/g, '').match(/^(.+?),\s*(\d{5})\s+(.+)$/);
-  if (treffer) Object.assign(adresse, { streetAddress: treffer[1].trim(), postalCode: treffer[2], addressLocality: treffer[3].trim() });
-  return adresse;
 }
 
 // JSON-LD vor </head> einsetzen

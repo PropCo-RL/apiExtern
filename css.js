@@ -187,6 +187,9 @@ const SHARED_CSS = `
       padding-bottom: 0.5rem;
     }
     .kachel-reihe .apt-card { scroll-snap-align: start; }
+    @media (min-width: 768px) {
+      .kachel-reihe { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); overflow-x: visible; }
+    }
 
     /* CLUSTER CARDS OPTIMIERUNG */
     .cluster-main-link {

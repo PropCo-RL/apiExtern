@@ -17,14 +17,17 @@ import { execFileSync } from 'node:child_process';
 const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const fehler = [];
 
+// Echte Fotos (öffentliche Bild-Links der Website), damit die Screenshots wie live aussehen
+const FOTOS = ["https://lh3.googleusercontent.com/d/13JNAlcBwMUorsIO9-NFWfoxTwkWKGk1r", "https://lh3.googleusercontent.com/d/17gS4bbLq9IM6Z-rgeGyI8NkdsROUC56p", "https://lh3.googleusercontent.com/d/19PJex1JaQbwSnnp3jAPSw5bOlrZJBCSh", "https://lh3.googleusercontent.com/d/19oPkAVErp0jWnb4yvvAvihD0O8r5oBTZ", "https://lh3.googleusercontent.com/d/1CezOr7y_tpOranOs0T-I_IHFXm4WjlBE", "https://lh3.googleusercontent.com/d/1DMafyadXXzNn-wNVm8E5h0cIkfjQfETJ"];
+
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
 export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker, Niefern-Öschelbronn, Teubingen',
-    internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: '', pricePerNight: 89, beds: 8, bedrooms: 4 },
+    internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4 },
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
-    internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: '', pricePerNight: 89, beds: 6, bedrooms: 3 },
+    internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
-    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: '', pricePerNight: 70 }
+    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 }
 ];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' } };
 

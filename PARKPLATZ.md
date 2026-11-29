@@ -7,8 +7,9 @@ Ideen, bewusst noch nicht umgesetzt (Inhaber 29.11.: erst nach 1–2 Wochen ange
 5. Standortliste auf der Startseite kürzen (Ortssuche oder Karte), Wohnungen weiter nach oben.
 6. „Abrechnungszyklus“ aus Schritt 1 nach hinten verschieben.
 7. Bestes Foto zuerst (z. B. Schlafzimmer statt Flur).
-8. Kaputter Standort-Knopf „St.“ (Mannheim) und Schreibweise „Stuttgart-Sued“.
 9. Hinweis: `home_s_karte_mitSpezialCss` und `home_s_bewertung_mitSpezialCss` haben keine Endung .html – die Karte wird daher nicht geladen.
 10. Hinweis: generate.js hat über 500 Zeilen (Richtwert 350) – bei nächster größerer Änderung aufteilen.
 
 Erledigt 29.11.: doppelte Standort-Schreibweisen, Preis pro Person (Nachtpreis ÷ echte Bettenzahl).
+Erledigt 29.11. (2): Kurzformen/Tippfehler der Standorte (Niefern, Teubingen, Vaihingen, St./St. Leon Rot, Stuttgart-Sued) zusammengeführt; Startseite mit „📍 Ort“ und bis zu 5 freien Wohnungen als Kacheln.
+11. Google-Ads-Zielseiten (Stadtseiten): Anruf-/WhatsApp-Knopf dauerhaft sichtbar, kurzer Ortstext (Lage, Anfahrt, Firmen in der Nähe) und 3–4 FAQ (Mindestdauer, Rechnung, Parken) – erst nach Messung der Anfragen je Stadt.

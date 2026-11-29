@@ -93,24 +93,40 @@ function parseImages(rawImages) {
   return images;
 }
 
+// Kurzformen/Tippfehler aus dem Sheet -> richtiger Ort (Schlüssel wie stadtSchluessel)
+const STANDORT_ALIAS = {
+  niefern: 'Niefern-Öschelbronn',
+  teubingen: 'Tübingen',
+  vaihingen: 'Vaihingen an der Enz',
+  st: 'St. Leon-Rot',
+  stleonrot: 'St. Leon-Rot',
+  sanktleonrot: 'St. Leon-Rot',
+  stuttgartsued: 'Stuttgart-Süd'
+};
+
+function standortName(name) {
+  return STANDORT_ALIAS[stadtSchluessel(name)] || String(name).trim();
+}
+
 function parseApartmentRegions(apt) {
   const rawW = apt.regions || apt.city || "";
-  if (!rawW) return { mainRegion: "", regionList: [] };
+  if (!rawW) return { mainRegion: "", regionList: [], rohNamen: [] };
 
   let mainRegion = "";
   const bracketMatch = rawW.match(/\(([^)]+)\)/);
   if (bracketMatch) {
-    mainRegion = bracketMatch[1].trim();
+    mainRegion = standortName(bracketMatch[1]);
   }
 
   const cleanStr = rawW.replace(/[()]/g, '');
-  const parts = cleanStr.split(',').map(s => s.trim()).filter(Boolean);
+  const parts = cleanStr.split(',').map(s => s.trim()).filter(Boolean).map(standortName);
 
   if (!mainRegion && parts.length > 0) {
     mainRegion = parts[0];
   }
 
-  return { mainRegion, regionList: parts };
+  const rohNamen = cleanStr.split(',').map(s => s.trim()).filter(Boolean);
+  return { mainRegion, regionList: parts, rohNamen };
 }
 
 // Ort -> Schlüssel/URL: Umlaute wie ae/oe/ue/ss, damit „Mühlacker“ und „Muehlacker“ ein Standort sind
@@ -126,12 +142,96 @@ function bessererStadtName(bisher, neu) {
   return /[äöüß]/i.test(neu) && !/[äöüß]/i.test(bisher) ? neu : bisher;
 }
 
-// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (aufgerundet); ohne Bettenzahl im Sheet leer (nicht raten)
+// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (auf den Cent aufgerundet, z. B. „14,84“); ohne Bettenzahl im Sheet leer (nicht raten)
 function preisProPerson(apt, price) {
   const betten = Number(apt.beds || apt.Betten);
   const preis = Number(String(price).replace(',', '.'));
   if (!(betten >= 2) || !(preis > 0)) return '';
-  return String(Math.ceil(preis / betten));
+  const cent = Math.ceil(Math.round(preis * 100) / betten);
+  return (cent / 100).toFixed(2).replace('.', ',');
+}
+
+// Eine Wohnungskachel (Stadtseite und Startseite)
+function wohnungsKarteHtml(apt, info, ortName, index) {
+  const title = apt.title || apt.Title || 'Monteurwohnung';
+  const bedrooms = apt.bedrooms || apt.Schlafzimmer || 1;
+  const beds = apt.beds || apt.Betten || 1;
+  const price = apt.pricePerNight || apt.Preis || '49';
+  const proPerson = preisProPerson(apt, price);
+  const preisHtml = proPerson
+    ? `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.1rem;">ab ${proPerson} € <small>pro Person/Nacht</small></p>
+            <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.8rem;">Ganze Wohnung ab ${price} € / Nacht</p>`
+    : `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.8rem;">ab ${price} € <small>/ Nacht</small></p>`;
+  const cleanPath = (apt.Apartment || apt.apartmentPath || apt.apartment || '').toString().replace(/^\/+|\/+$/g, '').trim();
+  const addressDisplay = apt.isAnonymous
+    ? `${apt.city || ortName} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`
+    : apt.displayAddress;
+  const firstImg = optimizeImageUrl(parseImages(apt.images)[0], 600);
+  const loadingAttr = index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
+  const badgeHtml = info.isDirectlyAvailable ? `<span class="badge badge-success">Sofort verfügbar</span>`
+    : info.availableFromDate ? `<span class="badge badge-warning">Frei ab: ${info.availableFromDate}</span>`
+    : `<span class="badge badge-danger">Dauerhaft belegt</span>`;
+
+  return `
+        <article class="apt-card">
+          <img src="${firstImg}" alt="${title}" ${loadingAttr} onerror="this.onerror=null;this.src='https://via.placeholder.com/600x400?text=Bild+nicht+verf%C3%BCgbar';">
+          <div class="apt-card-content">
+            <div>
+              ${badgeHtml}
+              <h4 style="margin-bottom:0.2rem;">${title}</h4>
+              <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.5rem;">${addressDisplay}</p>
+            </div>
+            <p style="font-size:0.85rem; margin:0.5rem 0;">${beds} Betten | ${bedrooms} Zimmer</p>
+            ${preisHtml}
+            <a href="/${cleanPath}/" role="button" style="padding:0.5rem; font-size:0.9rem; text-align:center;">Details & Buchen</a>
+          </div>
+        </article>
+      `;
+}
+
+// Startseite: die ersten freien Wohnungen eines Standorts (Reihenfolge wie Stadtseite) als Kachelreihe
+function startseiteKachelnHtml(region, availMap) {
+  if (!region) return '';
+  const frei = region.list.filter(item => {
+    const info = availMap[item.apt.internalTitle] || {};
+    return info.isDirectlyAvailable || info.availableFromDate;
+  }).slice(0, 5);
+  if (frei.length === 0) return '';
+  return `<div class="kachel-reihe">${frei.map(item => wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, region.name, 1)).join('')}</div>`;
+}
+
+// Frühere Adressen (vor Umlaut-/Kurzform-Bereinigung, z. B. /mhlacker/, /niefern/) -> neue Stadtseite
+function merkeAlteAdressen(rohNamen, alteAdressen) {
+  rohNamen.forEach(roh => {
+    const alt = roh.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+    const neu = stadtSchluessel(standortName(roh));
+    if (alt && neu && alt !== neu) alteAdressen[alt] = neu;
+  });
+}
+
+// Weiterleitungsseite, damit alte Links und Lesezeichen nicht ins Leere laufen
+function schreibeWeiterleitung(alt, neu, ortName) {
+  const dir = path.join(process.cwd(), alt);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="0; url=/${neu}/">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://a.l8street.com/${neu}/">
+  <title>Monteurwohnungen in ${ortName} | L8 Street</title>
+  ${FAVICON_HTML}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
+  <style>${SHARED_CSS}</style>
+</head>
+<body>
+  ${HEADER_HTML}
+  <main class="container"><p>Weiter zu <a href="/${neu}/">Monteurwohnungen in ${ortName}</a> …</p></main>
+  ${FOOTER_HTML}
+</body>
+</html>`);
 }
 
 function parseGermanDateStr(dateStr) {
@@ -212,10 +312,12 @@ async function buildSite() {
   // 2. REGIONEN-LANDINGPAGES GENERIEREN (Favicon-Stelle 2)
   const regionsMap = {};
   const clustersMap = {};
+  const alteAdressen = {};
   const mapMarkers = [];
 
   apartments.forEach(apt => {
-    const { mainRegion, regionList } = parseApartmentRegions(apt);
+    const { mainRegion, regionList, rohNamen } = parseApartmentRegions(apt);
+    merkeAlteAdressen(rohNamen, alteAdressen);
     if (regionList.length === 0) return;
 
     const cleanMainKey = mainRegion ? stadtSchluessel(mainRegion) : '';
@@ -284,54 +386,7 @@ async function buildSite() {
 
     let cardsHtml = '';
     regionData.list.forEach((item, index) => {
-      const apt = item.apt;
-      const title = apt.title || apt.Title || 'Monteurwohnung';
-      
-      const bedrooms = apt.bedrooms || apt.Schlafzimmer || 1;
-      const beds = apt.beds || apt.Betten || 1;
-      const price = apt.pricePerNight || apt.Preis || '49';
-      const proPerson = preisProPerson(apt, price);
-      const preisHtml = proPerson
-        ? `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.1rem;">ab ${proPerson} € <small>pro Person/Nacht</small></p>
-            <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.8rem;">Ganze Wohnung ab ${price} € / Nacht</p>`
-        : `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.8rem;">ab ${price} € <small>/ Nacht</small></p>`;
-      const rawPath = apt.Apartment || apt.apartmentPath || apt.apartment || '';
-      const cleanPath = rawPath.toString().replace(/^\/+|\/+$/g, '').trim();
-
-      const addressDisplay = apt.isAnonymous 
-        ? `${apt.city || regionData.name} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`
-        : apt.displayAddress;
-
-      const images = parseImages(apt.images);
-      const firstImg = optimizeImageUrl(images[0], 600);
-      const loadingAttr = index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
-
-      let badgeHtml = '';
-      const info = availMap[apt.internalTitle] || {};
-      
-      if (info.isDirectlyAvailable) {
-        badgeHtml = `<span class="badge badge-success">Sofort verfügbar</span>`;
-      } else if (info.availableFromDate) {
-        badgeHtml = `<span class="badge badge-warning">Frei ab: ${info.availableFromDate}</span>`;
-      } else {
-        badgeHtml = `<span class="badge badge-danger">Dauerhaft belegt</span>`;
-      }
-
-      cardsHtml += `
-        <article class="apt-card">
-          <img src="${firstImg}" alt="${title}" ${loadingAttr} onerror="this.onerror=null;this.src='https://via.placeholder.com/600x400?text=Bild+nicht+verf%C3%BCgbar';">
-          <div class="apt-card-content">
-            <div>
-              ${badgeHtml}
-              <h4 style="margin-bottom:0.2rem;">${title}</h4>
-              <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.5rem;">${addressDisplay}</p>
-            </div>
-            <p style="font-size:0.85rem; margin:0.5rem 0;">${beds} Betten | ${bedrooms} Zimmer</p>
-            ${preisHtml}
-            <a href="/${cleanPath}/" role="button" style="padding:0.5rem; font-size:0.9rem; text-align:center;">Details & Buchen</a>
-          </div>
-        </article>
-      `;
+      cardsHtml += wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, regionData.name, index);
     });
 
     const cityHtmlContent = `<!DOCTYPE html>
@@ -369,6 +424,10 @@ async function buildSite() {
     fs.writeFileSync(path.join(regionDir, 'index.html'), cityHtmlContent);
   });
 
+  Object.entries(alteAdressen)
+    .filter(([alt, neu]) => !regionsMap[alt] && regionsMap[neu])
+    .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, regionsMap[neu].name));
+
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
   let homepageClustersHtml = '';
   Object.keys(clustersMap).sort().forEach(mainKey => {
@@ -385,9 +444,10 @@ async function buildSite() {
     homepageClustersHtml += `
       <div class="cluster-card" style="border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1.2rem; margin-bottom: 1.2rem; background: var(--pico-card-background-color);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.6rem; flex-wrap:wrap; gap:0.5rem;">
-          <a href="/${mainKey}/" class="cluster-main-link">📍 Monteurunterkünfte ${cluster.mainName}</a>
-          <a href="/${mainKey}/" role="button" class="outline" style="padding: 0.35rem 0.9rem; font-size: 0.85rem; width: auto; margin-bottom:0;">Wohnungen anzeigen →</a>
+          <a href="/${mainKey}/" class="cluster-main-link">📍 ${cluster.mainName}</a>
         </div>
+        ${startseiteKachelnHtml(regionsMap[mainKey], availMap)}
+        <a href="/${mainKey}/" role="button" class="outline" style="padding: 0.35rem 0.9rem; font-size: 0.85rem; width: auto; margin: 0.8rem 0 0;">Alle Wohnungen in ${cluster.mainName} anzeigen →</a>
         <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.8rem;">
           <span style="font-size:0.8rem; color:var(--pico-muted-color); font-weight:600;">Standorte:</span>
           <a href="/${mainKey}/" class="sub-region-btn">📍 ${cluster.mainName}</a>

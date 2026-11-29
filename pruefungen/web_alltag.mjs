@@ -2,8 +2,11 @@
 // WEB-ALLTAG – goldener Test der Website a.l8street.com mit realistischen Testdaten (kein Zugriff aufs echte Sheet)
 // Baut alle Seiten probeweise und prüft den Alltagsfall:
 //  1. Gleicher Ort in zwei Schreibweisen (Mühlacker / Muehlacker) ergibt EINEN Standort-Knopf, angezeigt mit Umlaut.
-//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, aufgerundet) und den Wohnungspreis.
+//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf den Cent aufgerundet) und den Wohnungspreis.
 //  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
+//  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
+//  5. Startseite: je Standort Überschrift „📍 Pforzheim“, darunter die freien Wohnungen als Kacheln
+//     (Reihenfolge wie Stadtseite, belegte nicht) und „Alle Wohnungen in Pforzheim anzeigen“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -14,14 +17,19 @@ import { execFileSync } from 'node:child_process';
 const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const fehler = [];
 
+// Echte Fotos (öffentliche Bild-Links der Website), damit die Screenshots wie live aussehen
+const FOTOS = ["https://lh3.googleusercontent.com/d/13JNAlcBwMUorsIO9-NFWfoxTwkWKGk1r", "https://lh3.googleusercontent.com/d/17gS4bbLq9IM6Z-rgeGyI8NkdsROUC56p", "https://lh3.googleusercontent.com/d/19PJex1JaQbwSnnp3jAPSw5bOlrZJBCSh", "https://lh3.googleusercontent.com/d/19oPkAVErp0jWnb4yvvAvihD0O8r5oBTZ", "https://lh3.googleusercontent.com/d/1CezOr7y_tpOranOs0T-I_IHFXm4WjlBE", "https://lh3.googleusercontent.com/d/1DMafyadXXzNn-wNVm8E5h0cIkfjQfETJ"];
+
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
 export const WEB_ALLTAG_WOHNUNGEN = [
-  { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker',
-    internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: '', pricePerNight: 89, beds: 8, bedrooms: 4 },
+  { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker, Niefern-Öschelbronn, Teubingen',
+    internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4 },
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
-    internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: '', pricePerNight: 89, beds: 6, bedrooms: 3 },
-  { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim',
-    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: '', pricePerNight: 70 }
+    internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
+  { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
+    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 },
+  // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
+  { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' } };
 
@@ -34,6 +42,7 @@ function web_alltag_starte() {
   if (!web_alltag_baue(ziel)) return web_alltag_ende();
   web_alltag_pruefe_standorte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'), ziel);
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
+  web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -71,7 +80,13 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
   const knoepfe = [...startseite.matchAll(/class="sub-region-btn">📍 ([^<]+)</g)].map(m => m[1].trim());
   if (knoepfe.some(k => /Muehlacker|Oeschel|Boeblingen/.test(k))) liste.push(`Startseite zeigt noch Ersatz-Schreibweise: ${knoepfe.join(', ')}`);
   if (!knoepfe.includes('Mühlacker')) liste.push(`Standort-Knopf „Mühlacker“ fehlt: ${knoepfe.join(', ')}`);
-  if (ziel && fs.existsSync(path.join(ziel, 'mhlacker'))) liste.push('Kaputte Stadtseite /mhlacker/ wird noch gebaut.');
+  ['Niefern', 'Teubingen'].filter(k => knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ sollte unter dem richtigen Ort laufen.`));
+  ['Niefern-Öschelbronn', 'Tübingen'].filter(k => !knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ fehlt.`));
+  for (const [alt, neu] of [['mhlacker', 'muehlacker'], ['niefern', 'niefernoeschelbronn'], ['teubingen', 'tuebingen']]) {
+    const datei = ziel ? path.join(ziel, alt, 'index.html') : '';
+    const html = datei && fs.existsSync(datei) ? fs.readFileSync(datei, 'utf8') : '';
+    if (ziel && !html.includes(`http-equiv="refresh" content="0; url=/${neu}/"`)) liste.push(`Alte Adresse /${alt}/ leitet nicht auf /${neu}/ weiter.`);
+  }
   const stadtseite = ziel ? path.join(ziel, 'muehlacker', 'index.html') : '';
   if (ziel && !fs.existsSync(stadtseite)) return liste.push('Stadtseite /muehlacker/ fehlt.');
   const treffer = ziel ? (fs.readFileSync(stadtseite, 'utf8').match(/Calwer Straße 112/g) || []).length : 1;
@@ -83,11 +98,24 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
   const text = stadtseite.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  if (!text.includes('ab 12 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 12 € pro Person/Nacht“ fehlt.');
-  if (!text.includes('ab 15 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 15 € pro Person/Nacht“ fehlt.');
+  if (!text.includes('ab 11,13 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 11,13 € pro Person/Nacht“ fehlt.');
+  if (!text.includes('ab 14,84 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 14,84 € pro Person/Nacht“ fehlt.');
   if (!text.includes('Ganze Wohnung ab 89 € / Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € / Nacht“ fehlt.');
   if (!text.includes('ab 70 € / Nacht')) liste.push('Wohnung ohne Bettenzahl: alte Anzeige „ab 70 € / Nacht“ fehlt.');
   if (/ab 70 € pro Person/.test(text)) liste.push('Wohnung ohne Bettenzahl zeigt geratenen Preis pro Person.');
+}
+
+// -----------------------------------------------------------------
+// 5. ALLTAGSFALL STARTSEITE: freie Wohnungen als Kacheln je Standort
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_kacheln(startseite, liste = fehler) {
+  const block = startseite.split('class="cluster-card"').find(b => b.includes('cluster-main-link">📍 Pforzheim<'));
+  if (!block) return liste.push('Startseite: Standort mit Überschrift „📍 Pforzheim“ fehlt.');
+  const kf6 = block.indexOf('Bertholdstraße 19'), cs3 = block.indexOf('Calwer Straße 112');
+  if (kf6 < 0 || cs3 < 0) liste.push('Startseite Pforzheim: Kacheln der freien Wohnungen KF6/CS3 fehlen.');
+  if (kf6 > cs3) liste.push('Startseite Pforzheim: Reihenfolge nicht wie Stadtseite (sofort frei zuerst).');
+  if (block.includes('Teststraße 1')) liste.push('Startseite Pforzheim: dauerhaft belegte Wohnung als Kachel.');
+  if (!/href="\/pforzheim\/"[^>]*>Alle Wohnungen in Pforzheim anzeigen/.test(block)) liste.push('Startseite Pforzheim: „Alle Wohnungen in Pforzheim anzeigen“ fehlt.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

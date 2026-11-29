@@ -13,16 +13,16 @@ const CITY_COORDS = {
   'mannheim': [49.4875, 8.4660],
   'heilbronn': [49.1427, 9.2109],
   'gera': [50.8811, 12.0833],
-  'goppingen': [48.7042, 9.6521],
+  'goeppingen': [48.7042, 9.6521],
   'kaiserslautern': [49.4401, 7.7491],
   'calw': [48.7153, 8.7410],
   'besigheim': [48.9984, 9.1415],
   'badwildbad': [48.7503, 8.5511],
   'renningen': [48.7656, 8.9348],
   'reutlingen': [48.4914, 9.2043],
-  'hosbach': [50.0033, 9.2056],
-  'muhlacker': [48.9482, 8.8410],
-  'monsheim': [48.8631, 8.8639],
+  'hoesbach': [50.0033, 9.2056],
+  'muehlacker': [48.9482, 8.8410],
+  'moensheim': [48.8631, 8.8639],
   'worms': [49.6353, 8.3598],
   'ketsch': [49.3658, 8.5306],
   'ladenburg': [49.4722, 8.6083],
@@ -113,6 +113,27 @@ function parseApartmentRegions(apt) {
   return { mainRegion, regionList: parts };
 }
 
+// Ort -> Schlüssel/URL: Umlaute wie ae/oe/ue/ss, damit „Mühlacker“ und „Muehlacker“ ein Standort sind
+function stadtSchluessel(name) {
+  return String(name).toLowerCase().trim()
+    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+// Anzeige-Name je Standort: die Schreibweise mit Umlaut gewinnt
+function bessererStadtName(bisher, neu) {
+  if (!bisher) return neu;
+  return /[äöüß]/i.test(neu) && !/[äöüß]/i.test(bisher) ? neu : bisher;
+}
+
+// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (aufgerundet); ohne Bettenzahl im Sheet leer (nicht raten)
+function preisProPerson(apt, price) {
+  const betten = Number(apt.beds || apt.Betten);
+  const preis = Number(String(price).replace(',', '.'));
+  if (!(betten >= 2) || !(preis > 0)) return '';
+  return String(Math.ceil(preis / betten));
+}
+
 function parseGermanDateStr(dateStr) {
   if (!dateStr) return 9999999999999;
   const parts = dateStr.split('.');
@@ -181,7 +202,7 @@ async function buildSite() {
     });
 
     const htmlContent = renderApartmentHtml({
-      title, fullAddress, bedrooms, beds, price, description, aptCode,
+      title, fullAddress, bedrooms, beds, price, proPerson: preisProPerson(apt, price), description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML
     });
 
@@ -197,7 +218,7 @@ async function buildSite() {
     const { mainRegion, regionList } = parseApartmentRegions(apt);
     if (regionList.length === 0) return;
 
-    const cleanMainKey = mainRegion ? mainRegion.toLowerCase().trim().replace(/[^a-z0-9]/g, '') : '';
+    const cleanMainKey = mainRegion ? stadtSchluessel(mainRegion) : '';
 
     if (cleanMainKey && !clustersMap[cleanMainKey]) {
       clustersMap[cleanMainKey] = {
@@ -207,12 +228,14 @@ async function buildSite() {
     }
 
     regionList.forEach((regName, idx) => {
-      const cleanKey = regName.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+      const cleanKey = stadtSchluessel(regName);
       if (!cleanKey) return;
 
       if (!regionsMap[cleanKey]) {
         regionsMap[cleanKey] = { name: regName, list: [] };
       }
+      regionsMap[cleanKey].name = bessererStadtName(regionsMap[cleanKey].name, regName);
+      if (regionsMap[cleanKey].list.some(item => item.apt === apt)) return; // gleiche Wohnung, zweite Schreibweise
 
       regionsMap[cleanKey].list.push({
         apt: apt,
@@ -267,6 +290,11 @@ async function buildSite() {
       const bedrooms = apt.bedrooms || apt.Schlafzimmer || 1;
       const beds = apt.beds || apt.Betten || 1;
       const price = apt.pricePerNight || apt.Preis || '49';
+      const proPerson = preisProPerson(apt, price);
+      const preisHtml = proPerson
+        ? `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.1rem;">ab ${proPerson} € <small>pro Person/Nacht</small></p>
+            <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.8rem;">Ganze Wohnung ab ${price} € / Nacht</p>`
+        : `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.8rem;">ab ${price} € <small>/ Nacht</small></p>`;
       const rawPath = apt.Apartment || apt.apartmentPath || apt.apartment || '';
       const cleanPath = rawPath.toString().replace(/^\/+|\/+$/g, '').trim();
 
@@ -299,7 +327,7 @@ async function buildSite() {
               <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.5rem;">${addressDisplay}</p>
             </div>
             <p style="font-size:0.85rem; margin:0.5rem 0;">${beds} Betten | ${bedrooms} Zimmer</p>
-            <p style="font-weight:bold; margin-top:auto; margin-bottom:0.8rem;">ab ${price} € <small>/ Nacht</small></p>
+            ${preisHtml}
             <a href="/${cleanPath}/" role="button" style="padding:0.5rem; font-size:0.9rem; text-align:center;">Details & Buchen</a>
           </div>
         </article>
@@ -345,11 +373,12 @@ async function buildSite() {
   let homepageClustersHtml = '';
   Object.keys(clustersMap).sort().forEach(mainKey => {
     const cluster = clustersMap[mainKey];
+    cluster.mainName = (regionsMap[mainKey] || {}).name || cluster.mainName;
     
     let subBtnsHtml = '';
     cluster.subRegions.forEach((subName, subKey) => {
       if (subKey !== mainKey) {
-        subBtnsHtml += `<a href="/${subKey}/" class="sub-region-btn">📍 ${subName}</a>\n`;
+        subBtnsHtml += `<a href="/${subKey}/" class="sub-region-btn">📍 ${(regionsMap[subKey] || {}).name || subName}</a>\n`;
       }
     });
 

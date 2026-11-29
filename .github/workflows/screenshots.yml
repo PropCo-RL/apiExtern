@@ -1,0 +1,63 @@
+name: Screenshots + KI-Bewertung (Website)
+
+# Je PR mit Website-Änderung (Inhaber 29.11.): Probe-Bau mit Testdaten, Screenshots Desktop + Handy,
+# Claude bewertet die Darstellung. Rot bei "URTEIL: KRITISCH". Bilder als Artefakt "screenshots", Bericht als PR-Kommentar.
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'generate.js'
+      - 'apartment_template.js'
+      - 'css.js'
+      - 'header_footer.html'
+      - 'legal.html'
+      - 'home_s_*'
+      - 'pruefungen/web_alltag.mjs'
+      - 'pruefungen/55_screenshots.mjs'
+      - '.github/workflows/screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshot-pruefung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Playwright + Anthropic SDK installieren
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npx playwright install --with-deps chromium
+      - name: Screenshots + KI-Bewertung
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
+          OUT_FILE: screenshots.md
+        run: node pruefungen/55_screenshots.mjs
+      - name: Screenshots als Artefakt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.png
+      - name: Bericht als PR-Kommentar posten
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('screenshots.md') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMMER: ${{ github.event.pull_request.number }}
+        run: node pruefungen/90_pr_kommentar.js screenshots.md "<!-- ki-screenshots -->"
+      - name: Bericht in Job-Zusammenfassung
+        if: ${{ !cancelled() && hashFiles('screenshots.md') != '' }}
+        run: cat screenshots.md >> "$GITHUB_STEP_SUMMARY"

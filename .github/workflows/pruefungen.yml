@@ -23,6 +23,8 @@ jobs:
           for f in $(git ls-files '*.js' '*.mjs'); do node --check "$f"; done
       - name: Web-Regeln (Probe-Bau, Pico v2, Kopf/Fuß, Tracking)
         run: node pruefungen/web_regeln.mjs
+      - name: Alltagsfall Website (goldener Test mit Testdaten)
+        run: node pruefungen/web_alltag.mjs
       - name: Tests ads/
         working-directory: ads
         run: |

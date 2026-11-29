@@ -3,6 +3,7 @@
 // Aufruf: node gads_api.mjs bericht    -> Kosten/Klicks/Conversions je Tag + Anzeigengruppe (30 Tage) nach BigQuery
 //         node gads_api.mjs sitelinks  -> Stadt-Sitelinks (Pforzheim, Karlsruhe) anlegen, falls noch nicht vorhanden
 //         node gads_api.mjs personen   -> „ab 3 Personen“ in Anzeigen und Callouts auf „ab 2“ umstellen
+//         node gads_api.mjs texte      -> Text-Nachbesserung (GADS.TEXTE) in beiden Anzeigen
 //         node gads_api.mjs titel      -> Bewertungs-Titel „4,4/5 aus über 600 Bewertungen“ in beide Anzeigen
 // Zugang: Dienstkonto (Secret GAPPSCRIPT_SA_CREDENTIALS_WRITE bzw. GCP_SA_KEY, in Google Ads als Nutzer „Standard“)
 //         + Developer-Token (Secret G_ADS_KEY). Ziel BigQuery: google_ads.kosten_taeglich (EU)
@@ -23,6 +24,18 @@ export const GADS = {
   SITELINK_TEXT2: 'Verfügbarkeit live prüfen',
   // Bewertungs-Titel (Inhaber 29.11.): muss auf der Zielseite belegt sein (Elfsight 4,4 / 639), ohne Sternsymbol
   BEWERTUNG_TITEL: '4,4/5 aus über 600 Bewertungen',
+  // Text-Nachbesserung (Inhaber 29.11.): nur belegbare Aussagen; je Anzeige zusätzliche Titel + ersetzte Texte
+  TEXTE: {
+    '792916672225': { // Pforzheim
+      titel: ['Anfrage per WhatsApp'],
+      ersetze: { 'Ab €14 Monteurzimmer direkt vom Eigentümer':
+        'Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.' }
+    },
+    '833052975533': { // Karlsruhe
+      titel: ['Anfrage per WhatsApp', 'Self-Check-in mit Türcode'],
+      ersetze: {}
+    }
+  },
   ANZEIGEN: [
     { anzeigengruppe: '192140250216', anzeige: '792916672225' }, // Pforzheim
     { anzeigengruppe: '199423026181', anzeige: '833052975533' } // Karlsruhe
@@ -40,6 +53,7 @@ export async function gads_starte_lauf(aktion) {
   if (aktion === 'sitelinks') return gads_lege_sitelinks_an(token);
   if (aktion === 'titel') return gads_ergaenze_bewertungstitel(token);
   if (aktion === 'personen') return gads_stelle_personen_um(token);
+  if (aktion === 'texte') return gads_bessere_texte_nach(token);
   return gads_schreibe_bericht(token);
 }
 
@@ -263,6 +277,43 @@ export function gads_baue_callout_operationen(callouts) {
       { campaignAssetOperation: { remove: c.link } }
     ];
   });
+}
+
+// -----------------------------------------------------------------
+// 7. TEXT-NACHBESSERUNG (einmalig, nur was fehlt)
+// -----------------------------------------------------------------
+async function gads_bessere_texte_nach(token) {
+  const ids = Object.keys(GADS.TEXTE).join(', ');
+  const anzeigen = await gads_frage_ab(token, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
+    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
+  const operationen = anzeigen.map(r => gads_baue_texte_operation(r.adGroupAd?.ad, GADS.TEXTE[r.adGroupAd?.ad?.id])).filter(Boolean);
+  if (operationen.length === 0) {
+    console.log('Google Ads: Texte sind schon nachgebessert – nichts zu tun.');
+    return;
+  }
+  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
+    { 'developer-token': process.env.G_ADS_KEY });
+  console.log(`Google Ads: Texte in ${operationen.length} Anzeige(n) nachgebessert (wird von Google geprüft).`);
+}
+
+// Anzeige + Vorgabe -> Update (fehlende Titel anhängen bis 15, Texte ersetzen); null wenn nichts zu tun (reine Logik, getestet)
+export function gads_baue_texte_operation(anzeige, vorgabe) {
+  const rsa = anzeige?.responsiveSearchAd;
+  if (!anzeige?.id || !rsa || !vorgabe) return null;
+  const kopie = (t) => (t.pinnedField ? { text: t.text, pinnedField: t.pinnedField } : { text: t.text });
+  const titel = (rsa.headlines || []).map(kopie);
+  for (const neu of vorgabe.titel || []) {
+    if (titel.length < 15 && neu.length <= 30 && !titel.some(t => t.text === neu)) titel.push({ text: neu });
+  }
+  const texte = (rsa.descriptions || []).map(t => {
+    const ersatz = (vorgabe.ersetze || {})[t.text];
+    return ersatz && ersatz.length <= 90 ? { ...kopie(t), text: ersatz } : kopie(t);
+  });
+  const geaendert = titel.length !== (rsa.headlines || []).length || texte.some((t, i) => t.text !== rsa.descriptions[i].text);
+  if (!geaendert) return null;
+  return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`,
+    responsiveSearchAd: { headlines: titel, descriptions: texte } },
+  updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions' } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

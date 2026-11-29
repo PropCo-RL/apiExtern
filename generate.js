@@ -142,12 +142,13 @@ function bessererStadtName(bisher, neu) {
   return /[äöüß]/i.test(neu) && !/[äöüß]/i.test(bisher) ? neu : bisher;
 }
 
-// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (aufgerundet); ohne Bettenzahl im Sheet leer (nicht raten)
+// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (auf den Cent aufgerundet, z. B. „14,84“); ohne Bettenzahl im Sheet leer (nicht raten)
 function preisProPerson(apt, price) {
   const betten = Number(apt.beds || apt.Betten);
   const preis = Number(String(price).replace(',', '.'));
   if (!(betten >= 2) || !(preis > 0)) return '';
-  return String(Math.ceil(preis / betten));
+  const cent = Math.ceil(Math.round(preis * 100) / betten);
+  return (cent / 100).toFixed(2).replace('.', ',');
 }
 
 // Eine Wohnungskachel (Stadtseite und Startseite)

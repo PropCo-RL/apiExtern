@@ -2,7 +2,7 @@
 // WEB-ALLTAG – goldener Test der Website a.l8street.com mit realistischen Testdaten (kein Zugriff aufs echte Sheet)
 // Baut alle Seiten probeweise und prüft den Alltagsfall:
 //  1. Gleicher Ort in zwei Schreibweisen (Mühlacker / Muehlacker) ergibt EINEN Standort-Knopf, angezeigt mit Umlaut.
-//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, aufgerundet) und den Wohnungspreis.
+//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf den Cent aufgerundet) und den Wohnungspreis.
 //  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
 //  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
 //  5. Startseite: je Standort Überschrift „📍 Pforzheim“, darunter die freien Wohnungen als Kacheln
@@ -98,8 +98,8 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
   const text = stadtseite.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  if (!text.includes('ab 12 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 12 € pro Person/Nacht“ fehlt.');
-  if (!text.includes('ab 15 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 15 € pro Person/Nacht“ fehlt.');
+  if (!text.includes('ab 11,13 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 11,13 € pro Person/Nacht“ fehlt.');
+  if (!text.includes('ab 14,84 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 14,84 € pro Person/Nacht“ fehlt.');
   if (!text.includes('Ganze Wohnung ab 89 € / Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € / Nacht“ fehlt.');
   if (!text.includes('ab 70 € / Nacht')) liste.push('Wohnung ohne Bettenzahl: alte Anzeige „ab 70 € / Nacht“ fehlt.');
   if (/ab 70 € pro Person/.test(text)) liste.push('Wohnung ohne Bettenzahl zeigt geratenen Preis pro Person.');

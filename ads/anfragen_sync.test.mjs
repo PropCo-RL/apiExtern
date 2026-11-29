@@ -64,10 +64,11 @@ test('Wix-Abfrage: ab Datum, Seitenversatz', () => {
   assert.equal(a.dataCollectionId, 'getAQuote033');
 });
 
-test('Qualifizierung: ab 3 Personen und ab 6 Tagen (offen/verlängerbar zählt)', () => {
+test('Qualifizierung: ab 2 Personen und ab 6 Tagen (offen/verlängerbar zählt)', () => {
   assert.equal(ads_sync_bestimme_status(true, 3, 6), 'OK');
   assert.equal(ads_sync_bestimme_status(true, 4, 999), 'OK');
-  assert.equal(ads_sync_bestimme_status(true, 2, 60), 'Nicht qualifiziert');
+  assert.equal(ads_sync_bestimme_status(true, 2, 60), 'OK');
+  assert.equal(ads_sync_bestimme_status(true, 1, 60), 'Nicht qualifiziert');
   assert.equal(ads_sync_bestimme_status(true, 5, 4), 'Nicht qualifiziert');
   assert.equal(ads_sync_bestimme_status(true, null, 30), 'Manuell prüfen');
   assert.equal(ads_sync_bestimme_status(true, 4, null), 'Manuell prüfen');

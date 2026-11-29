@@ -35,7 +35,7 @@ Keine Schlüssel in dieser Datei – die stehen nur als GitHub-Secrets im Repo.
 
 Zuordnung: Transaktions-ID = `anfrage_id`, Zeit = `conversion_zeit`, E-Mail = `email_sha256`, Telefon = `telefon_sha256`, GCLID = `gclid`. E-Mail und Telefon sind bereits SHA-256-gehasht, die GCLID nicht (Klartext). Import täglich ca. 6–7 Uhr.
 
-**Gute Anfrage (Status OK):** Kontakt vorhanden, ab 3 Personen, ab 6 Tagen (unbefristet/„Option auf Verlängerung“ zählt). Eindeutig darunter = „Nicht qualifiziert“, unklar = „Manuell prüfen“. Alle Anfragen bleiben in BigQuery.
+**Gute Anfrage (Status OK):** Kontakt vorhanden, ab 2 Personen (seit 29.11., vorher 3), ab 6 Tagen (unbefristet/„Option auf Verlängerung“ zählt). Eindeutig darunter = „Nicht qualifiziert“, unklar = „Manuell prüfen“. Alle Anfragen bleiben in BigQuery.
 
 ## Abläufe (GitHub Actions in diesem Repo)
 | Ablauf | Wann | Was |

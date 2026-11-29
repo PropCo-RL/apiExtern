@@ -15,7 +15,7 @@ Pflicht (PR rot):
 - `generate.js` muss mit den Daten aus dem Apps-Script (`getAllApartments`, `getAvailability`) alle Seiten bauen: Startseite, Stadtseiten (`/<stadt>/`), Wohnungsseiten (`/a/<kürzel>/`), Rechtsseiten.
 - Keine Schlüssel, Tokens oder Passwörter im Code – nur GitHub-Secrets (gitleaks prüft).
 - Buchungsformular: „Jetzt verbindlich buchen“ legt eine echte Buchung an (Apps-Script 08.1, Tab `sites`). Nichts ändern, was Testbuchungen oder Doppelbuchungen auslöst. Anfragen ohne Buchung nur über WhatsApp-Knopf.
-- `ads/`: Anfragen nach BigQuery `kommunikation.google_ads_anfragen` (MERGE über `anfrage_id`, Status OK nur ab 3 Personen und ab 6 Tagen, unklar = „Manuell prüfen“), Google-Ads-Bericht nach `google_ads.kosten_taeglich`. Kontaktdaten nur als SHA-256. Reine Logik mit Tests (`npm test` in `ads/`).
+- `ads/`: Anfragen nach BigQuery `kommunikation.google_ads_anfragen` (MERGE über `anfrage_id`, Status OK nur ab 2 Personen und ab 6 Tagen, unklar = „Manuell prüfen“), Google-Ads-Bericht nach `google_ads.kosten_taeglich`. Kontaktdaten nur als SHA-256. Reine Logik mit Tests (`npm test` in `ads/`).
 
 Hinweis (PR bleibt grün):
 - Fremd-Skripte mit fester Version statt `@latest`.

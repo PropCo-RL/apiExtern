@@ -5,7 +5,7 @@
 //   - Tab 'sites' im Sheet „08.1_API GitHub Site - Extern“ (Buchungsformular auf a.l8street.com)
 // Ziel: BigQuery l8-datenspeicherung-langzeit.kommunikation.google_ads_anfragen
 //   je Anfrage eine Zeile: Anfrage-ID (Bestell-ID gegen Doppelte), Zeit, E-Mail/Telefon als SHA-256, Status
-//   Status 'OK' (= wird an Google Ads gemeldet) nur bei Kontakt + ab 3 Personen + ab 6 Tagen (unbefristet/verlängerbar zählt);
+//   Status 'OK' (= wird an Google Ads gemeldet) nur bei Kontakt + ab 2 Personen + ab 6 Tagen (unbefristet/verlängerbar zählt);
 //   bekannt zu klein -> 'Nicht qualifiziert'; fehlende/unklare Angaben -> 'Manuell prüfen' (wird nicht geraten)
 // Doppelte: MERGE über anfrage_id – neue Zeilen einfügen, bei vorhandenen Status/Personen/Tage aktualisieren.
 // Lauf: GitHub Action .github/workflows/ads-anfragen.yml (alle 6 Stunden)
@@ -30,7 +30,7 @@ export const KONFIG = {
   STATUS_OK: 'OK', // nur qualifizierte Anfragen: ab MIN_PERSONEN und ab MIN_TAGE (oder offen/verlängerbar)
   STATUS_NICHT: 'Nicht qualifiziert',
   STATUS_MANUELL: 'Manuell prüfen',
-  MIN_PERSONEN: 3,
+  MIN_PERSONEN: 2, // Inhaber 29.11.: 2 Personen ganzjährig ok, nur 1 Person bleibt raus
   MIN_TAGE: 6,
   TAGE_OFFEN: 999 // „unbefristet“, „Option auf Verlängerung“ u. ä.
 };
@@ -189,7 +189,7 @@ export function ads_sync_entferne_doppelte(zeilen) {
   return [...new Map(zeilen.map(zeile => [zeile.anfrage_id, zeile])).values()];
 }
 
-// OK nur bei Kontakt + ab 3 Personen + ab 6 Tagen; bekannt zu klein -> Nicht qualifiziert; sonst Manuell prüfen
+// OK nur bei Kontakt + ab 2 Personen + ab 6 Tagen; bekannt zu klein -> Nicht qualifiziert; sonst Manuell prüfen
 export function ads_sync_bestimme_status(hatKontakt, personen, tage) {
   if (personen !== null && personen < KONFIG.MIN_PERSONEN) return KONFIG.STATUS_NICHT;
   if (tage !== null && tage < KONFIG.MIN_TAGE) return KONFIG.STATUS_NICHT;

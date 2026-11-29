@@ -1,0 +1,51 @@
+name: Bing und IndexNow melden
+
+# Meldet a.l8street.com bei Bing (Webmaster-API) und alle Sitemap-Adressen per IndexNow (Bing, ChatGPT-Suche, Yandex …).
+# Ändert nichts an Website, Anzeigen oder Daten. Bing-Schritt ist nicht blockierend: unbestätigte Seite = nur Hinweis.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SEITE: https://a.l8street.com/
+  SITEMAP: https://a.l8street.com/sitemap.xml
+
+jobs:
+  melden:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bing Webmaster-API (Seite anlegen, Sitemap einreichen)
+        env:
+          BING_KEY: ${{ secrets.BING_WEBMASTERS_KEY }}
+        run: |
+          if [ -z "$BING_KEY" ]; then echo "::warning::BING_WEBMASTERS_KEY fehlt – Bing-Schritt übersprungen."; exit 0; fi
+          API="https://ssl.bing.com/webmaster/api.svc/json"
+          SEITEN=$(curl -s "$API/GetUserSites?apikey=$BING_KEY" || true)
+          echo "$SEITEN" | jq -r '.d[]? | "\(.Url) bestätigt=\(.IsVerified)"' || echo "::warning::Antwort GetUserSites nicht lesbar."
+          if ! echo "$SEITEN" | jq -e --arg s "$SEITE" '.d[]? | select(.Url == $s)' > /dev/null 2>&1; then
+            echo "Lege $SEITE bei Bing an …"
+            curl -s -X POST -H 'Content-Type: application/json; charset=utf-8' -d "{\"siteUrl\":\"$SEITE\"}" "$API/AddSite?apikey=$BING_KEY"; echo
+          fi
+          ANTWORT=$(curl -s -X POST -H 'Content-Type: application/json; charset=utf-8' \
+            -d "{\"siteUrl\":\"$SEITE\",\"feedUrl\":\"$SITEMAP\"}" "$API/SubmitFeed?apikey=$BING_KEY" || true)
+          echo "SubmitFeed: $ANTWORT"
+          if echo "$ANTWORT" | grep -qi 'ErrorCode'; then echo "::warning::Sitemap bei Bing nicht angenommen (Seite evtl. noch nicht bestätigt)."; fi
+
+      - uses: actions/checkout@v4
+      - name: IndexNow (alle Adressen aus der Sitemap)
+        run: |
+          # Öffentlicher IndexNow-Schlüssel = Name der Schlüsseldatei im Seitenstamm (32 Hex-Zeichen + .txt)
+          INDEXNOW_KEY=$(ls | grep -E '^[0-9a-f]{32}\.txt$' | head -1 | sed 's/\.txt$//')
+          if [ -z "$INDEXNOW_KEY" ]; then echo "::warning::IndexNow-Schlüsseldatei fehlt."; exit 0; fi
+          URLS=$(curl -sf "$SITEMAP" | grep -o '<loc>[^<]*</loc>' | sed 's/<[^>]*>//g' | jq -R . | jq -s -c . || true)
+          if [ -z "$URLS" ] || [ "$URLS" = "[]" ]; then echo "::warning::Sitemap leer oder nicht erreichbar."; exit 0; fi
+          echo "$(echo "$URLS" | jq length) Adressen"
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' \
+            -d "{\"host\":\"a.l8street.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"https://a.l8street.com/$INDEXNOW_KEY.txt\",\"urlList\":$URLS}" \
+            https://api.indexnow.org/indexnow)
+          echo "IndexNow HTTP $STATUS"
+          case "$STATUS" in 200|202) ;; *) echo "::warning::IndexNow nicht angenommen (HTTP $STATUS).";; esac

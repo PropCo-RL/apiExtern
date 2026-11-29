@@ -14,19 +14,19 @@ const SEO = {
 };
 
 // Wohnung -> <script type="application/ld+json"> (LodgingBusiness); anonyme Wohnungen nur mit Ort, ohne Straße
-function seoWohnungJsonLd({ title, aptCode, city, displayAddress, isAnonymous, price, beds, bedrooms, images }) {
+function seoWohnungJsonLd({ title, pfad, city, displayAddress, isAnonymous, price, beds, bedrooms, images }) {
   const daten = {
     '@context': 'https://schema.org',
     '@type': 'LodgingBusiness',
     name: title,
-    url: `${SEO.BASIS}/a/${aptCode}/`,
+    url: `${SEO.BASIS}/${pfad}/`, // gleicher Pfad wie Seite und Sitemap
     telephone: SEO.TELEFON,
     brand: { '@type': 'Organization', name: SEO.ANBIETER },
     address: seoAdresse(city, displayAddress, isAnonymous),
     priceRange: price ? `ab ${price} € pro Nacht` : undefined,
     numberOfRooms: Number(bedrooms) || undefined,
     image: (images || []).slice(0, 3),
-    description: `Monteurwohnung in ${city || 'der Region'}${beds ? ` mit ${beds} Einzelbetten` : ''}, eigene Küche und Bad, WLAN, Rechnung mit MwSt.`
+    description: `Monteurwohnung in ${city || 'der Region'}${beds ? ` mit ${beds} Betten` : ''}.` // nur Angaben aus dem Sheet
   };
   return `<script type="application/ld+json">${JSON.stringify(daten).replace(/</g, '\\u003c')}</script>`;
 }

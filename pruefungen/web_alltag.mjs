@@ -134,7 +134,7 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
   let daten = null;
   try { daten = treffer ? JSON.parse(treffer[1]) : null; } catch (e) { daten = null; }
   if (!daten) return liste.push('Wohnungsseite /a/kf6/: JSON-LD fehlt oder ist kaputt.');
-  if (daten.address?.postalCode !== '75177' || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: Adresse falsch.');
+  if (daten.address?.streetAddress || daten.address?.postalCode || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: nur Ort erlaubt, keine Straße/PLZ.');
   if (daten.url !== 'https://a.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
   if (daten.aggregateRating) liste.push('JSON-LD darf keine Bewertungen enthalten (fremde Quellen).');
 }

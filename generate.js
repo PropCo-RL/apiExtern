@@ -307,7 +307,7 @@ async function buildSite() {
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML
     });
 
-    const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city, displayAddress: apt.displayAddress, isAnonymous: apt.isAnonymous,
+    const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
       price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)) });
     fs.writeFileSync(path.join(dir, 'index.html'), seoFuegeEin(htmlContent, jsonLd));
   });

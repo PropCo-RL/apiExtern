@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation,
-  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen } from './gads_api.mjs';
+  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen,
+  gads_baue_texte_operation } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
   const z = gads_baue_berichtszeilen([
@@ -49,4 +50,17 @@ test('ab 3 -> ab 2: Titel, Texte, Callouts; Rest unverändert', () => {
   assert.equal(c.length, 3);
   assert.equal(c[0].assetOperation.create.calloutAsset.calloutText, 'Ab 2 Personen');
   assert.equal(c[2].campaignAssetOperation.remove, 'L1');
+});
+
+test('Text-Nachbesserung: Titel anhängen (max 15, keine Doppelten), Text ersetzen, sonst null', () => {
+  const vorgabe = { titel: ['Anfrage per WhatsApp'], ersetze: { 'Alt': 'Neu' } };
+  const op = gads_baue_texte_operation({ id: '1', responsiveSearchAd: { headlines: [{ text: 'A', pinnedField: 'HEADLINE_1' }],
+    descriptions: [{ text: 'Alt' }, { text: 'Bleibt' }] } }, vorgabe);
+  const rsa = op.adOperation.update.responsiveSearchAd;
+  assert.deepEqual(rsa.headlines, [{ text: 'A', pinnedField: 'HEADLINE_1' }, { text: 'Anfrage per WhatsApp' }]);
+  assert.deepEqual(rsa.descriptions, [{ text: 'Neu' }, { text: 'Bleibt' }]);
+  assert.equal(gads_baue_texte_operation({ id: '1', responsiveSearchAd: rsa }, vorgabe), null);
+  const voll = Array.from({ length: 15 }, (_, i) => ({ text: 'T' + i }));
+  assert.equal(gads_baue_texte_operation({ id: '1', responsiveSearchAd: { headlines: voll, descriptions: [] } }, vorgabe), null);
+  assert.ok('Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.'.length <= 90);
 });

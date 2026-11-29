@@ -2,6 +2,7 @@
 // GADS API – eigener Zugang zur Google Ads API (ersetzt Adspirer)
 // Aufruf: node gads_api.mjs bericht    -> Kosten/Klicks/Conversions je Tag + Anzeigengruppe (30 Tage) nach BigQuery
 //         node gads_api.mjs sitelinks  -> Stadt-Sitelinks (Pforzheim, Karlsruhe) anlegen, falls noch nicht vorhanden
+//         node gads_api.mjs personen   -> „ab 3 Personen“ in Anzeigen und Callouts auf „ab 2“ umstellen
 //         node gads_api.mjs titel      -> Bewertungs-Titel „4,4/5 aus über 600 Bewertungen“ in beide Anzeigen
 // Zugang: Dienstkonto (Secret GAPPSCRIPT_SA_CREDENTIALS_WRITE bzw. GCP_SA_KEY, in Google Ads als Nutzer „Standard“)
 //         + Developer-Token (Secret G_ADS_KEY). Ziel BigQuery: google_ads.kosten_taeglich (EU)
@@ -38,6 +39,7 @@ export async function gads_starte_lauf(aktion) {
   const token = await gads_hole_token();
   if (aktion === 'sitelinks') return gads_lege_sitelinks_an(token);
   if (aktion === 'titel') return gads_ergaenze_bewertungstitel(token);
+  if (aktion === 'personen') return gads_stelle_personen_um(token);
   return gads_schreibe_bericht(token);
 }
 
@@ -204,6 +206,63 @@ export function gads_baue_titel_operation(anzeige) {
   neu.push({ text: GADS.BEWERTUNG_TITEL });
   return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`,
     responsiveSearchAd: { headlines: neu } }, updateMask: 'responsive_search_ad.headlines' } };
+}
+
+// -----------------------------------------------------------------
+// 6. „ab 3 Personen“ -> „ab 2 Personen“ (Inhaber 29.11.: 2 Personen ganzjährig ok) – Anzeigentexte + Callout
+// -----------------------------------------------------------------
+async function gads_stelle_personen_um(token) {
+  const ids = GADS.ANZEIGEN.map(a => a.anzeige).join(', ');
+  const anzeigen = await gads_frage_ab(token, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
+    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
+  const callouts = await gads_frage_ab(token, `SELECT campaign.id, campaign_asset.resource_name, asset.callout_asset.callout_text
+    FROM campaign_asset WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'CALLOUT' AND campaign_asset.status = 'ENABLED'`);
+  const operationen = [
+    ...anzeigen.map(r => gads_baue_personen_operation(r.adGroupAd?.ad)).filter(Boolean),
+    ...gads_baue_callout_operationen(callouts.map(r => ({ link: r.campaignAsset?.resourceName, text: r.asset?.calloutAsset?.calloutText })))
+  ];
+  if (operationen.length === 0) {
+    console.log('Google Ads: kein „ab 3“ mehr in Anzeigen und Callouts – nichts zu tun.');
+    return;
+  }
+  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
+    { 'developer-token': process.env.G_ADS_KEY });
+  console.log(`Google Ads: ${operationen.length} Änderung(en) „ab 3“ -> „ab 2“ gesendet (wird von Google geprüft).`);
+}
+
+export function gads_ersetze_personen(text) {
+  return String(text).replace(/\b(ab|Ab) 3(?=\s?(P|Pers|Personen)\b)/g, '$1 2');
+}
+
+// Anzeige -> Update mit „ab 2“ in Titeln und Texten; null wenn nichts zu ändern (reine Logik, getestet)
+export function gads_baue_personen_operation(anzeige) {
+  const rsa = anzeige?.responsiveSearchAd;
+  if (!anzeige?.id || !rsa) return null;
+  const umbauen = (liste) => (liste || []).map(t => {
+    const neu = { text: gads_ersetze_personen(t.text) };
+    if (t.pinnedField) neu.pinnedField = t.pinnedField;
+    return neu;
+  });
+  const titel = umbauen(rsa.headlines);
+  const texte = umbauen(rsa.descriptions);
+  const geaendert = titel.some((t, i) => t.text !== rsa.headlines[i].text) || texte.some((t, i) => t.text !== rsa.descriptions[i].text);
+  if (!geaendert) return null;
+  return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`,
+    responsiveSearchAd: { headlines: titel, descriptions: texte } },
+  updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions' } };
+}
+
+// Callouts mit „ab 3“: neuen Callout anlegen + verknüpfen, alte Verknüpfung entfernen (reine Logik, getestet)
+export function gads_baue_callout_operationen(callouts) {
+  const alt = callouts.filter(c => c.link && c.text && gads_ersetze_personen(c.text) !== c.text);
+  return alt.flatMap((c, i) => {
+    const asset = `customers/${GADS.KUNDE}/assets/-${100 + i}`;
+    return [
+      { assetOperation: { create: { resourceName: asset, calloutAsset: { calloutText: gads_ersetze_personen(c.text) } } } },
+      { campaignAssetOperation: { create: { campaign: `customers/${GADS.KUNDE}/campaigns/${GADS.KAMPAGNE}`, asset, fieldType: 'CALLOUT' } } },
+      { campaignAssetOperation: { remove: c.link } }
+    ];
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -1,7 +1,8 @@
 // Goldene Fälle für gads_api.mjs (reine Logik, ohne Netzwerk)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation } from './gads_api.mjs';
+import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation,
+  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
   const z = gads_baue_berichtszeilen([
@@ -31,4 +32,21 @@ test('Bewertungs-Titel: anhängen, Pins behalten, nicht doppelt, max. 15, Länge
   assert.ok(h[2].text.length <= 30);
   assert.equal(gads_baue_titel_operation({ id: '1', responsiveSearchAd: { headlines: h } }), null);
   assert.equal(gads_baue_titel_operation({ id: '1', responsiveSearchAd: { headlines: Array.from({ length: 15 }, (_, i) => ({ text: 'T' + i })) } }), null);
+});
+
+test('ab 3 -> ab 2: Titel, Texte, Callouts; Rest unverändert', () => {
+  assert.equal(gads_ersetze_personen('Monteurzimmer Pforzheim ab 3P'), 'Monteurzimmer Pforzheim ab 2P');
+  assert.equal(gads_ersetze_personen('Ab 3 Personen - Monteurzimmer'), 'Ab 2 Personen - Monteurzimmer');
+  assert.equal(gads_ersetze_personen('Ganze Wohnungen ab 3 Pers.'), 'Ganze Wohnungen ab 2 Pers.');
+  assert.equal(gads_ersetze_personen('4-8 Einzelbetten, ab 3 Zimmer'), '4-8 Einzelbetten, ab 3 Zimmer');
+  const op = gads_baue_personen_operation({ id: '9', responsiveSearchAd: {
+    headlines: [{ text: 'Monteurwohnung ab 3 Personen', pinnedField: 'HEADLINE_1' }, { text: 'X' }], descriptions: [{ text: 'Ganze Wohnungen ab 3 Personen.' }] } });
+  assert.equal(op.adOperation.update.responsiveSearchAd.headlines[0].text, 'Monteurwohnung ab 2 Personen');
+  assert.equal(op.adOperation.update.responsiveSearchAd.headlines[0].pinnedField, 'HEADLINE_1');
+  assert.equal(op.adOperation.update.responsiveSearchAd.descriptions[0].text, 'Ganze Wohnungen ab 2 Personen.');
+  assert.equal(gads_baue_personen_operation({ id: '9', responsiveSearchAd: { headlines: [{ text: 'X' }], descriptions: [] } }), null);
+  const c = gads_baue_callout_operationen([{ link: 'L1', text: 'Ab 3 Personen' }, { link: 'L2', text: 'WLAN inklusive' }]);
+  assert.equal(c.length, 3);
+  assert.equal(c[0].assetOperation.create.calloutAsset.calloutText, 'Ab 2 Personen');
+  assert.equal(c[2].campaignAssetOperation.remove, 'L1');
 });

@@ -110,7 +110,7 @@ function standortName(name) {
 
 function parseApartmentRegions(apt) {
   const rawW = apt.regions || apt.city || "";
-  if (!rawW) return { mainRegion: "", regionList: [] };
+  if (!rawW) return { mainRegion: "", regionList: [], rohNamen: [] };
 
   let mainRegion = "";
   const bracketMatch = rawW.match(/\(([^)]+)\)/);

@@ -27,7 +27,9 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
-    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 }
+    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 },
+  // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
+  { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' } };
 

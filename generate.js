@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
+const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
@@ -306,7 +307,9 @@ async function buildSite() {
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML
     });
 
-    fs.writeFileSync(path.join(dir, 'index.html'), htmlContent);
+    const jsonLd = seoWohnungJsonLd({ title, aptCode, city, displayAddress: apt.displayAddress, isAnonymous: apt.isAnonymous,
+      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)) });
+    fs.writeFileSync(path.join(dir, 'index.html'), seoFuegeEin(htmlContent, jsonLd));
   });
 
   // 2. REGIONEN-LANDINGPAGES GENERIEREN (Favicon-Stelle 2)
@@ -593,7 +596,8 @@ async function buildSite() {
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
 
-  console.log("Startseite, Detailseiten, Stadtpages und Legal-Pages erfolgreich generiert!");
+  seoSchreibeSitemap(process.cwd());
+  console.log("Startseite, Detailseiten, Stadtpages, Legal-Pages und Sitemap erfolgreich generiert!");
 }
 
 buildSite();

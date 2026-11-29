@@ -125,7 +125,8 @@ function parseApartmentRegions(apt) {
     mainRegion = parts[0];
   }
 
-  return { mainRegion, regionList: parts };
+  const rohNamen = cleanStr.split(',').map(s => s.trim()).filter(Boolean);
+  return { mainRegion, regionList: parts, rohNamen };
 }
 
 // Ort -> Schlüssel/URL: Umlaute wie ae/oe/ue/ss, damit „Mühlacker“ und „Muehlacker“ ein Standort sind
@@ -196,6 +197,40 @@ function startseiteKachelnHtml(region, availMap) {
   }).slice(0, 5);
   if (frei.length === 0) return '';
   return `<div class="kachel-reihe">${frei.map(item => wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, region.name, 1)).join('')}</div>`;
+}
+
+// Frühere Adressen (vor Umlaut-/Kurzform-Bereinigung, z. B. /mhlacker/, /niefern/) -> neue Stadtseite
+function merkeAlteAdressen(rohNamen, alteAdressen) {
+  rohNamen.forEach(roh => {
+    const alt = roh.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+    const neu = stadtSchluessel(standortName(roh));
+    if (alt && neu && alt !== neu) alteAdressen[alt] = neu;
+  });
+}
+
+// Weiterleitungsseite, damit alte Links und Lesezeichen nicht ins Leere laufen
+function schreibeWeiterleitung(alt, neu, ortName) {
+  const dir = path.join(process.cwd(), alt);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="0; url=/${neu}/">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://a.l8street.com/${neu}/">
+  <title>Monteurwohnungen in ${ortName} | L8 Street</title>
+  ${FAVICON_HTML}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
+  <style>${SHARED_CSS}</style>
+</head>
+<body>
+  ${HEADER_HTML}
+  <main class="container"><p>Weiter zu <a href="/${neu}/">Monteurwohnungen in ${ortName}</a> …</p></main>
+  ${FOOTER_HTML}
+</body>
+</html>`);
 }
 
 function parseGermanDateStr(dateStr) {
@@ -276,10 +311,12 @@ async function buildSite() {
   // 2. REGIONEN-LANDINGPAGES GENERIEREN (Favicon-Stelle 2)
   const regionsMap = {};
   const clustersMap = {};
+  const alteAdressen = {};
   const mapMarkers = [];
 
   apartments.forEach(apt => {
-    const { mainRegion, regionList } = parseApartmentRegions(apt);
+    const { mainRegion, regionList, rohNamen } = parseApartmentRegions(apt);
+    merkeAlteAdressen(rohNamen, alteAdressen);
     if (regionList.length === 0) return;
 
     const cleanMainKey = mainRegion ? stadtSchluessel(mainRegion) : '';
@@ -385,6 +422,10 @@ async function buildSite() {
 
     fs.writeFileSync(path.join(regionDir, 'index.html'), cityHtmlContent);
   });
+
+  Object.entries(alteAdressen)
+    .filter(([alt, neu]) => !regionsMap[alt] && regionsMap[neu])
+    .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, regionsMap[neu].name));
 
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
   let homepageClustersHtml = '';

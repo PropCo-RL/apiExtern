@@ -77,7 +77,11 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
   if (!knoepfe.includes('Mühlacker')) liste.push(`Standort-Knopf „Mühlacker“ fehlt: ${knoepfe.join(', ')}`);
   ['Niefern', 'Teubingen'].filter(k => knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ sollte unter dem richtigen Ort laufen.`));
   ['Niefern-Öschelbronn', 'Tübingen'].filter(k => !knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ fehlt.`));
-  if (ziel && fs.existsSync(path.join(ziel, 'mhlacker'))) liste.push('Kaputte Stadtseite /mhlacker/ wird noch gebaut.');
+  for (const [alt, neu] of [['mhlacker', 'muehlacker'], ['niefern', 'niefernoeschelbronn'], ['teubingen', 'tuebingen']]) {
+    const datei = ziel ? path.join(ziel, alt, 'index.html') : '';
+    const html = datei && fs.existsSync(datei) ? fs.readFileSync(datei, 'utf8') : '';
+    if (ziel && !html.includes(`http-equiv="refresh" content="0; url=/${neu}/"`)) liste.push(`Alte Adresse /${alt}/ leitet nicht auf /${neu}/ weiter.`);
+  }
   const stadtseite = ziel ? path.join(ziel, 'muehlacker', 'index.html') : '';
   if (ziel && !fs.existsSync(stadtseite)) return liste.push('Stadtseite /muehlacker/ fehlt.');
   const treffer = ziel ? (fs.readFileSync(stadtseite, 'utf8').match(/Calwer Straße 112/g) || []).length : 1;

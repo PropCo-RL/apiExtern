@@ -8,9 +8,7 @@ on:
       - main
     types: [opened, synchronize, reopened]
     paths:
-      - 'generate.js'
-      - 'apartment_template.js'
-      - 'css.js'
+      - '*.js' # alle Seiten-Bausteine im Hauptordner (generate.js, apartment_template.js, css.js, startseite_orte.js …)
       - 'header_footer.html'
       - 'legal.html'
       - 'home_s_*'

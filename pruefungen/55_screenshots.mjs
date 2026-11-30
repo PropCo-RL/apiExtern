@@ -160,4 +160,7 @@ async function screens_bewerte(bilder) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await screens_starte();
+// Technischer Absturz (Timeout, Browser, Netz) = Prüfung ausgefallen (2), nicht „Website kaputt“ (1)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await screens_starte().catch(f => screens_ende(`::error::Prüfung technisch abgebrochen: ${f.message}`, 2));
+}

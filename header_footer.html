@@ -64,6 +64,7 @@
     document.head.appendChild(s);
     gtag('js', new Date());
     gtag('config', 'G-NVRSB6NDXZ');
+    gtag('config', 'AW-17816678731'); // Google Ads (Inhaber 30.11.): gleiche Zustimmung wie GA4
   }
   // Google-Klick-ID (gclid) aus der Adresse; gespeichert wird sie nur mit Zustimmung (90 Tage)
   var l8GclidAusUrl = (function () { try { return new URLSearchParams(location.search).get('gclid') || ''; } catch (e) { return ''; } })();
@@ -85,14 +86,15 @@
   function l8Zustimmung(ja) {
     try { localStorage.setItem('l8_zustimmung', ja ? 'ja' : 'nein'); } catch (e) {}
     document.getElementById('cookie-banner').style.display = 'none';
-    if (ja) { window['ga-disable-G-NVRSB6NDXZ'] = false; l8LadeAnalytics(); l8SpeichereGclid(); } else { l8StoppeAnalytics(); }
+    if (ja) { window['ga-disable-G-NVRSB6NDXZ'] = false; window['ga-disable-AW-17816678731'] = false; l8LadeAnalytics(); l8SpeichereGclid(); } else { l8StoppeAnalytics(); }
   }
-  // Ablehnen/Widerruf: GA sofort abschalten und vorhandene _ga-Cookies löschen
+  // Ablehnen/Widerruf: GA4 + Google Ads sofort abschalten und vorhandene _ga-/_gcl-Cookies löschen
   function l8StoppeAnalytics() {
     window['ga-disable-G-NVRSB6NDXZ'] = true;
+    window['ga-disable-AW-17816678731'] = true;
     try { localStorage.removeItem('l8_gclid'); } catch (e) {}
     document.cookie.split(';').map(function (c) { return c.split('=')[0].trim(); })
-      .filter(function (n) { return n.indexOf('_ga') === 0; })
+      .filter(function (n) { return n.indexOf('_ga') === 0 || n.indexOf('_gcl') === 0; })
       .forEach(function (n) {
         var ablauf = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
         document.cookie = n + ablauf;
@@ -121,6 +123,8 @@
     if (window.l8AnalyticsGeladen && !window['ga-disable-G-NVRSB6NDXZ']) {
       daten.event_callback = weiter;
       gtag('event', 'generate_lead', daten);
+      // Google-Ads-Conversion „WhatsApp Click“ (wie auf Wix); Buchungen zählen schon über den BigQuery-Import
+      if (daten.anfrage_art === 'whatsapp') gtag('event', 'conversion', { send_to: 'AW-17816678731/5ds6COHy0ukbEMvi069C' });
       setTimeout(weiter, 1000);
     } else {
       weiter();

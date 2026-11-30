@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
 
 const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const fehler = [];
@@ -44,6 +45,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
   web_alltag_pruefe_seo(ziel);
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
+  web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -140,3 +142,28 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();
+
+// -----------------------------------------------------------------
+// Google-Ads-Conversion „WhatsApp Click“ (Inhaber 30.11.): nur nach Zustimmung und nur bei WhatsApp-Anfrage
+// -----------------------------------------------------------------
+export function web_alltag_fuehre_tracking_aus(html, zustimmung, details) {
+  const block = (html.match(/<!-- TRACKING[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<!-- \/TRACKING -->/) || [])[1] || '';
+  const speicher = { l8_zustimmung: zustimmung };
+  const element = { style: {} };
+  const kontext = { window: {}, location: { search: '', hostname: 'a.l8street.com' }, setTimeout: () => 0,
+    localStorage: { getItem: k => speicher[k] ?? null, setItem: (k, v) => { speicher[k] = v; }, removeItem: k => { delete speicher[k]; } },
+    document: { getElementById: () => element, createElement: () => ({}), head: { appendChild: () => {} }, cookie: '' },
+    URLSearchParams, JSON, Date, Object };
+  kontext.window = kontext;
+  vm.runInNewContext(`${block}; l8MeldeAnfrage(${JSON.stringify(details)});`, kontext, { timeout: 2000 });
+  return (kontext.dataLayer || []).map(a => Array.from(a));
+}
+
+export function web_alltag_pruefe_ads_tag(html, liste = fehler) {
+  const istConversion = e => e[0] === 'event' && e[1] === 'conversion' && /^AW-17816678731\//.test(e[2]?.send_to || '');
+  const mitWa = web_alltag_fuehre_tracking_aus(html, 'ja', { anfrage_art: 'whatsapp' });
+  if (!mitWa.some(istConversion)) liste.push('Ads-Tag: WhatsApp-Anfrage mit Zustimmung meldet keine Conversion.');
+  if (!mitWa.some(e => e[0] === 'config' && e[1] === 'AW-17816678731')) liste.push('Ads-Tag: config AW fehlt nach Zustimmung.');
+  if (web_alltag_fuehre_tracking_aus(html, 'nein', { anfrage_art: 'whatsapp' }).length) liste.push('Ads-Tag: ohne Zustimmung wird etwas gemeldet.');
+  if (web_alltag_fuehre_tracking_aus(html, 'ja', { anfrage_art: 'buchung' }).some(istConversion)) liste.push('Ads-Tag: Buchung meldet doppelt (läuft schon über BigQuery-Import).');
+}

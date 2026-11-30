@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation,
-  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen, gads_baue_sitelink_personen_operationen, gads_baue_zielseite_operation,
+  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen, gads_baue_sitelink_personen_operationen, gads_baue_zielseite_operation, gads_lies_send_to,
   gads_baue_texte_operation } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
@@ -85,4 +85,9 @@ test('Ziel-URL: abweichend -> Update, gleich oder ohne Vorgabe -> nichts', () =>
   assert.equal(op.adOperation.updateMask, 'final_urls');
   assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://a.l8street.com/pforzheim/'] }, 'https://a.l8street.com/pforzheim/'), null);
   assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['x'] }, undefined), null);
+});
+
+test('Tag-Snippet: send_to auslesen, sonst leer', () => {
+  assert.equal(gads_lies_send_to([{ eventSnippet: "gtag('event', 'conversion', {'send_to': 'AW-123/abcDEF'});" }]), 'send_to: AW-123/abcDEF');
+  assert.equal(gads_lies_send_to(undefined), '');
 });

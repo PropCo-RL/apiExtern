@@ -68,11 +68,11 @@ jobs:
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: live.md
         # 1 = Website KRITISCH, 2 = Prüfung selbst ausgefallen (nur Warnung, kein Issue)
-        # Ausfall (2) einmal nach 2 Min. wiederholen – bleibt es dabei, wird der Check rot (ohne Issue)
+        # Jeder Fehler wird einmal nach 2 Min. wiederholt (kurzer Pages-/KI-Aussetzer). Danach: 1 = Issue, sonst roter Check ohne Issue
         run: |
           set +e
           node pruefungen/55_screenshots.mjs; CODE=$?
-          if [ "$CODE" = "2" ]; then sleep 120; node pruefungen/55_screenshots.mjs; CODE=$?; fi
+          if [ "$CODE" != "0" ]; then sleep 120; node pruefungen/55_screenshots.mjs; CODE=$?; fi
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
       - name: Screenshots als Artefakt
@@ -92,7 +92,7 @@ jobs:
           if [ -n "$PR" ]; then PR_NUMMER="$PR" node pruefungen/90_pr_kommentar.js live.md "<!-- ki-live -->"; fi
 
       - name: Prüfung ausgefallen (kein Website-Fehler)
-        if: ${{ !cancelled() && steps.pruefung.outputs.code == '2' }}
+        if: ${{ !cancelled() && steps.pruefung.outputs.code != '0' && steps.pruefung.outputs.code != '1' }}
         run: |
           echo "::error::Live-Prüfung konnte zweimal nicht bewerten (Key, KI, Netz oder Seite nicht erreichbar) – Seite von Hand ansehen."
           exit 1

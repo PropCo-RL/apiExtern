@@ -49,7 +49,8 @@ async function screens_starte() {
   const titel = LIVE_URL ? `<!-- ki-live -->\n## Live-Prüfung nach Veröffentlichung (${LIVE_URL}, Desktop + Handy)` : '<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)';
   fs.writeFileSync(OUT_FILE, `${titel}\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs._`);
   const kritisch = /^\s*\**URTEIL:\s*KRITISCH/im.test(bericht);
-  if (kritisch || !/^\s*\**URTEIL:\s*OK/im.test(bericht)) return screens_ende('::error::Screenshots: kritischer Darstellungsfehler oder kein Urteil.', 1);
+  if (kritisch) return screens_ende('::error::Screenshots: kritischer Darstellungsfehler.', 1);
+  if (!/^\s*\**URTEIL:\s*OK/im.test(bericht)) return screens_ende('::error::Screenshots: KI-Antwort ohne Urteil – Prüfung ausgefallen.', 2);
   screens_ende('Screenshots: URTEIL OK.');
 }
 

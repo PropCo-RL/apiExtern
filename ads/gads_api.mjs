@@ -2,7 +2,7 @@
 // GADS API – eigener Zugang zur Google Ads API (ersetzt Adspirer)
 // Aufruf: node gads_api.mjs bericht    -> Kosten/Klicks/Conversions je Tag + Anzeigengruppe (30 Tage) nach BigQuery
 //         node gads_api.mjs sitelinks  -> Stadt-Sitelinks (Pforzheim, Karlsruhe) anlegen, falls noch nicht vorhanden
-//         node gads_api.mjs personen   -> „ab 3 Personen“ in Anzeigen und Callouts auf „ab 2“ umstellen
+//         node gads_api.mjs personen   -> „ab 3 Personen“ in Anzeigen, Callouts und Sitelinks auf „ab 2“ umstellen
 //         node gads_api.mjs texte      -> Text-Nachbesserung (GADS.TEXTE) in beiden Anzeigen
 //         node gads_api.mjs titel      -> Bewertungs-Titel „4,4/5 aus über 600 Bewertungen“ in beide Anzeigen
 // Zugang: Dienstkonto (Secret GAPPSCRIPT_SA_CREDENTIALS_WRITE bzw. GCP_SA_KEY, in Google Ads als Nutzer „Standard“)
@@ -223,7 +223,7 @@ export function gads_baue_titel_operation(anzeige) {
 }
 
 // -----------------------------------------------------------------
-// 6. „ab 3 Personen“ -> „ab 2 Personen“ (Inhaber 29.11.: 2 Personen ganzjährig ok) – Anzeigentexte + Callout
+// 6. „ab 3 Personen“ -> „ab 2 Personen“ (Inhaber 29.11.: 2 Personen ganzjährig ok) – Anzeigentexte, Callouts, Sitelinks
 // -----------------------------------------------------------------
 async function gads_stelle_personen_um(token) {
   const ids = GADS.ANZEIGEN.map(a => a.anzeige).join(', ');
@@ -231,12 +231,17 @@ async function gads_stelle_personen_um(token) {
     ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
   const callouts = await gads_frage_ab(token, `SELECT campaign.id, campaign_asset.resource_name, asset.callout_asset.callout_text
     FROM campaign_asset WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'CALLOUT' AND campaign_asset.status = 'ENABLED'`);
+  const sitelinks = await gads_frage_ab(token, `SELECT campaign.id, campaign_asset.resource_name, asset.sitelink_asset.link_text,
+    asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.final_urls
+    FROM campaign_asset WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
   const operationen = [
     ...anzeigen.map(r => gads_baue_personen_operation(r.adGroupAd?.ad)).filter(Boolean),
-    ...gads_baue_callout_operationen(callouts.map(r => ({ link: r.campaignAsset?.resourceName, text: r.asset?.calloutAsset?.calloutText })))
+    ...gads_baue_callout_operationen(callouts.map(r => ({ link: r.campaignAsset?.resourceName, text: r.asset?.calloutAsset?.calloutText }))),
+    ...gads_baue_sitelink_personen_operationen(sitelinks.map(r => ({ link: r.campaignAsset?.resourceName,
+      ...r.asset?.sitelinkAsset, urls: r.asset?.finalUrls })))
   ];
   if (operationen.length === 0) {
-    console.log('Google Ads: kein „ab 3“ mehr in Anzeigen und Callouts – nichts zu tun.');
+    console.log('Google Ads: kein „ab 3“ mehr in Anzeigen, Callouts und Sitelinks – nichts zu tun.');
     return;
   }
   await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
@@ -275,6 +280,21 @@ export function gads_baue_callout_operationen(callouts) {
       { assetOperation: { create: { resourceName: asset, calloutAsset: { calloutText: gads_ersetze_personen(c.text) } } } },
       { campaignAssetOperation: { create: { campaign: `customers/${GADS.KUNDE}/campaigns/${GADS.KAMPAGNE}`, asset, fieldType: 'CALLOUT' } } },
       { campaignAssetOperation: { remove: c.link } }
+    ];
+  });
+}
+
+// Sitelinks mit „ab 3“ in Text/Beschreibung: neu anlegen (gleicher Link) + verknüpfen, alte Verknüpfung entfernen (reine Logik, getestet)
+export function gads_baue_sitelink_personen_operationen(sitelinks) {
+  const felder = ['linkText', 'description1', 'description2'];
+  const alt = sitelinks.filter(s => s.link && s.urls?.length && felder.some(f => s[f] && gads_ersetze_personen(s[f]) !== s[f]));
+  return alt.flatMap((s, i) => {
+    const asset = `customers/${GADS.KUNDE}/assets/-${200 + i}`;
+    const sitelinkAsset = Object.fromEntries(felder.filter(f => s[f]).map(f => [f, gads_ersetze_personen(s[f])]));
+    return [
+      { assetOperation: { create: { resourceName: asset, finalUrls: s.urls, sitelinkAsset } } },
+      { campaignAssetOperation: { create: { campaign: `customers/${GADS.KUNDE}/campaigns/${GADS.KAMPAGNE}`, asset, fieldType: 'SITELINK' } } },
+      { campaignAssetOperation: { remove: s.link } }
     ];
   });
 }

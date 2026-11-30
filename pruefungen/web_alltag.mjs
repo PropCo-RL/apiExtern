@@ -152,10 +152,13 @@ export function web_alltag_fuehre_tracking_aus(html, zustimmung, details) {
   const element = { style: {} };
   const kontext = { window: {}, location: { search: '', hostname: 'a.l8street.com' }, setTimeout: () => 0,
     localStorage: { getItem: k => speicher[k] ?? null, setItem: (k, v) => { speicher[k] = v; }, removeItem: k => { delete speicher[k]; } },
-    document: { getElementById: () => element, createElement: () => ({}), head: { appendChild: () => {} }, cookie: '' },
+    document: { getElementById: () => element, createElement: () => ({}), head: { appendChild: () => {} }, cookie: '',
+      addEventListener: (art, fn) => { kontext.l8Klick = fn; } },
     URLSearchParams, JSON, Date, Object };
   kontext.window = kontext;
-  vm.runInNewContext(`${block}; l8MeldeAnfrage(${JSON.stringify(details)});`, kontext, { timeout: 2000 });
+  const aufruf = details === 'link' ? "l8Klick({ target: { closest: () => ({ href: 'https://wa.me/49' }) } });"
+    : `l8MeldeAnfrage(${JSON.stringify(details)});`;
+  vm.runInNewContext(`${block}; ${aufruf}`, kontext, { timeout: 2000 });
   return (kontext.dataLayer || []).map(a => Array.from(a));
 }
 
@@ -166,6 +169,7 @@ export function web_alltag_pruefe_ads_tag(html, liste = fehler) {
   if (!mitWa.some(e => e[0] === 'consent' && e[1] === 'update' && e[2]?.ad_storage === 'granted')) liste.push('Ads-Tag: Einwilligung wird nach Zustimmung nicht erteilt.');
   if (!mitWa.some(istConversion)) liste.push('Ads-Tag: WhatsApp-Anfrage mit Zustimmung meldet keine Conversion.');
   if (!mitWa.some(e => e[0] === 'config' && e[1] === 'AW-17816678731')) liste.push('Ads-Tag: config AW fehlt nach Zustimmung.');
+  if (!web_alltag_fuehre_tracking_aus(html, 'ja2', 'link').some(istConversion)) liste.push('Ads-Tag: Klick auf WhatsApp-Link (Kopf/Fuß) zählt nicht.');
   if (web_alltag_fuehre_tracking_aus(html, 'nein', { anfrage_art: 'whatsapp' }).some(e => e[0] !== 'consent')) liste.push('Ads-Tag: ohne Zustimmung wird etwas gemeldet.');
   if (web_alltag_fuehre_tracking_aus(html, 'ja2', { anfrage_art: 'buchung' }).some(istConversion)) liste.push('Ads-Tag: Buchung meldet doppelt (läuft schon über BigQuery-Import).');
 }

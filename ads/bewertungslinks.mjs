@@ -46,6 +46,7 @@ async function bw_links_suche_tabelle(token, tabelle) {
       body: JSON.stringify({ query: sql, useLegacySql: false, timeoutMs: 120000, location: 'EU' }) });
     const daten = await antwort.json();
     if (!antwort.ok) return console.log(`::warning::${tabelle}: ${daten.error?.message || antwort.status}`), [];
+    if (!daten.jobComplete) return console.log(`::warning::${tabelle}: Abfrage nicht fertig (Zeitlimit) – Ergebnis unvollständig`), [];
     return (daten.rows || []).map(r => r.f[0].v);
   } catch (fehler) {
     console.log(`::warning::${tabelle}: ${fehler.message}`);

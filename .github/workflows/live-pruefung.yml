@@ -72,7 +72,12 @@ jobs:
         run: |
           set +e
           node pruefungen/55_screenshots.mjs; CODE=$?
-          if [ "$CODE" != "0" ]; then sleep 120; node pruefungen/55_screenshots.mjs; CODE=$?; fi
+          if [ "$CODE" != "0" ]; then
+            ERSTER=$CODE; cp live.md live_erster.md 2>/dev/null; rm -f live.md; sleep 120
+            node pruefungen/55_screenshots.mjs; CODE=$?
+            # 2. Versuch ausgefallen, 1. war KRITISCH -> den echten Fund behalten
+            if [ "$ERSTER" = "1" ] && [ "$CODE" != "0" ] && [ "$CODE" != "1" ]; then CODE=1; mv live_erster.md live.md 2>/dev/null; fi
+          fi
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
       - name: Screenshots als Artefakt

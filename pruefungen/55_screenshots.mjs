@@ -65,7 +65,7 @@ async function screens_fotografiere_probe() {
   }
 }
 
-// Live: Startseite, Pforzheim, erste Wohnung von der Startseite (Wohnungen wechseln, darum nicht fest)
+// Live: Startseite, erste Stadt- und erste Wohnungsseite von der Startseite (wechseln, darum nicht fest)
 async function screens_fotografiere_live() {
   let startseite = '';
   try {
@@ -77,8 +77,9 @@ async function screens_fotografiere_live() {
   }
   const wohnung = screens_finde_wohnung(startseite);
   if (!wohnung) return screens_ende('::error::Live-Startseite ohne Wohnungs-Link (/a/…/) – Seite leer oder kaputt.', 1);
-  const stadt = screens_finde_stadt(startseite) || '/pforzheim/';
-  return screens_fotografiere(LIVE_URL, [['startseite', '/'], ['stadtseite', stadt], ['wohnungsseite', wohnung]]);
+  const stadt = screens_finde_stadt(startseite); // ohne gefundenen Link keine geratene Stadtseite
+  const seiten = [['startseite', '/'], ...(stadt ? [['stadtseite', stadt]] : []), ['wohnungsseite', wohnung]];
+  return screens_fotografiere(LIVE_URL, seiten);
 }
 
 // Erste Stadtseite aus „Alle Wohnungen in <Ort> anzeigen“ der Startseite, sonst ''

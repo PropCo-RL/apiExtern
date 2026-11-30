@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation,
-  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen,
+  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen, gads_baue_sitelink_personen_operationen,
   gads_baue_texte_operation } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
@@ -63,4 +63,18 @@ test('Text-Nachbesserung: Titel anhängen (max 15, keine Doppelten), Text ersetz
   const voll = Array.from({ length: 15 }, (_, i) => ({ text: 'T' + i }));
   assert.equal(gads_baue_texte_operation({ id: '1', responsiveSearchAd: { headlines: voll, descriptions: [] } }, vorgabe), null);
   assert.ok('Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.'.length <= 90);
+});
+
+test('Sitelinks: „ab 3“ in Beschreibung -> neuer Sitelink mit gleichem Link, alter entfernt; sonst nichts', () => {
+  const ops = gads_baue_sitelink_personen_operationen([
+    { link: 'S1', linkText: 'Angebot anfordern', description1: 'Ganze Wohnung ab 3 Personen', description2: 'Antwort in 24 h', urls: ['https://www.l8street.com/angebot'] },
+    { link: 'S2', linkText: 'Wohnungen in Pforzheim', description1: 'Alle freien Monteurwohnungen', urls: ['https://a.l8street.com/pforzheim/'] },
+    { link: 'S3', linkText: 'Ohne Link', description1: 'ab 3 Personen' }
+  ]);
+  assert.equal(ops.length, 3);
+  assert.deepEqual(ops[0].assetOperation.create.sitelinkAsset,
+    { linkText: 'Angebot anfordern', description1: 'Ganze Wohnung ab 2 Personen', description2: 'Antwort in 24 h' });
+  assert.deepEqual(ops[0].assetOperation.create.finalUrls, ['https://www.l8street.com/angebot']);
+  assert.equal(ops[1].campaignAssetOperation.create.fieldType, 'SITELINK');
+  assert.equal(ops[2].campaignAssetOperation.remove, 'S1');
 });

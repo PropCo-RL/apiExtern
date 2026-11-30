@@ -4,11 +4,14 @@
 // für Desktop und Handy und lässt Claude bewerten, ob alles sauber aussieht.
 // Umgebung: ANTHROPIC_API_KEY (fehlt -> rot), OHNE_KI=1 (nur Screenshots), AUSGABE (Ordner, Standard screenshots/),
 //   OUT_FILE (Bericht, Standard screenshots.md). Rot bei „URTEIL: KRITISCH“ oder ohne Urteil.
+// LIVE_URL (z. B. https://a.l8street.com, Inhaber 30.11.): Prüfung NACH der Veröffentlichung – fotografiert die echte
+//   Seite statt des Probe-Baus (Wohnungsseite = erste Wohnung der Startseite), Workflow live-pruefung.yml.
 // =================================================================
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { web_alltag_baue } from './web_alltag.mjs';
 
 const MODEL = 'claude-sonnet-5-5';
@@ -17,6 +20,7 @@ const OUT_FILE = process.env.OUT_FILE || 'screenshots.md';
 const SEITEN = [['startseite', '/'], ['stadtseite', '/pforzheim/'], ['wohnungsseite', '/a/kf6/']];
 const GERAETE = [['desktop', { width: 1280, height: 800 }], ['handy', { width: 390, height: 844 }]];
 const MAX_HOEHE = 4000;
+const LIVE_URL = (process.env.LIVE_URL || '').replace(/\/+$/, '');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
 
 const SYSTEM_PROMPT = `Du prüfst Screenshots der Website a.l8street.com (Monteurwohnungen) nach einer Code-Änderung.
@@ -27,28 +31,55 @@ Format (Markdown, Deutsch, knapp): ## Ergebnis (1–3 Sätze) · ## Funde (je Sc
 Letzte Zeile exakt eine davon:
 URTEIL: KRITISCH   (Seite sichtbar kaputt: Inhalt unlesbar, Buchen/Preis nicht erreichbar, Layout zerfallen)
 URTEIL: OK         (sonst, auch bei kleinen Schönheitsfehlern)`;
+const LIVE_HINWEIS = `\nACHTUNG: Diese Screenshots sind die ECHTE Live-Seite nach der Veröffentlichung (echte Daten, keine Testdaten).
+Fehlende/kaputte Fotos, leere Wohnungs-Kacheln, fehlende Preise oder eine leere Seite sind hier echte Funde.`;
 
 // -----------------------------------------------------------------
 // 1. ORCHESTRATOR
 // -----------------------------------------------------------------
 async function screens_starte() {
-  const ordner = path.join(AUSGABE, 'seiten');
-  if (!web_alltag_baue(ordner)) return screens_ende('::error::Probe-Bau fehlgeschlagen.', 1);
-  const server = await screens_starte_server(ordner);
-  let bilder;
-  try {
-    bilder = await screens_fotografiere(`http://127.0.0.1:${server.address().port}`);
-  } finally {
-    server.close();
-  }
+  const bilder = LIVE_URL ? await screens_fotografiere_live() : await screens_fotografiere_probe();
+  if (!bilder) return;
   console.log(`${bilder.length} Screenshot(s) in ${AUSGABE}`);
   if (process.env.OHNE_KI === '1') return screens_ende('Ohne KI-Bewertung beendet.');
   if (!process.env.ANTHROPIC_API_KEY) return screens_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 1);
   const bericht = await screens_bewerte(bilder);
-  fs.writeFileSync(OUT_FILE, `<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs._`);
+  const titel = LIVE_URL ? `<!-- ki-live -->\n## Live-Prüfung nach Veröffentlichung (${LIVE_URL}, Desktop + Handy)` : '<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)';
+  fs.writeFileSync(OUT_FILE, `${titel}\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs._`);
   const kritisch = /^\s*\**URTEIL:\s*KRITISCH/im.test(bericht);
   if (kritisch || !/^\s*\**URTEIL:\s*OK/im.test(bericht)) return screens_ende('::error::Screenshots: kritischer Darstellungsfehler oder kein Urteil.', 1);
   screens_ende('Screenshots: URTEIL OK.');
+}
+
+async function screens_fotografiere_probe() {
+  const ordner = path.join(AUSGABE, 'seiten');
+  if (!web_alltag_baue(ordner)) return screens_ende('::error::Probe-Bau fehlgeschlagen.', 1);
+  const server = await screens_starte_server(ordner);
+  try {
+    return await screens_fotografiere(`http://127.0.0.1:${server.address().port}`, SEITEN);
+  } finally {
+    server.close();
+  }
+}
+
+// Live: Startseite, Pforzheim, erste Wohnung von der Startseite (Wohnungen wechseln, darum nicht fest)
+async function screens_fotografiere_live() {
+  let startseite = '';
+  try {
+    startseite = await (await fetch(`${LIVE_URL}/?pruefung=${Date.now()}`)).text();
+  } catch (f) {
+    return screens_ende(`::error::Live-Seite nicht erreichbar: ${f.message}`, 1);
+  }
+  const wohnung = screens_finde_wohnung(startseite);
+  if (!wohnung) return screens_ende('::error::Live-Startseite ohne Wohnungs-Link (/a/…/) – Seite leer oder kaputt.', 1);
+  return screens_fotografiere(LIVE_URL, [['startseite', '/'], ['stadtseite', '/pforzheim/'], ['wohnungsseite', wohnung]]);
+}
+
+// Erster Link auf eine Wohnungsseite (/a/<kürzel>/) im HTML, sonst ''
+export function screens_finde_wohnung(html) {
+  const treffer = String(html || '').match(/href=["'](?:https?:\/\/[^/"']+)?(\/a\/[a-z0-9_-]+\/?)["']/i);
+  if (!treffer) return '';
+  return treffer[1].endsWith('/') ? treffer[1] : `${treffer[1]}/`;
 }
 
 function screens_ende(text, code = 0) {
@@ -74,14 +105,14 @@ function screens_starte_server(ordner) {
 // -----------------------------------------------------------------
 // 3. SCREENSHOTS (ganze Seite, höchstens MAX_HOEHE Pixel)
 // -----------------------------------------------------------------
-async function screens_fotografiere(basis) {
+async function screens_fotografiere(basis, seiten) {
   const { chromium } = createRequire(import.meta.url)('playwright'); // require: findet auch global installiertes Playwright
   const browser = await chromium.launch();
   const bilder = [];
   try {
     for (const [geraet, viewport] of GERAETE) {
       const seite = await browser.newPage({ viewport, isMobile: geraet === 'handy', hasTouch: geraet === 'handy' });
-      for (const [name, url] of SEITEN) {
+      for (const [name, url] of seiten) {
         await seite.goto(basis + url, { waitUntil: 'load', timeout: 30000 });
         await seite.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
         await seite.addStyleTag({ content: '#cookie-banner{display:none!important}' }); // fester Banner verdeckt sonst die Ganzseiten-Aufnahme
@@ -112,11 +143,11 @@ async function screens_bewerte(bilder) {
   ]);
   inhalt.push({ type: 'text', text: 'Bewerte die Screenshots nach den Regeln aus der Systemnachricht.' });
   try {
-    const antwort = await client.messages.create({ model: MODEL, max_tokens: 4000, system: SYSTEM_PROMPT, messages: [{ role: 'user', content: inhalt }] });
+    const antwort = await client.messages.create({ model: MODEL, max_tokens: 4000, system: SYSTEM_PROMPT + (LIVE_URL ? LIVE_HINWEIS : ''), messages: [{ role: 'user', content: inhalt }] });
     return antwort.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
   } catch (f) {
     return `KI-Bewertung fehlgeschlagen: ${f.message}`;
   }
 }
 
-await screens_starte();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await screens_starte();

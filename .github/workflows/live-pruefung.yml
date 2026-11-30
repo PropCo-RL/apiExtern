@@ -1,0 +1,95 @@
+name: Live-Prüfung nach Veröffentlichung (Website)
+
+# Inhaber 30.11.: Nach jedem Merge mit Website-Änderung die Seite neu veröffentlichen, warten bis sie live ist,
+# dann Screenshots Desktop + Handy der ECHTEN Seite (a.l8street.com) und Claude-Bewertung.
+# Ergebnis als Kommentar am gemergten PR; bei KRITISCH roter Check auf dem main-Commit + Issue mit Bericht.
+# Kein automatisches Zurückrollen. Die Prüfung vor dem Merge (screenshots.yml) bleibt.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '*.js'
+      - 'header_footer.html'
+      - 'legal.html'
+      - 'home_s_*'
+      - 'pruefungen/55_screenshots.mjs'
+      - '.github/workflows/live-pruefung.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: live-pruefung
+  cancel-in-progress: false
+
+jobs:
+  live-pruefung:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      LIVE_URL: https://a.l8street.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Seite neu veröffentlichen und warten, bis sie live ist
+        run: |
+          START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh api -X POST "repos/$REPO/actions/workflows/build-pages.yml/dispatches" -f ref=main
+          # jeder build-pages-Lauf nach dem Start zählt (der 15-Min.-Lauf kann unseren abbrechen und übernehmen)
+          for i in $(seq 1 50); do
+            sleep 30
+            ERGEBNIS=$(gh api "repos/$REPO/actions/workflows/build-pages.yml/runs?branch=main&per_page=10" \
+              --jq "[.workflow_runs[] | select(.created_at >= \"$START\" and .status == \"completed\" and .conclusion == \"success\")] | length")
+            if [ "${ERGEBNIS:-0}" -gt 0 ]; then echo "Veröffentlicht."; sleep 60; exit 0; fi
+          done
+          echo "::error::Website wurde in 25 Min. nicht neu veröffentlicht (build-pages)."
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Playwright + Anthropic SDK installieren
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npx playwright install --with-deps chromium
+
+      - name: Screenshots der Live-Seite + KI-Bewertung
+        id: pruefung
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
+          OUT_FILE: live.md
+        run: node pruefungen/55_screenshots.mjs
+
+      - name: Screenshots als Artefakt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-live
+          path: screenshots/*.png
+
+      - name: Bericht an den gemergten PR
+        if: ${{ !cancelled() && hashFiles('live.md') != '' }}
+        run: |
+          echo "" >> live.md
+          echo "_Lauf: ${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }} (Bilder: Artefakt „screenshots-live“)_" >> live.md
+          cat live.md >> "$GITHUB_STEP_SUMMARY"
+          PR=$(gh api "repos/$REPO/commits/${{ github.sha }}/pulls" --jq '.[0].number // empty' || true)
+          if [ -n "$PR" ]; then PR_NUMMER="$PR" node pruefungen/90_pr_kommentar.js live.md "<!-- ki-live -->"; fi
+
+      - name: Bei Fehler Issue anlegen und rot werden
+        if: ${{ !cancelled() && steps.pruefung.outcome == 'failure' }}
+        run: |
+          [ -s live.md ] || echo "Live-Prüfung ohne Bericht abgebrochen – Details im Lauf: ${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}" > live.md
+          gh api -X POST "repos/$REPO/issues" -f title="Website live fehlerhaft (${GITHUB_SHA::7})" -F body=@live.md
+          echo "::error::Live-Prüfung: Website nach Veröffentlichung fehlerhaft – Issue angelegt."
+          exit 1

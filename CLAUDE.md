@@ -5,7 +5,8 @@ Gilt für alle PRs. Feste Prüfung: `pruefungen/web_regeln.mjs` (im Job `typprue
 ## Ablauf
 - Nie direkt auf `main`. Branch + PR, mergen nur nach OK des Inhabers und wenn `typpruefung`, `geheimnisse`, `claude-pflicht` grün sind.
 - Jeder PR mit Website-Änderung (Inhaber 29.11.): erst den Alltagsfall in `pruefungen/web_alltag.mjs` als Test, dann Code. Job `screenshot-pruefung` (`screenshots.yml`) macht Screenshots Desktop + Handy (Start-, Stadt-, Wohnungsseite) und lässt Claude die Darstellung bewerten – rot bei KRITISCH. Claude schickt dem Inhaber die Screenshots vor dem Merge.
-- `build-pages.yml` baut die Seite per Zeitplan (ca. alle 15–30 Min.), bei Sheet-Änderung oder von Hand neu – nicht automatisch beim Merge. Nach einem Merge bei Bedarf „Run workflow“.
+- `build-pages.yml` baut die Seite per Zeitplan (ca. alle 15–30 Min.), bei Sheet-Änderung oder von Hand neu.
+- Pflicht nach dem Merge (Inhaber 30.11.): `live-pruefung.yml` startet nach jedem Merge mit Website-Änderung den Neubau, wartet bis die Seite live ist, macht Screenshots Desktop + Handy der echten Seite und lässt Claude bewerten (Kommentar am gemergten PR). KRITISCH → roter Check auf `main` + Issue „Website live fehlerhaft“ – dann sofort per Folge-PR beheben.
 
 ## Code
 Pflicht (PR rot):

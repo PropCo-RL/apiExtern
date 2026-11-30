@@ -1,0 +1,11 @@
+// Tests: node --test pruefungen/55_screenshots.test.mjs (Live-Prüfung nach Veröffentlichung, Inhaber 30.11.)
+import test from 'node:test';
+import assert from 'node:assert';
+import { screens_finde_wohnung } from './55_screenshots.mjs';
+
+test('Live: erste Wohnungsseite der Startseite finden, sonst leer (Seite leer/kaputt)', () => {
+  assert.strictEqual(screens_finde_wohnung('<a href="/stuttgart/">x</a><a class="k" href="/a/kf6/">KF6</a><a href="/a/cs3/">'), '/a/kf6/');
+  assert.strictEqual(screens_finde_wohnung("<a href='https://a.l8street.com/a/st1'>"), '/a/st1/');
+  assert.strictEqual(screens_finde_wohnung('<a href="/pforzheim/">Pforzheim</a>'), '');
+  assert.strictEqual(screens_finde_wohnung(''), '');
+});

@@ -68,10 +68,12 @@ jobs:
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: live.md
         # 1 = Website KRITISCH, 2 = Prüfung selbst ausgefallen (nur Warnung, kein Issue)
+        # Ausfall (2) einmal nach 2 Min. wiederholen – bleibt es dabei, wird der Check rot (ohne Issue)
         run: |
           set +e
-          node pruefungen/55_screenshots.mjs
-          echo "code=$?" >> "$GITHUB_OUTPUT"
+          node pruefungen/55_screenshots.mjs; CODE=$?
+          if [ "$CODE" = "2" ]; then sleep 120; node pruefungen/55_screenshots.mjs; CODE=$?; fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
       - name: Screenshots als Artefakt
         if: ${{ !cancelled() }}
@@ -91,7 +93,9 @@ jobs:
 
       - name: Prüfung ausgefallen (kein Website-Fehler)
         if: ${{ !cancelled() && steps.pruefung.outputs.code == '2' }}
-        run: echo "::warning::Live-Prüfung konnte nicht bewerten (Key, KI oder Netz) – bitte Lauf von Hand wiederholen."
+        run: |
+          echo "::error::Live-Prüfung konnte zweimal nicht bewerten (Key, KI, Netz oder Seite nicht erreichbar) – Seite von Hand ansehen."
+          exit 1
 
       - name: Bei Fehler Issue anlegen und rot werden
         if: ${{ !cancelled() && steps.pruefung.outputs.code == '1' }}

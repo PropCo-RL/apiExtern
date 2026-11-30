@@ -68,7 +68,9 @@ async function screens_fotografiere_probe() {
 async function screens_fotografiere_live() {
   let startseite = '';
   try {
-    startseite = await (await fetch(`${LIVE_URL}/?pruefung=${Date.now()}`)).text();
+    const antwort = await fetch(`${LIVE_URL}/?pruefung=${Date.now()}`);
+    if (antwort.status >= 400) return screens_ende(`::error::Live-Startseite antwortet mit HTTP ${antwort.status}.`, 1);
+    startseite = await antwort.text();
   } catch (f) {
     return screens_ende(`::error::Live-Seite nicht erreichbar: ${f.message}`, 2);
   }

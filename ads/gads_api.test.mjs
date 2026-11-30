@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gads_baue_berichtszeilen, gads_baue_sitelink_operationen, gads_baue_titel_operation,
-  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen, gads_baue_sitelink_personen_operationen,
+  gads_ersetze_personen, gads_baue_personen_operation, gads_baue_callout_operationen, gads_baue_sitelink_personen_operationen, gads_baue_zielseite_operation,
   gads_baue_texte_operation } from './gads_api.mjs';
 
 test('Bericht: API-Ergebnis -> Zeilen, Kosten in Euro, unvollständige Zeilen raus', () => {
@@ -77,4 +77,12 @@ test('Sitelinks: „ab 3“ in Beschreibung -> neuer Sitelink mit gleichem Link,
   assert.deepEqual(ops[0].assetOperation.create.finalUrls, ['https://www.l8street.com/angebot']);
   assert.equal(ops[1].campaignAssetOperation.create.fieldType, 'SITELINK');
   assert.equal(ops[2].campaignAssetOperation.remove, 'S1');
+});
+
+test('Ziel-URL: abweichend -> Update, gleich oder ohne Vorgabe -> nichts', () => {
+  const op = gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://www.l8street.com/'] }, 'https://a.l8street.com/pforzheim/');
+  assert.deepEqual(op.adOperation.update.finalUrls, ['https://a.l8street.com/pforzheim/']);
+  assert.equal(op.adOperation.updateMask, 'final_urls');
+  assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://a.l8street.com/pforzheim/'] }, 'https://a.l8street.com/pforzheim/'), null);
+  assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['x'] }, undefined), null);
 });

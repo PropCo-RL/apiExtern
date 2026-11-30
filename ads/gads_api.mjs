@@ -5,6 +5,8 @@
 //         node gads_api.mjs personen   -> „ab 3 Personen“ in Anzeigen, Callouts und Sitelinks auf „ab 2“ umstellen
 //         node gads_api.mjs texte      -> Text-Nachbesserung (GADS.TEXTE) in beiden Anzeigen
 //         node gads_api.mjs titel      -> Bewertungs-Titel „4,4/5 aus über 600 Bewertungen“ in beide Anzeigen
+//         node gads_api.mjs conversions -> Conversion-Aktionen nur auflisten (Name, Status, Typ, primär)
+//         node gads_api.mjs zielseite  -> Ziel-URL je Anzeige auf GADS.ZIELSEITE umstellen (nur wo abweichend)
 // Zugang: Dienstkonto (Secret GAPPSCRIPT_SA_CREDENTIALS_WRITE bzw. GCP_SA_KEY, in Google Ads als Nutzer „Standard“)
 //         + Developer-Token (Secret G_ADS_KEY). Ziel BigQuery: google_ads.kosten_taeglich (EU)
 // Lauf: .github/workflows/gads.yml (täglich Bericht; Sitelinks nur von Hand)
@@ -24,6 +26,8 @@ export const GADS = {
   SITELINK_TEXT2: 'Verfügbarkeit live prüfen',
   // Bewertungs-Titel (Inhaber 29.11.): muss auf der Zielseite belegt sein (Elfsight 4,4 / 639), ohne Sternsymbol
   BEWERTUNG_TITEL: '4,4/5 aus über 600 Bewertungen',
+  // Ziel-URL (Inhaber 30.11.): Pforzheim auf die Stadtseite (Bewertungen jetzt dort), Karlsruhe bleibt zum Vergleich auf Wix
+  ZIELSEITE: { '792916672225': 'https://a.l8street.com/pforzheim/' },
   // Text-Nachbesserung (Inhaber 29.11.): nur belegbare Aussagen; je Anzeige zusätzliche Titel + ersetzte Texte
   TEXTE: {
     '792916672225': { // Pforzheim
@@ -54,6 +58,8 @@ export async function gads_starte_lauf(aktion) {
   if (aktion === 'titel') return gads_ergaenze_bewertungstitel(token);
   if (aktion === 'personen') return gads_stelle_personen_um(token);
   if (aktion === 'texte') return gads_bessere_texte_nach(token);
+  if (aktion === 'conversions') return gads_liste_conversions(token);
+  if (aktion === 'zielseite') return gads_stelle_zielseite_um(token);
   return gads_schreibe_bericht(token);
 }
 
@@ -341,4 +347,33 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error(`Google Ads: ${fehler.message}`);
     process.exit(1);
   });
+}
+
+// -----------------------------------------------------------------
+// 8. CONVERSIONS (nur lesen) + ZIEL-URL
+// -----------------------------------------------------------------
+async function gads_liste_conversions(token) {
+  const zeilen = await gads_frage_ab(token, `SELECT conversion_action.name, conversion_action.status, conversion_action.type,
+    conversion_action.primary_for_goal, conversion_action.category FROM conversion_action WHERE conversion_action.status != 'REMOVED'`);
+  zeilen.forEach(r => { const c = r.conversionAction || {};
+    console.log(`Conversion: ${c.name} | ${c.status} | ${c.type} | ${c.category} | primär=${c.primaryForGoal}`); });
+  console.log(`Google Ads: ${zeilen.length} Conversion-Aktion(en).`);
+}
+
+async function gads_stelle_zielseite_um(token) {
+  const ids = Object.keys(GADS.ZIELSEITE).join(', ');
+  const anzeigen = await gads_frage_ab(token, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
+  const operationen = anzeigen.map(r => gads_baue_zielseite_operation(r.adGroupAd?.ad, GADS.ZIELSEITE[r.adGroupAd?.ad?.id])).filter(Boolean);
+  if (operationen.length === 0) return console.log('Google Ads: Ziel-URLs stimmen schon – nichts zu tun.');
+  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
+    { 'developer-token': process.env.G_ADS_KEY });
+  console.log(`Google Ads: Ziel-URL in ${operationen.length} Anzeige(n) umgestellt (wird von Google geprüft).`);
+}
+
+// Anzeige + gewünschte URL -> Update der final_urls; null wenn schon gleich oder unvollständig (reine Logik, getestet)
+export function gads_baue_zielseite_operation(anzeige, url) {
+  if (!anzeige?.id || !url) return null;
+  if ((anzeige.finalUrls || []).length === 1 && anzeige.finalUrls[0] === url) return null;
+  return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`, finalUrls: [url] },
+    updateMask: 'final_urls' } };
 }

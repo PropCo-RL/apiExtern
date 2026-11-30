@@ -136,7 +136,7 @@
       daten.event_callback = weiter;
       gtag('event', 'generate_lead', daten);
       // Google-Ads-Conversion „WhatsApp Click“ (wie auf Wix); Buchungen zählen schon über den BigQuery-Import
-      if (daten.anfrage_art === 'whatsapp') gtag('event', 'conversion', { send_to: 'AW-17816678731/5ds6COHy0ukbEMvi069C' });
+      if (daten.anfrage_art === 'whatsapp') gtag('event', 'conversion', { send_to: 'AW-17816678731/5ds6COHy0ukbEMvi069C', transport_type: 'beacon' });
       setTimeout(weiter, 1000);
     } else {
       weiter();

@@ -358,11 +358,18 @@ async function gads_liste_conversions(token) {
   zeilen.forEach(r => { const c = r.conversionAction || {};
     console.log(`Conversion: ${c.name} | ${c.status} | ${c.type} | ${c.category} | primär=${c.primaryForGoal}`); });
   console.log(`Google Ads: ${zeilen.length} Conversion-Aktion(en).`);
+  const ziele = await gads_frage_ab(token, `SELECT campaign.id, campaign_conversion_goal.category, campaign_conversion_goal.origin,
+    campaign_conversion_goal.biddable FROM campaign_conversion_goal WHERE campaign.id = ${GADS.KAMPAGNE}`);
+  ziele.forEach(r => { const z = r.campaignConversionGoal || {};
+    console.log(`Kampagnen-Ziel: ${z.category} | ${z.origin} | zählt für Gebote=${z.biddable}`); });
 }
 
 async function gads_stelle_zielseite_um(token) {
   const ids = Object.keys(GADS.ZIELSEITE).join(', ');
   const anzeigen = await gads_frage_ab(token, `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${ids})`);
+  const gefunden = anzeigen.map(r => String(r.adGroupAd?.ad?.id));
+  const fehlend = Object.keys(GADS.ZIELSEITE).filter(id => !gefunden.includes(id));
+  if (fehlend.length) throw new Error(`Anzeige(n) ${fehlend.join(', ')} nicht gefunden – Ziel-URL nicht umgestellt.`);
   const operationen = anzeigen.map(r => gads_baue_zielseite_operation(r.adGroupAd?.ad, GADS.ZIELSEITE[r.adGroupAd?.ad?.id])).filter(Boolean);
   if (operationen.length === 0) return console.log('Google Ads: Ziel-URLs stimmen schon – nichts zu tun.');
   await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },

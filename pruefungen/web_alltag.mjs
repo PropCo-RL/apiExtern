@@ -7,6 +7,9 @@
 //  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
 //  5. Startseite: je Standort Überschrift „📍 Pforzheim“, darunter die freien Wohnungen als Kacheln
 //     (Reihenfolge wie Stadtseite, belegte nicht) und „Alle Wohnungen in Pforzheim anzeigen“.
+//  6. Startseite zeigt nur große Orte als Block (Reihenfolge Stuttgart, Sindelfingen, Pforzheim …);
+//     kleine Orte als Knopf unter dem nächsten großen Ort (Böblingen unter Sindelfingen, Mühlacker unter Pforzheim),
+//     unbekannte kleine Orte ohne großen Ort unter „Weitere Orte“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -29,10 +32,12 @@ export const WEB_ALLTAG_WOHNUNGEN = [
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
     internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 },
+  { Apartment: 'a/st1', title: 'Monteurwohnung Stuttgart', city: 'Stuttgart', regions: '(Stuttgart), Sindelfingen, Böblingen',
+    internalTitle: 'ST1', displayAddress: 'Testweg 5, 70173 Stuttgart', images: FOTOS.slice(3), pricePerNight: 99, beds: 6, bedrooms: 3 },
   // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
-export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' } };
+export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true } };
 
 // -----------------------------------------------------------------
 // 1. ORCHESTRATOR
@@ -45,6 +50,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
   web_alltag_pruefe_seo(ziel);
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
+  web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
@@ -139,6 +145,22 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
   if (daten.address?.streetAddress || daten.address?.postalCode || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: nur Ort erlaubt, keine Straße/PLZ.');
   if (daten.url !== 'https://a.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
   if (daten.aggregateRating) liste.push('JSON-LD darf keine Bewertungen enthalten (fremde Quellen).');
+}
+
+// -----------------------------------------------------------------
+// 6. ALLTAGSFALL STARTSEITE: große Orte als Block, kleine als Knopf darunter
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_grosse_orte(startseite, liste = fehler) {
+  const bloecke = [...startseite.matchAll(/cluster-main-link">📍 ([^<]+)</g)].map(m => m[1].trim());
+  if (bloecke.slice(0, 3).join(',') !== 'Stuttgart,Sindelfingen,Pforzheim') liste.push(`Startseite: Reihenfolge der großen Orte falsch: ${bloecke.join(', ')}`);
+  ['Mühlacker', 'Böblingen', 'Birkenfeld'].filter(o => bloecke.includes(o)).forEach(o => liste.push(`Startseite: kleiner Ort „${o}“ als eigener Block.`));
+  const knoepfe = (ort) => {
+    const block = startseite.split('class="cluster-card"').find(b => b.includes(`cluster-main-link">📍 ${ort}<`)) || '';
+    return [...block.matchAll(/class="sub-region-btn">📍 ([^<]+)</g)].map(m => m[1].trim());
+  };
+  if (!knoepfe('Sindelfingen').includes('Böblingen')) liste.push('Startseite: „Böblingen“ fehlt unter Sindelfingen.');
+  ['Mühlacker', 'Birkenfeld', 'Niefern-Öschelbronn'].filter(o => !knoepfe('Pforzheim').includes(o)).forEach(o => liste.push(`Startseite: „${o}“ fehlt unter Pforzheim.`));
+  if (!knoepfe('Weitere Orte').includes('Tübingen')) liste.push('Startseite: „Tübingen“ fehlt unter „Weitere Orte“.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

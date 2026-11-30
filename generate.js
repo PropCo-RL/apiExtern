@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
+const { startseiteOrteHtml } = require('./startseite_orte');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
@@ -111,23 +112,10 @@ function standortName(name) {
 
 function parseApartmentRegions(apt) {
   const rawW = apt.regions || apt.city || "";
-  if (!rawW) return { mainRegion: "", regionList: [], rohNamen: [] };
+  if (!rawW) return { regionList: [], rohNamen: [] };
 
-  let mainRegion = "";
-  const bracketMatch = rawW.match(/\(([^)]+)\)/);
-  if (bracketMatch) {
-    mainRegion = standortName(bracketMatch[1]);
-  }
-
-  const cleanStr = rawW.replace(/[()]/g, '');
-  const parts = cleanStr.split(',').map(s => s.trim()).filter(Boolean).map(standortName);
-
-  if (!mainRegion && parts.length > 0) {
-    mainRegion = parts[0];
-  }
-
-  const rohNamen = cleanStr.split(',').map(s => s.trim()).filter(Boolean);
-  return { mainRegion, regionList: parts, rohNamen };
+  const rohNamen = rawW.replace(/[()]/g, '').split(',').map(s => s.trim()).filter(Boolean);
+  return { regionList: rohNamen.map(standortName), rohNamen };
 }
 
 // Ort -> Schlüssel/URL: Umlaute wie ae/oe/ue/ss, damit „Mühlacker“ und „Muehlacker“ ein Standort sind
@@ -314,23 +302,13 @@ async function buildSite() {
 
   // 2. REGIONEN-LANDINGPAGES GENERIEREN (Favicon-Stelle 2)
   const regionsMap = {};
-  const clustersMap = {};
   const alteAdressen = {};
   const mapMarkers = [];
 
   apartments.forEach(apt => {
-    const { mainRegion, regionList, rohNamen } = parseApartmentRegions(apt);
+    const { regionList, rohNamen } = parseApartmentRegions(apt);
     merkeAlteAdressen(rohNamen, alteAdressen);
     if (regionList.length === 0) return;
-
-    const cleanMainKey = mainRegion ? stadtSchluessel(mainRegion) : '';
-
-    if (cleanMainKey && !clustersMap[cleanMainKey]) {
-      clustersMap[cleanMainKey] = {
-        mainName: mainRegion,
-        subRegions: new Map()
-      };
-    }
 
     regionList.forEach((regName, idx) => {
       const cleanKey = stadtSchluessel(regName);
@@ -346,10 +324,6 @@ async function buildSite() {
         apt: apt,
         distanceIndex: idx
       });
-
-      if (cleanMainKey && cleanKey !== cleanMainKey) {
-        clustersMap[cleanMainKey].subRegions.set(cleanKey, regName);
-      }
     });
   });
 
@@ -432,33 +406,7 @@ async function buildSite() {
     .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, regionsMap[neu].name));
 
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
-  let homepageClustersHtml = '';
-  Object.keys(clustersMap).sort().forEach(mainKey => {
-    const cluster = clustersMap[mainKey];
-    cluster.mainName = (regionsMap[mainKey] || {}).name || cluster.mainName;
-    
-    let subBtnsHtml = '';
-    cluster.subRegions.forEach((subName, subKey) => {
-      if (subKey !== mainKey) {
-        subBtnsHtml += `<a href="/${subKey}/" class="sub-region-btn">📍 ${(regionsMap[subKey] || {}).name || subName}</a>\n`;
-      }
-    });
-
-    homepageClustersHtml += `
-      <div class="cluster-card" style="border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1.2rem; margin-bottom: 1.2rem; background: var(--pico-card-background-color);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.6rem; flex-wrap:wrap; gap:0.5rem;">
-          <a href="/${mainKey}/" class="cluster-main-link">📍 ${cluster.mainName}</a>
-        </div>
-        ${startseiteKachelnHtml(regionsMap[mainKey], availMap)}
-        <a href="/${mainKey}/" role="button" class="outline" style="padding: 0.35rem 0.9rem; font-size: 0.85rem; width: auto; margin: 0.8rem 0 0;">Alle Wohnungen in ${cluster.mainName} anzeigen →</a>
-        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.8rem;">
-          <span style="font-size:0.8rem; color:var(--pico-muted-color); font-weight:600;">Standorte:</span>
-          <a href="/${mainKey}/" class="sub-region-btn">📍 ${cluster.mainName}</a>
-          ${subBtnsHtml}
-        </div>
-      </div>
-    `;
-  });
+  const homepageClustersHtml = startseiteOrteHtml(regionsMap, region => startseiteKachelnHtml(region, availMap));
 
   const homepageContent = `<!DOCTYPE html>
 <html lang="de" data-theme="light">

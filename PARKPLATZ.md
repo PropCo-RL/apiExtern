@@ -16,3 +16,5 @@ Erledigt 29.11. (2): Kurzformen/Tippfehler der Standorte (Niefern, Teubingen, Va
 12. Hinweis (Copilot #20): `seoFuegeEin` nutzt `String.replace` – ein `$&`/`$'` im Wohnungstitel würde das JSON-LD verfälschen; Ersetzungsfunktion verwenden.
 13. Hinweis (Copilot #20): Sitemap-Pfade werden nicht URL-kodiert – Sonderzeichen wie `&` oder `#` im Ordnernamen ergäben ungültige Einträge.
 14. Datenschutzerklärung (legal.html) nennt noch Adobe Analytics statt Google Analytics/Google Ads (Copilot #28) – Inhaber 30.11.: Datenschutz geklärt, Text ggf. selbst anpassen.
+
+Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, Pforzheim, Karlsruhe, Mannheim, Heidelberg, Heilbronn, Ludwigsburg, Reutlingen, Kaiserslautern, Aschaffenburg, Gera), kleine Orte als Knopf „In der Nähe“, Rest unter „Weitere Orte“ (`startseite_orte.js`).

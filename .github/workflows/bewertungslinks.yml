@@ -1,0 +1,25 @@
+name: Bewertungslinks suchen (nur lesen)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suche:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Suchen
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+        run: node bewertungslinks.mjs

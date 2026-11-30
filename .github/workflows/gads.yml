@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       aktion:
-        description: 'bericht, sitelinks, titel, personen oder texte'
+        description: 'bericht, sitelinks, titel, personen, texte, conversions oder zielseite'
         required: false
         default: 'bericht'
 

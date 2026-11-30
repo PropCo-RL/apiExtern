@@ -25,6 +25,8 @@ jobs:
         run: node pruefungen/web_regeln.mjs
       - name: Alltagsfall Website (goldener Test mit Testdaten)
         run: node pruefungen/web_alltag.mjs
+      - name: Tests Screenshot-/Live-Prüfung
+        run: node --test pruefungen/55_screenshots.test.mjs
       - name: Tests ads/
         working-directory: ads
         run: |

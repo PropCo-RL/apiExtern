@@ -354,9 +354,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 // -----------------------------------------------------------------
 async function gads_liste_conversions(token) {
   const zeilen = await gads_frage_ab(token, `SELECT conversion_action.name, conversion_action.status, conversion_action.type,
-    conversion_action.primary_for_goal, conversion_action.category FROM conversion_action WHERE conversion_action.status != 'REMOVED'`);
+    conversion_action.primary_for_goal, conversion_action.category, conversion_action.tag_snippets
+    FROM conversion_action WHERE conversion_action.status != 'REMOVED'`);
   zeilen.forEach(r => { const c = r.conversionAction || {};
-    console.log(`Conversion: ${c.name} | ${c.status} | ${c.type} | ${c.category} | primär=${c.primaryForGoal}`); });
+    console.log(`Conversion: ${c.name} | ${c.status} | ${c.type} | ${c.category} | primär=${c.primaryForGoal} | ${gads_lies_send_to(c.tagSnippets)}`); });
   console.log(`Google Ads: ${zeilen.length} Conversion-Aktion(en).`);
   const ziele = await gads_frage_ab(token, `SELECT campaign.id, campaign_conversion_goal.category, campaign_conversion_goal.origin,
     campaign_conversion_goal.biddable FROM campaign_conversion_goal WHERE campaign.id = ${GADS.KAMPAGNE}`);
@@ -375,6 +376,13 @@ async function gads_stelle_zielseite_um(token) {
   await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: operationen },
     { 'developer-token': process.env.G_ADS_KEY });
   console.log(`Google Ads: Ziel-URL in ${operationen.length} Anzeige(n) umgestellt (wird von Google geprüft).`);
+}
+
+// Tag-Snippets -> „send_to: AW-…/…“ (öffentliche Tag-ID, kein Geheimnis); ohne Webseiten-Tag -> leer (reine Logik, getestet)
+export function gads_lies_send_to(snippets) {
+  const text = (snippets || []).map(t => t.eventSnippet || '').join(' ');
+  const treffer = text.match(/'send_to':\s*'(AW-[^']+)'/);
+  return treffer ? `send_to: ${treffer[1]}` : '';
 }
 
 // Anzeige + gewünschte URL -> Update der final_urls; null wenn schon gleich oder unvollständig (reine Logik, getestet)

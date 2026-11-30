@@ -161,9 +161,11 @@ export function web_alltag_fuehre_tracking_aus(html, zustimmung, details) {
 
 export function web_alltag_pruefe_ads_tag(html, liste = fehler) {
   const istConversion = e => e[0] === 'event' && e[1] === 'conversion' && /^AW-17816678731\//.test(e[2]?.send_to || '');
-  const mitWa = web_alltag_fuehre_tracking_aus(html, 'ja', { anfrage_art: 'whatsapp' });
+  const mitWa = web_alltag_fuehre_tracking_aus(html, 'ja2', { anfrage_art: 'whatsapp' });
+  if (web_alltag_fuehre_tracking_aus(html, 'ja', { anfrage_art: 'whatsapp' }).some(e => e[0] !== 'consent')) liste.push('Ads-Tag: alte Zustimmung (nur GA4) schaltet Google Ads ein.');
+  if (!mitWa.some(e => e[0] === 'consent' && e[1] === 'update' && e[2]?.ad_storage === 'granted')) liste.push('Ads-Tag: Einwilligung wird nach Zustimmung nicht erteilt.');
   if (!mitWa.some(istConversion)) liste.push('Ads-Tag: WhatsApp-Anfrage mit Zustimmung meldet keine Conversion.');
   if (!mitWa.some(e => e[0] === 'config' && e[1] === 'AW-17816678731')) liste.push('Ads-Tag: config AW fehlt nach Zustimmung.');
-  if (web_alltag_fuehre_tracking_aus(html, 'nein', { anfrage_art: 'whatsapp' }).length) liste.push('Ads-Tag: ohne Zustimmung wird etwas gemeldet.');
-  if (web_alltag_fuehre_tracking_aus(html, 'ja', { anfrage_art: 'buchung' }).some(istConversion)) liste.push('Ads-Tag: Buchung meldet doppelt (läuft schon über BigQuery-Import).');
+  if (web_alltag_fuehre_tracking_aus(html, 'nein', { anfrage_art: 'whatsapp' }).some(e => e[0] !== 'consent')) liste.push('Ads-Tag: ohne Zustimmung wird etwas gemeldet.');
+  if (web_alltag_fuehre_tracking_aus(html, 'ja2', { anfrage_art: 'buchung' }).some(istConversion)) liste.push('Ads-Tag: Buchung meldet doppelt (läuft schon über BigQuery-Import).');
 }

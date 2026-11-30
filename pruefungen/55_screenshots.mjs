@@ -5,7 +5,8 @@
 // Umgebung: ANTHROPIC_API_KEY (fehlt -> rot), OHNE_KI=1 (nur Screenshots), AUSGABE (Ordner, Standard screenshots/),
 //   OUT_FILE (Bericht, Standard screenshots.md). Rot bei „URTEIL: KRITISCH“ oder ohne Urteil.
 // LIVE_URL (z. B. https://a.l8street.com, Inhaber 30.11.): Prüfung NACH der Veröffentlichung – fotografiert die echte
-//   Seite statt des Probe-Baus (Wohnungsseite = erste Wohnung der Startseite), Workflow live-pruefung.yml.
+//   Seite statt des Probe-Baus (Stadt-/Wohnungsseite = erste von der Startseite), Workflow live-pruefung.yml.
+// Exit-Code: 1 = Darstellung KRITISCH (echter Fund), 2 = Prüfung selbst ausgefallen (Key, KI, Netz) – kein Website-Fehler.
 // =================================================================
 import fs from 'node:fs';
 import http from 'node:http';
@@ -42,8 +43,9 @@ async function screens_starte() {
   if (!bilder) return;
   console.log(`${bilder.length} Screenshot(s) in ${AUSGABE}`);
   if (process.env.OHNE_KI === '1') return screens_ende('Ohne KI-Bewertung beendet.');
-  if (!process.env.ANTHROPIC_API_KEY) return screens_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 1);
+  if (!process.env.ANTHROPIC_API_KEY) return screens_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 2);
   const bericht = await screens_bewerte(bilder);
+  if (bericht.startsWith('KI-Bewertung fehlgeschlagen')) return screens_ende(`::error::${bericht}`, 2);
   const titel = LIVE_URL ? `<!-- ki-live -->\n## Live-Prüfung nach Veröffentlichung (${LIVE_URL}, Desktop + Handy)` : '<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)';
   fs.writeFileSync(OUT_FILE, `${titel}\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs._`);
   const kritisch = /^\s*\**URTEIL:\s*KRITISCH/im.test(bericht);
@@ -68,11 +70,18 @@ async function screens_fotografiere_live() {
   try {
     startseite = await (await fetch(`${LIVE_URL}/?pruefung=${Date.now()}`)).text();
   } catch (f) {
-    return screens_ende(`::error::Live-Seite nicht erreichbar: ${f.message}`, 1);
+    return screens_ende(`::error::Live-Seite nicht erreichbar: ${f.message}`, 2);
   }
   const wohnung = screens_finde_wohnung(startseite);
   if (!wohnung) return screens_ende('::error::Live-Startseite ohne Wohnungs-Link (/a/…/) – Seite leer oder kaputt.', 1);
-  return screens_fotografiere(LIVE_URL, [['startseite', '/'], ['stadtseite', '/pforzheim/'], ['wohnungsseite', wohnung]]);
+  const stadt = screens_finde_stadt(startseite) || '/pforzheim/';
+  return screens_fotografiere(LIVE_URL, [['startseite', '/'], ['stadtseite', stadt], ['wohnungsseite', wohnung]]);
+}
+
+// Erste Stadtseite aus „Alle Wohnungen in <Ort> anzeigen“ der Startseite, sonst ''
+export function screens_finde_stadt(html) {
+  const treffer = String(html || '').match(/href=["'](\/[a-z0-9-]+\/)["'][^>]*>\s*Alle Wohnungen in/i);
+  return treffer ? treffer[1] : '';
 }
 
 // Erster Link auf eine Wohnungsseite (/a/<kürzel>/) im HTML, sonst ''
@@ -113,14 +122,15 @@ async function screens_fotografiere(basis, seiten) {
     for (const [geraet, viewport] of GERAETE) {
       const seite = await browser.newPage({ viewport, isMobile: geraet === 'handy', hasTouch: geraet === 'handy' });
       for (const [name, url] of seiten) {
-        await seite.goto(basis + url, { waitUntil: 'load', timeout: 30000 });
+        const antwort = await seite.goto(basis + url, { waitUntil: 'load', timeout: 30000 });
+        const fehlt = antwort && antwort.status() >= 400 ? ` (Seite nicht gefunden: HTTP ${antwort.status()}!)` : '';
         await seite.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
         await seite.addStyleTag({ content: '#cookie-banner{display:none!important}' }); // fester Banner verdeckt sonst die Ganzseiten-Aufnahme
         const hoehe = Math.min(await seite.evaluate(() => document.documentElement.scrollHeight), MAX_HOEHE);
         const datei = path.join(AUSGABE, `${name}_${geraet}.png`);
         await seite.screenshot({ path: datei, fullPage: true, clip: { x: 0, y: 0, width: viewport.width, height: hoehe } });
         const breit = await seite.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-        bilder.push({ name: `${name}_${geraet}${breit ? ' (Seite breiter als der Bildschirm – horizontales Scrollen!)' : ''}`, datei });
+        bilder.push({ name: `${name}_${geraet}${fehlt}${breit ? ' (Seite breiter als der Bildschirm – horizontales Scrollen!)' : ''}`, datei });
       }
       await seite.close();
     }

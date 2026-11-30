@@ -63,12 +63,15 @@ jobs:
 
       - name: Screenshots der Live-Seite + KI-Bewertung
         id: pruefung
-        continue-on-error: true
         env:
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: live.md
-        run: node pruefungen/55_screenshots.mjs
+        # 1 = Website KRITISCH, 2 = Prüfung selbst ausgefallen (nur Warnung, kein Issue)
+        run: |
+          set +e
+          node pruefungen/55_screenshots.mjs
+          echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Screenshots als Artefakt
         if: ${{ !cancelled() }}
@@ -86,8 +89,12 @@ jobs:
           PR=$(gh api "repos/$REPO/commits/${{ github.sha }}/pulls" --jq '.[0].number // empty' || true)
           if [ -n "$PR" ]; then PR_NUMMER="$PR" node pruefungen/90_pr_kommentar.js live.md "<!-- ki-live -->"; fi
 
+      - name: Prüfung ausgefallen (kein Website-Fehler)
+        if: ${{ !cancelled() && steps.pruefung.outputs.code == '2' }}
+        run: echo "::warning::Live-Prüfung konnte nicht bewerten (Key, KI oder Netz) – bitte Lauf von Hand wiederholen."
+
       - name: Bei Fehler Issue anlegen und rot werden
-        if: ${{ !cancelled() && steps.pruefung.outcome == 'failure' }}
+        if: ${{ !cancelled() && steps.pruefung.outputs.code == '1' }}
         run: |
           [ -s live.md ] || echo "Live-Prüfung ohne Bericht abgebrochen – Details im Lauf: ${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}" > live.md
           gh api -X POST "repos/$REPO/issues" -f title="Website live fehlerhaft (${GITHUB_SHA::7})" -F body=@live.md

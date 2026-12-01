@@ -26,6 +26,9 @@ async function belegungLies() {
     throw new Error(`Belegung aus 'cal' nicht lesbar – Bau abgebrochen, alter Stand bleibt live: ${fehler.message}`);
   }
   if (!Array.isArray(zeilen) || zeilen.length === 0) throw new Error("Tab 'cal' ist leer – Bau abgebrochen, alter Stand bleibt live.");
+  if (!zeilen.some(z => String(z[0] || '').trim() && belegungIso(z[1]) && belegungIso(z[2]))) {
+    throw new Error("Tab 'cal': kein Datum lesbar (Format geändert?) – Bau abgebrochen, alter Stand bleibt live.");
+  }
   const karte = belegungBaue(zeilen, process.env.L8_HEUTE || belegungHeute());
   console.log(`Belegung: ${Object.keys(karte).length} Wohnungen mit Buchungen aus 'cal'.`);
   return karte;

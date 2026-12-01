@@ -193,6 +193,7 @@ export function web_alltag_pruefe_belegung(html, liste = fehler) {
   if (status('2026-12-01', { start: '2026-11-25' }) !== 'frei') liste.push('Kalender: Abreise am Tag der nächsten Anreise nicht wählbar.');
   if (k.l8BereichFrei('2026-12-01', '2026-12-17', k.L8_BELEGT)) liste.push('Buchung Matrix Concept zs49 01.12.–17.12. würde trotz Belegung angenommen.');
   if (!k.l8BereichFrei('2026-12-17', '2026-12-31', k.L8_BELEGT)) liste.push('Freier Zeitraum 17.12.–31.12. wird abgelehnt.');
+  if (k.l8BereichFrei('2026-12-20', '2029-03-06', [['2029-03-01', '2029-03-05']])) liste.push('Sehr langer Zeitraum über eine späte Buchung wird angenommen.');
   if (!/pricePerNight: "89"/.test(html)) liste.push('Buchung schickt den Preis (89 € je Nacht, ganze Wohnung) nicht mit.');
   if (/id="form-start"[^>]*type="date"|type="date"[^>]*id="form-start"/.test(html)) liste.push('Anreise ist noch das Browser-Datumsfeld (ohne graue Tage).');
 }

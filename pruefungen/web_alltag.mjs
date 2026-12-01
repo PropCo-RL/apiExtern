@@ -10,6 +10,9 @@
 //  6. Startseite zeigt nur große Orte als Block (Reihenfolge Stuttgart, Sindelfingen, Pforzheim …);
 //     kleine Orte als Knopf unter dem nächsten großen Ort (Böblingen unter Sindelfingen, Mühlacker unter Pforzheim),
 //     unbekannte kleine Orte ohne großen Ort unter „Weitere Orte“.
+//  7. Belegung (Inhaber 01.12.): KF6 ist laut 'cal' vom 01.12. bis 17.12.2026 belegt (Fall Matrix Concept / zs49).
+//     Im Kalender sind diese Nächte grau, eine Buchung darüber ist gesperrt, Anreise am Abreisetag geht;
+//     die Buchung schickt den Nachtpreis der ganzen Wohnung mit (Spalte „Preis“ in 01.1 'RE').
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -37,6 +40,8 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
+// Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
+export const WEB_ALLTAG_CAL = [['KF6', '01.12.2026', '17.12.2026'], ['kf6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true } };
 
 // -----------------------------------------------------------------
@@ -52,6 +57,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -74,7 +80,8 @@ export function web_alltag_baue(ziel) {
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
     ? ${JSON.stringify(WEB_ALLTAG_WOHNUNGEN)} : ${JSON.stringify(WEB_ALLTAG_VERFUEGBAR)} });`);
   try {
-    execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000 });
+    const env = { ...process.env, L8_BELEGUNG_JSON: JSON.stringify(WEB_ALLTAG_CAL), L8_HEUTE: '2026-11-20', GCP_SA_KEY: '' };
+    execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000, env });
     return true;
   } catch (f) {
     fehler.push(`generate.js baut die Seiten nicht: ${String(f.stderr || f.message).slice(0, 400)}`);
@@ -161,6 +168,33 @@ export function web_alltag_pruefe_grosse_orte(startseite, liste = fehler) {
   if (!knoepfe('Sindelfingen').includes('Böblingen')) liste.push('Startseite: „Böblingen“ fehlt unter Sindelfingen.');
   ['Mühlacker', 'Birkenfeld', 'Niefern-Öschelbronn'].filter(o => !knoepfe('Pforzheim').includes(o)).forEach(o => liste.push(`Startseite: „${o}“ fehlt unter Pforzheim.`));
   if (!knoepfe('Weitere Orte').includes('Tübingen')) liste.push('Startseite: „Tübingen“ fehlt unter „Weitere Orte“.');
+}
+
+// -----------------------------------------------------------------
+// 7. ALLTAGSFALL BELEGUNG: belegte Nächte grau, keine Buchung darüber, Preis wird mitgeschickt
+// -----------------------------------------------------------------
+export function web_alltag_kalender(html) {
+  const skript = (html.match(/<script>\s*\/\/ L8-KALENDER([\s\S]*?)<\/script>/) || [])[1] || '';
+  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date, JSON, Math, String };
+  vm.runInNewContext(skript, kontext, { timeout: 2000 });
+  return kontext;
+}
+
+export function web_alltag_pruefe_belegung(html, liste = fehler) {
+  let k;
+  try { k = web_alltag_kalender(html); } catch (e) { return liste.push(`Wohnungsseite KF6: Kalender-Skript fehlt oder ist kaputt (${e.message}).`); }
+  if (typeof k.l8TagStatus !== 'function') return liste.push('Wohnungsseite KF6: Kalender mit belegten Tagen fehlt.');
+  if (JSON.stringify(k.L8_BELEGT) !== '[["2026-12-01","2026-12-17"]]') liste.push(`Belegung KF6 falsch eingebaut: ${JSON.stringify(k.L8_BELEGT)}`);
+  const status = (tag, auswahl) => k.l8TagStatus(tag, auswahl || {}, k.L8_BELEGT, '2026-11-20');
+  if (status('2026-12-05') !== 'belegt') liste.push('Kalender: belegter Tag 05.12. ist nicht grau.');
+  if (status('2026-12-17') !== 'frei') liste.push('Kalender: Anreise am Abreisetag 17.12. nicht wählbar.');
+  if (status('2026-11-19') !== 'vergangen') liste.push('Kalender: vergangener Tag wählbar.');
+  if (status('2026-12-10', { start: '2026-11-25' }) !== 'gesperrt') liste.push('Kalender: Abreise über belegte Nächte hinweg wählbar.');
+  if (status('2026-12-01', { start: '2026-11-25' }) !== 'frei') liste.push('Kalender: Abreise am Tag der nächsten Anreise nicht wählbar.');
+  if (k.l8BereichFrei('2026-12-01', '2026-12-17', k.L8_BELEGT)) liste.push('Buchung Matrix Concept zs49 01.12.–17.12. würde trotz Belegung angenommen.');
+  if (!k.l8BereichFrei('2026-12-17', '2026-12-31', k.L8_BELEGT)) liste.push('Freier Zeitraum 17.12.–31.12. wird abgelehnt.');
+  if (!/pricePerNight: "89"/.test(html)) liste.push('Buchung schickt den Preis (89 € je Nacht, ganze Wohnung) nicht mit.');
+  if (/id="form-start"[^>]*type="date"|type="date"[^>]*id="form-start"/.test(html)) liste.push('Anreise ist noch das Browser-Datumsfeld (ohne graue Tage).');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

@@ -31,9 +31,15 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Google-Zugang für Belegung ('cal') installieren
+        # außerhalb des Seiten-Ordners, damit node_modules nicht mitveröffentlicht wird
+        run: npm install --prefix "$RUNNER_TEMP/npm" --no-audit --no-fund google-auth-library@9
+
       - name: Generierungs-Skript ausführen
         env:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          NODE_PATH: ${{ runner.temp }}/npm/node_modules
         run: node generate.js
 
       - name: GitHub Pages Artefakt hochladen

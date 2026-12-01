@@ -3,6 +3,7 @@ const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml } = require('./startseite_orte');
+const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
@@ -255,6 +256,8 @@ async function buildSite() {
     console.warn("Konnte Verfügbarkeiten nicht abrufen:", err);
   }
 
+  const belegung = await belegungLies(); // 08.1 'cal' -> graue Tage im Buchungskalender
+
   // 1. APARTMENT-DETAILSEITEN GENERIEREN (/a/...) (Favicon-Stelle 1)
   apartments.forEach(apt => {
     const rawPath = apt.Apartment || apt.apartmentPath || apt.apartment || "";
@@ -292,7 +295,8 @@ async function buildSite() {
 
     const htmlContent = renderApartmentHtml({
       title, fullAddress, bedrooms, beds, price, proPerson: preisProPerson(apt, price), description, aptCode,
-      galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML
+      galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
+      belegt: belegung[String(apt.internalTitle || '').trim().toLowerCase()] || []
     });
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,

@@ -1,3 +1,5 @@
+const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
+
 function renderApartmentHtml({
   title,
   fullAddress,
@@ -14,7 +16,8 @@ function renderApartmentHtml({
   FOOTER_HTML,
   API_URL,
   FAVICON_HTML,
-  BEWERTUNG_KLEIN_HTML
+  BEWERTUNG_KLEIN_HTML,
+  belegt
 }) {
   const cleanAddressText = fullAddress ? fullAddress.split('<br>')[0].replace(/<[^>]*>/g, '').trim() : title;
 
@@ -27,7 +30,7 @@ function renderApartmentHtml({
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <style>${SHARED_CSS}</style>
+  <style>${SHARED_CSS}${KALENDER_CSS}</style>
 </head>
 <body>
 
@@ -92,9 +95,9 @@ function renderApartmentHtml({
 
         <div id="step-1">
           <div class="grid">
-            <div><label for="form-start">Anreise</label><input type="date" id="form-start" required></div>
-            <div><label for="form-end">Abreise</label><input type="date" id="form-end" required></div>
-          </div>
+            <div><label for="form-start-anzeige">Anreise</label><input type="text" id="form-start-anzeige" class="l8-datum" placeholder="Im Kalender wählen" readonly><input type="hidden" id="form-start"></div>
+            <div><label for="form-end-anzeige">Abreise</label><input type="text" id="form-end-anzeige" class="l8-datum" placeholder="Im Kalender wählen" readonly><input type="hidden" id="form-end"></div>
+          </div>${KALENDER_HTML}
           <div class="grid">
             <div><label for="form-guests">Anzahl der Personen</label><input type="number" id="form-guests" placeholder="z. B. 4" min="1" required></div>
             <div>
@@ -167,31 +170,22 @@ function renderApartmentHtml({
       }
     }
 
-    function formatDateForInput(dateObj) {
-      const year = dateObj.getFullYear(); 
-      const month = String(dateObj.getMonth() + 1).padStart(2, '0'); 
-      const day = String(dateObj.getDate()).padStart(2, '0');
-      return year + '-' + month + '-' + day;
-    }
-
-    window.onload = function() {
-      // Keine Vorbelegung: Zeitraum und Personen trägt der Besucher selbst ein (sonst falsche Lead-Daten)
-      const heute = formatDateForInput(new Date());
-      document.getElementById('form-start').min = heute;
-      document.getElementById('form-end').min = heute;
-    };
-
-    // Reisedaten vollständig und Abreise nach Anreise? Sonst Feld markieren und false
+    // Reisedaten vollständig und frei? Keine Vorbelegung (sonst falsche Lead-Daten); Auswahl nur im Kalender
     function l8PruefeReisedaten() {
-      const felder = ['form-start', 'form-end', 'form-guests'].map(id => document.getElementById(id));
-      const leer = felder.find(f => !f.checkValidity());
-      if (leer) { leer.reportValidity(); return false; }
-      if (felder[1].value <= felder[0].value) {
-        felder[1].setCustomValidity('Abreise muss nach der Anreise liegen.');
-        felder[1].reportValidity();
-        felder[1].setCustomValidity('');
+      const start = document.getElementById('form-start').value, ende = document.getElementById('form-end').value;
+      const anzeige = document.getElementById(start ? 'form-end-anzeige' : 'form-start-anzeige');
+      const meldung = !start ? 'Bitte Anreise im Kalender wählen.' : !ende ? 'Bitte Abreise im Kalender wählen.'
+        : !l8BereichFrei(start, ende, L8_BELEGT) ? 'Der Zeitraum ist leider belegt. Bitte andere Tage wählen.' : '';
+      if (meldung) {
+        anzeige.setAttribute('aria-invalid', 'true');
+        document.getElementById('form-msg').innerText = meldung;
+        document.getElementById('l8-kal').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return false;
       }
+      ['form-start-anzeige', 'form-end-anzeige'].forEach(id => document.getElementById(id).removeAttribute('aria-invalid'));
+      document.getElementById('form-msg').innerText = '';
+      const personen = document.getElementById('form-guests');
+      if (!personen.checkValidity()) { personen.reportValidity(); return false; }
       return true;
     }
 
@@ -252,6 +246,7 @@ function renderApartmentHtml({
 
     async function handleBookingSubmit(e) {
       e.preventDefault();
+      if (!l8PruefeReisedaten()) { goToStep(1); return; } // belegter Zeitraum wird nie gesendet
       const msgEl = document.getElementById('form-msg'); 
       msgEl.innerText = "Sichere Verbindung aufbauen & Buchung verarbeiten..."; 
       msgEl.style.color = "var(--pico-primary)";
@@ -294,6 +289,7 @@ function renderApartmentHtml({
         gclid: (typeof l8HoleGclid === 'function') ? l8HoleGclid() : '',
         billingCycle: document.getElementById('form-billing-cycle').value,
         refNumber: document.getElementById('form-ref').value,
+        pricePerNight: "${String(price).replace(/[^0-9.,]/g, '')}", // Nachtpreis ganze Wohnung wie angezeigt -> 01.1 'RE' Spalte Preis
         userAgent: navigator.userAgent
       };
 
@@ -303,7 +299,7 @@ function renderApartmentHtml({
         if (resData.success) { 
           msgEl.innerText = "Buchung erfolgreich & rechtssicher erfasst!"; if (typeof l8MeldeAnfrage === 'function') l8MeldeAnfrage(); 
           msgEl.style.color = "var(--pico-ins-color)"; 
-          document.getElementById('booking-form').reset(); 
+          document.getElementById('booking-form').reset(); l8Auswahl = { start: '', ende: '' }; l8UebernehmeAuswahl();
           goToStep(1); 
         } else { 
           msgEl.innerText = resData.message || "Fehler bei der Buchung."; 
@@ -315,6 +311,7 @@ function renderApartmentHtml({
       }
     }
   </script>
+  ${kalenderSkript(belegt)}
 </body>
 </html>`;
 }

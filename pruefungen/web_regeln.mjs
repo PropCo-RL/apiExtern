@@ -46,7 +46,8 @@ function web_regeln_baue_probe() {
   globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
     ? [wohnung(1, 'Pforzheim'), wohnung(2, 'Karlsruhe')] : {} });`);
   try {
-    execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000 });
+    const env = { ...process.env, L8_BELEGUNG_JSON: '[["X1","01.01.2030","05.01.2030"]]', GCP_SA_KEY: '' }; // Probe-Bau ohne echtes 'cal'
+    execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000, env });
   } catch (f) {
     fehler.push(`generate.js baut die Seiten nicht: ${String(f.stderr || f.message).slice(0, 400)}`);
     return null;

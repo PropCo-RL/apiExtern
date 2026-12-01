@@ -20,6 +20,11 @@ export const STANDORTE = [
 const KONFIG = {
   vorlageAnzeige: '833052975533', vorlageStadt: 'Karlsruhe',
   objektAussagen: ['€', 'Türcode', 'Self-Check-in', 'WLAN', 'Waschmaschine', 'Parkplatz', 'Balkon'], // nur für Karlsruhe belegt (Claude-Prüfer #34)
+  // Belegbare Grund-Texte für jede Stadt (wie Callouts/Pforzheim-Anzeige der Kampagne „Search“), {stadt} wird ersetzt
+  grundTitel: ['Monteurwohnung {stadt}', 'Monteurzimmer {stadt}', 'Ganze Wohnung für Monteure', 'Eigene Küche & Bad', 'Rechnung mit MwSt.',
+    'Ab 2 Personen', 'Anfrage per WhatsApp', 'Direkt vom Eigentümer'],
+  grundTexte: ['Ganze Wohnung in {stadt} direkt vom Eigentümer – Rechnung mit MwSt.',
+    'Eigene Küche & Bad, ab 2 Personen. Freie Wohnungen ansehen und unverbindlich anfragen.'],
   fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
   budgetMicros: '30000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch; max. 12 € je Klick wie Kampagne „Search“ (GOOGLE_ADS.md)
   zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },
@@ -114,7 +119,10 @@ export function standorte_ersetze_texte(vorlage, stadt) {
     .map(t => ({ ...(t.pinnedField ? { pinnedField: t.pinnedField } : {}), text: t.text.split(KONFIG.vorlageStadt).join(stadt) }))
     .filter(t => t.text.length <= max)
     .map(t => (t.pinnedField ? { text: t.text, pinnedField: t.pinnedField } : { text: t.text }));
-  const headlines = umbauen(vorlage?.headlines, 30), descriptions = umbauen(vorlage?.descriptions, 90);
+  const grund = (liste) => liste.map(t => ({ text: t.split('{stadt}').join(stadt) }));
+  const vereinige = (eigene, extra, max, anzahl) => [...eigene, ...extra.filter(e => e.text.length <= max && !eigene.some(t => t.text === e.text))].slice(0, anzahl);
+  const headlines = vereinige(umbauen(vorlage?.headlines, 30), grund(KONFIG.grundTitel), 30, 15);
+  const descriptions = vereinige(umbauen(vorlage?.descriptions, 90), grund(KONFIG.grundTexte), 90, 4);
   return headlines.length >= 3 && descriptions.length >= 2 ? { headlines, descriptions } : null;
 }
 

@@ -18,8 +18,10 @@ export const STANDORTE = [
   { stadt: 'Pforzheim', url: 'https://a.l8street.com/pforzheim/', breite: 48.8922, laenge: 8.6946, neueGruppe: false }
 ];
 const KONFIG = {
-  vorlageAnzeige: '833052975533', vorlageStadt: 'Karlsruhe', fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
-  budgetMicros: '30000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch
+  vorlageAnzeige: '833052975533', vorlageStadt: 'Karlsruhe',
+  objektAussagen: ['€', 'Türcode', 'Self-Check-in', 'WLAN', 'Waschmaschine', 'Parkplatz', 'Balkon'], // nur für Karlsruhe belegt (Claude-Prüfer #34)
+  fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+  budgetMicros: '30000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch; max. 12 € je Klick wie Kampagne „Search“ (GOOGLE_ADS.md)
   zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },
   stadtBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'unterkunft monteure'],
   naeheBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'monteurzimmer in der nähe', 'monteurwohnung in der nähe', 'unterkunft für monteure']
@@ -59,12 +61,12 @@ export function standorte_baue_plan(stand) {
   STANDORTE.filter(s => s.neueGruppe && !stand.gruppen.includes(s.stadt))
     .forEach(s => ops.push(...standorte_baue_gruppe(stand.kampagne, s, stand.vorlage, zaehler)));
   const fehlend = STANDORTE.filter(s => !stand.kampagnen.includes(`Nähe ${s.stadt}`));
-  if (fehlend.length === 0) return ops;
   const budget = `customers/${GADS.KUNDE}/campaignBudgets/${standorte_neue_id(zaehler)}`;
-  ops.push({ campaignBudgetOperation: { create: { resourceName: budget, name: `Nähe (gemeinsam) ${fehlend.map(s => s.stadt).join(', ')}`,
-    amountMicros: KONFIG.budgetMicros, deliveryMethod: 'STANDARD', explicitlyShared: true } } });
-  fehlend.forEach(s => ops.push(...standorte_baue_naehe(budget, s, stand.vorlage, zaehler)));
-  return ops;
+  const naehe = fehlend.flatMap(s => standorte_baue_naehe(budget, s, stand.vorlage, zaehler));
+  if (naehe.length === 0) return ops; // Budget nur, wenn daraus mindestens eine Kampagne entsteht (Claude-Prüfer #34)
+  const staedte = naehe.filter(o => o.campaignOperation).map(o => o.campaignOperation.create.name.replace('Nähe ', ''));
+  return [...ops, { campaignBudgetOperation: { create: { resourceName: budget, name: `Nähe (gemeinsam) ${staedte.join(', ')}`,
+    amountMicros: KONFIG.budgetMicros, deliveryMethod: 'STANDARD', explicitlyShared: true } } }, ...naehe];
 }
 
 // Anzeigengruppe <Stadt> in „Search“: Gruppe + Stadt-Suchbegriffe + Anzeige
@@ -106,8 +108,9 @@ function standorte_baue_anzeigengruppe(kampagne, name, begriffe, url, texte, zae
 // Vorlage-Texte -> Texte für die Stadt (Ortsname ersetzt, Texte mit anderen Orten raus); null wenn zu wenig übrig (min. 3 Titel, 2 Texte)
 export function standorte_ersetze_texte(vorlage, stadt) {
   const fremd = KONFIG.fremdeOrte.filter(o => o !== KONFIG.vorlageStadt && o !== stadt);
+  const verboten = stadt === KONFIG.vorlageStadt ? fremd : [...fremd, ...KONFIG.objektAussagen]; // Objekt-Aussagen nicht auf andere Städte übertragen
   const umbauen = (liste, max) => (liste || [])
-    .filter(t => !fremd.some(o => t.text.includes(o)))
+    .filter(t => !verboten.some(o => t.text.includes(o)))
     .map(t => ({ ...(t.pinnedField ? { pinnedField: t.pinnedField } : {}), text: t.text.split(KONFIG.vorlageStadt).join(stadt) }))
     .filter(t => t.text.length <= max)
     .map(t => (t.pinnedField ? { text: t.text, pinnedField: t.pinnedField } : { text: t.text }));

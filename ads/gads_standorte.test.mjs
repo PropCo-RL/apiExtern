@@ -6,7 +6,8 @@ import { STANDORTE, standorte_ersetze_texte, standorte_baue_gruppe, standorte_ba
 const VORLAGE = {
   headlines: [{ text: 'Monteurwohnung Karlsruhe', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Ettlingen' }, { text: 'Eigene Küche & Bad' },
     { text: 'Ab 2 Personen' }, { text: 'Anfrage per WhatsApp' }],
-  descriptions: [{ text: 'Ganze Wohnung in Karlsruhe direkt vom Eigentümer, Rechnung mit MwSt.' }, { text: 'Self-Check-in mit Türcode, WLAN, Waschmaschine.' }]
+  descriptions: [{ text: 'Ganze Wohnung in Karlsruhe direkt vom Eigentümer, Rechnung mit MwSt.' }, { text: 'Self-Check-in mit Türcode, WLAN, Waschmaschine.' },
+    { text: 'Für Monteure und Firmen – unverbindlich anfragen.' }]
 };
 const gera = STANDORTE.find(s => s.stadt === 'Gera');
 
@@ -16,6 +17,8 @@ test('Alltagsfall Texte: Karlsruhe -> Gera, fremde Orte raus, Pins bleiben, Län
   assert.ok(!t.headlines.some(h => /Ettlingen|Karlsruhe/.test(h.text)));
   assert.equal(t.descriptions[0].text, 'Ganze Wohnung in Gera direkt vom Eigentümer, Rechnung mit MwSt.');
   assert.ok(t.headlines.every(h => h.text.length <= 30) && t.descriptions.every(d => d.text.length <= 90));
+  assert.ok(!t.descriptions.some(d => /Türcode|WLAN/.test(d.text))); // Objekt-Aussagen nur für Karlsruhe belegt (Claude-Prüfer #34)
+  assert.ok(standorte_ersetze_texte(VORLAGE, 'Karlsruhe').descriptions.some(d => /Türcode/.test(d.text)));
   assert.equal(standorte_ersetze_texte({ headlines: VORLAGE.headlines.slice(0, 2), descriptions: VORLAGE.descriptions }, 'Gera'), null); // zu wenig Titel -> nichts anlegen
 });
 
@@ -59,4 +62,6 @@ test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringe
   assert.equal(fertig.length, 0);
   const ids = plan.map(o => JSON.stringify(o).match(/\/-\d+"/g) || []).flat();
   assert.ok(ids.length > 0);
+  const ohneTexte = standorte_baue_plan({ kampagne: 'k', vorlage: { headlines: [], descriptions: [] }, gruppen: [], kampagnen: [] });
+  assert.equal(ohneTexte.length, 0); // kein verwaistes Budget (Claude-Prüfer #34)
 });

@@ -22,3 +22,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - Echt-Prüfung (42) für ads/ fehlt noch: echte Anfragen aus BigQuery einfrieren und gegen den Code prüfen (Inhaber 02.12.: später).
 - Mutationstest (44, auch AppScripts_Write): Code in `${…}` von Template-Texten wird mit ausgeblendet – Änderungen nur dort bleiben ungeprüft (Copilot/Claude #35).
 - Test-Prüfer läuft mit dem Prüf-Skript aus dem PR-Stand (auch AppScripts_Write); ein PR könnte es ändern – Schutz bräuchte Skripte aus main (Copilot #35).
+- Test-Prüfer: Entfernen von `testpruefer-ok` startet keinen neuen Lauf (bewusst keine Label-Auslöser, auch AppScripts_Write) – Re-run per Hand (Copilot #35).

@@ -16,6 +16,7 @@ Pflicht (PR rot):
 - `generate.js` muss mit den Daten aus dem Apps-Script (`getAllApartments`, `getAvailability`) alle Seiten bauen: Startseite, Stadtseiten (`/<stadt>/`), Wohnungsseiten (`/a/<kürzel>/`), Rechtsseiten.
 - Keine Schlüssel, Tokens oder Passwörter im Code – nur GitHub-Secrets (gitleaks prüft).
 - Buchungsformular: „Jetzt verbindlich buchen“ legt eine echte Buchung an (Apps-Script 08.1, Tab `sites`). Nichts ändern, was Testbuchungen oder Doppelbuchungen auslöst. Anfragen ohne Buchung nur über WhatsApp-Knopf.
+- `ads/` Tests (Inhaber 02.12., wie AppScripts_Write): `testpruefer-pflicht` (Gemini, sind die Tests echt? rot bei KRITISCH, Fehlalarm nur Inhaber per Label `testpruefer-ok`) und `mutation-pflicht` (baut Fehler in geänderte Zeilen, rot unter 60 % gefunden). Testfälle aus echten alten Anfragen mit Quelle, Sollwert aus der Regel – nicht ausgedacht.
 - `ads/`: Anfragen nach BigQuery `kommunikation.google_ads_anfragen` (MERGE über `anfrage_id`, Status OK nur ab 2 Personen und ab 6 Tagen, unklar = „Manuell prüfen“), Google-Ads-Bericht nach `google_ads.kosten_taeglich`. Kontaktdaten nur als SHA-256. Reine Logik mit Tests (`npm test` in `ads/`).
 
 Hinweis (PR bleibt grün):

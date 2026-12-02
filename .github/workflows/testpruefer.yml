@@ -1,0 +1,78 @@
+name: 43 Test-Prüfer ads/ (Gemini, sind die Tests echt?)
+
+# Inhaber 02.12. (wie AppScripts_Write): Bei jedem PR mit Code in ads/ prüft Gemini Flash mit vollem Kontext (Diff, alle geänderten Tests,
+# Regeln aus CLAUDE.md, PR-Text), ob die Tests echt sind und ob der Chat Quoten oder
+# "fertig" ohne Beleg behauptet. Rot bei KRITISCH oder Fehler; Fehlalarm: Inhaber setzt Label testpruefer-ok.
+# Per Hand: Actions -> 43 Test-Prüfer -> Run workflow mit PR-Nummer.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited] # edited: neuer PR-Text; keine Label-Auslöser (kein „Würfeln“), nach testpruefer-ok im PR „Re-run“
+  workflow_dispatch:
+    inputs:
+      pr_nummer:
+        description: 'PR-Nummer'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read # Push-Zeit des Stands (Check-Suites) für die Bindung der Freigabe
+  issues: read # Zeitpunkt des Labels testpruefer-ok
+
+concurrency:
+  group: testpruefer-${{ github.event.pull_request.number || inputs.pr_nummer }}
+  cancel-in-progress: true
+
+jobs:
+  testpruefer-pflicht:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PR-Daten laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr_nummer }}
+        run: |
+          gh api "repos/${{ github.repository }}/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          git fetch -q origin "pull/$PR/head"
+          # Start per Hand: Merge-Stand des PR auschecken
+          # (Merge-Stand wie beim pull_request-Ereignis: Daten aus dem PR, Prüfskripte auch für ältere PRs vorhanden)
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then git fetch -q origin "pull/$PR/merge" || { echo "::error::Merge-Stand von PR $PR fehlt (Konflikt?) – Prüfung nicht möglich."; exit 1; }; git checkout -q FETCH_HEAD; fi
+          echo "BASIS_SHA=$(jq -r .base.sha "$RUNNER_TEMP/pr.json")" >> "$GITHUB_ENV"
+          echo "KOPF_SHA=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")" >> "$GITHUB_ENV"
+          # Freigabe testpruefer-ok gilt nur, wenn sie NACH dem letzten Commit gesetzt wurde (an den Stand gebunden)
+          LABELS=$(jq -r '[.labels[].name] | join(",")' "$RUNNER_TEMP/pr.json")
+          # Push-Zeit des Stands = frühester Check-Suite-Eintrag zum Kopf-SHA (nicht das frei setzbare Commit-Datum)
+          KOPF_ZEIT=$(gh api "repos/${{ github.repository }}/commits/$(jq -r .head.sha "$RUNNER_TEMP/pr.json")/check-suites?per_page=100" --jq '[.check_suites[].created_at] | min // "9999"')
+          EREIGNISSE=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR/timeline?per_page=100" | jq -s 'add')
+          LABEL_ZEIT=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="labeled" and .label.name=="testpruefer-ok") | .created_at] | max // ""')
+          # Force-Push (auch zurück auf einen alten Stand) zählt als neuer Stand
+          PUSH_ZEIT=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="head_ref_force_pushed") | .created_at] | max // ""')
+          if [[ "$PUSH_ZEIT" > "$KOPF_ZEIT" ]]; then KOPF_ZEIT="$PUSH_ZEIT"; fi
+          # Geänderter PR-Text/Titel zählt wie ein neuer Stand: Freigabe muss danach neu gesetzt werden
+          TEXT_ZEIT=$(gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){lastEditedAt}}}' \
+            -f o="${GITHUB_REPOSITORY%%/*}" -f r="${GITHUB_REPOSITORY#*/}" -F n="$PR" --jq '.data.repository.pullRequest.lastEditedAt // ""')
+          TITEL_ZEIT=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="renamed") | .created_at] | max // ""')
+          for Z in "$TEXT_ZEIT" "$TITEL_ZEIT"; do if [[ "$Z" > "$KOPF_ZEIT" ]]; then KOPF_ZEIT="$Z"; fi; done
+          if [ -z "$LABEL_ZEIT" ] || [[ "$LABEL_ZEIT" < "$KOPF_ZEIT" ]]; then LABELS=$(echo "$LABELS" | tr ',' '\n' | { grep -vx 'testpruefer-ok' || true; } | paste -sd, -); fi
+          echo "PR_LABELS=$LABELS" >> "$GITHUB_ENV"
+          echo "PR_JSON=$RUNNER_TEMP/pr.json" >> "$GITHUB_ENV"
+      - name: Test-Prüfer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
+          REVIEW_AUSGABE: ${{ runner.temp }}/testpruefer.md
+        run: node pruefungen/43_testpruefer.mjs
+      - name: PR-Kommentar
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMMER: ${{ github.event.pull_request.number || inputs.pr_nummer }}
+        run: node pruefungen/90_pr_kommentar.js "${{ runner.temp }}/testpruefer.md" "<!-- ki-testpruefer -->"

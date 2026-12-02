@@ -1,0 +1,60 @@
+name: 44 Mutationstest ads/ (prüfen die Tests überhaupt etwas?)
+
+# Inhaber 02.12. (wie AppScripts_Write): Baut in geänderten Zeilen von ads/*.mjs nacheinander kleine Fehler ein (=== <-> !==, > <-> <=,
+# && <-> ||, true <-> false) und lässt die Tests in ads/ laufen. Bleiben sie grün, prüfen sie die Stelle nicht.
+# Rot unter 60 % gefundener Fehler (ab 3 Stellen). Ohne KI, ohne Netz. Per Hand: Actions -> Run workflow mit PR-Nummer.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_nummer:
+        description: 'PR-Nummer'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || inputs.pr_nummer }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-pflicht:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PR-Stand holen (nur bei Start per Hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr_nummer }}
+        run: |
+          gh api "repos/${{ github.repository }}/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          git fetch -q origin "pull/$PR/head:pr-stand" && git checkout -q pr-stand
+          echo "BASIS_SHA=$(jq -r .base.sha "$RUNNER_TEMP/pr.json")" >> "$GITHUB_ENV"
+      - name: Pakete ads/
+        working-directory: ads
+        run: npm install --no-audit --no-fund
+      - name: Mutationstest
+        env:
+          BASIS_SHA: ${{ github.event.pull_request.base.sha || env.BASIS_SHA }}
+          KOPF_SHA: HEAD
+          ERGEBNIS_DATEI: ${{ runner.temp }}/mutation.md
+        run: node pruefungen/44_mutation.mjs
+      - name: PR-Kommentar
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMMER: ${{ github.event.pull_request.number || inputs.pr_nummer }}
+        run: node pruefungen/90_pr_kommentar.js "${{ runner.temp }}/mutation.md" "<!-- mutationstest -->"

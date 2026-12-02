@@ -27,6 +27,8 @@ jobs:
         run: node pruefungen/web_alltag.mjs
       - name: Tests Screenshot-/Live-Prüfung
         run: node --test pruefungen/55_screenshots.test.mjs
+      - name: Tests Test-Prüfer und Mutationstest
+        run: node --test pruefungen/43_44_ads.test.mjs
       - name: Tests ads/
         working-directory: ads
         run: |

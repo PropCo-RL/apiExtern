@@ -19,3 +19,7 @@ Erledigt 29.11. (2): Kurzformen/Tippfehler der Standorte (Niefern, Teubingen, Va
 14. Datenschutzerklärung (legal.html) nennt noch Adobe Analytics statt Google Analytics/Google Ads (Copilot #28) – Inhaber 30.11.: Datenschutz geklärt, Text ggf. selbst anpassen.
 
 Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, Pforzheim, Karlsruhe, Mannheim, Heidelberg, Heilbronn, Ludwigsburg, Reutlingen, Kaiserslautern, Aschaffenburg, Gera), kleine Orte als Knopf „In der Nähe“, Rest unter „Weitere Orte“ (`startseite_orte.js`).
+- Echt-Prüfung (42) für ads/ fehlt noch: echte Anfragen aus BigQuery einfrieren und gegen den Code prüfen (Inhaber 02.12.: später).
+- Mutationstest (44, auch AppScripts_Write): Code in `${…}` von Template-Texten wird mit ausgeblendet – Änderungen nur dort bleiben ungeprüft (Copilot/Claude #35).
+- Test-Prüfer läuft mit dem Prüf-Skript aus dem PR-Stand (auch AppScripts_Write); ein PR könnte es ändern – Schutz bräuchte Skripte aus main (Copilot #35).
+- Test-Prüfer: Entfernen von `testpruefer-ok` startet keinen neuen Lauf (bewusst keine Label-Auslöser, auch AppScripts_Write) – Re-run per Hand (Copilot #35).

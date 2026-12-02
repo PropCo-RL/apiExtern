@@ -22,11 +22,12 @@ test('Test-Prüfer: Prompt enthält Regeln, PR-Text, Tests und alle Pflichtfrage
 });
 
 test('Test-Prüfer: KRITISCH bleibt, kaputtes JSON/fehlende Frage = FEHLER, rot nur ohne testpruefer-ok', () => {
-  const alle = tp.KONFIG.FRAGEN.map(f => ({ frage: f.nr, stufe: 'OK' }));
+  const alle = tp.KONFIG.FRAGEN.map(f => ({ frage: f.nr, stufe: 'OK', antwort: 'erfüllt', beleg: 'ads/x.test.mjs:1' }));
   assert.equal(tp.pruef_testpruefer_lies_antwort(JSON.stringify({ urteil: 'OK', punkte: alle })).urteil, 'OK');
   assert.equal(tp.pruef_testpruefer_lies_antwort(JSON.stringify({ urteil: 'OK', punkte: [...alle.slice(1), { frage: 1, stufe: 'KRITISCH' }] })).urteil, 'KRITISCH');
   assert.equal(tp.pruef_testpruefer_lies_antwort(JSON.stringify({ urteil: 'OK', punkte: alle.slice(1) })).urteil, 'FEHLER');
   assert.equal(tp.pruef_testpruefer_lies_antwort('kein json').urteil, 'FEHLER');
+  assert.equal(tp.pruef_testpruefer_lies_antwort(JSON.stringify({ urteil: 'OK', punkte: alle.map(p => ({ ...p, beleg: '' })) })).urteil, 'FEHLER'); // OK ohne Beleg zählt nicht
   assert.equal(tp.pruef_testpruefer_ist_rot('KRITISCH', ''), true);
   assert.equal(tp.pruef_testpruefer_ist_rot('FEHLER', 'testpruefer-ok'), false);
   assert.equal(tp.pruef_testpruefer_ist_rot('WARNUNG', ''), false);

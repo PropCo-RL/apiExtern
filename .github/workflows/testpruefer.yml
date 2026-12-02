@@ -53,6 +53,9 @@ jobs:
           KOPF_ZEIT=$(gh api "repos/${{ github.repository }}/commits/$(jq -r .head.sha "$RUNNER_TEMP/pr.json")/check-suites?per_page=100" --jq '[.check_suites[].created_at] | min // "9999"')
           EREIGNISSE=$(gh api --paginate "repos/${{ github.repository }}/issues/$PR/timeline?per_page=100" | jq -s 'add')
           LABEL_ZEIT=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="labeled" and .label.name=="testpruefer-ok") | .created_at] | max // ""')
+          # Freigabe nur vom Inhaber (Admin-Recht), nicht von jedem mit Label-Recht (Copilot)
+          LABEL_VON=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="labeled" and .label.name=="testpruefer-ok")] | max_by(.created_at) | .actor.login // ""')
+          if [ -n "$LABEL_VON" ] && [ "$(gh api "repos/${{ github.repository }}/collaborators/$LABEL_VON/permission" --jq .permission 2>/dev/null)" != "admin" ]; then LABEL_ZEIT=""; fi
           # Force-Push (auch zurück auf einen alten Stand) zählt als neuer Stand
           PUSH_ZEIT=$(echo "$EREIGNISSE" | jq -r '[.[] | select(.event=="head_ref_force_pushed") | .created_at] | max // ""')
           if [[ "$PUSH_ZEIT" > "$KOPF_ZEIT" ]]; then KOPF_ZEIT="$PUSH_ZEIT"; fi

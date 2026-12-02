@@ -110,7 +110,7 @@ export function pruef_testpruefer_lies_antwort(text) {
     const punkte = Array.isArray(daten.punkte) ? daten.punkte : [];
     const stufen = [daten.urteil, ...punkte.map(p => p.stufe)].map(st => KONFIG.URTEILE.indexOf(String(st || '').toUpperCase())); // schlechteste Stufe zählt
     const urteil = KONFIG.URTEILE[Math.max(...stufen)];
-    const fehlend = KONFIG.FRAGEN.filter(f => !punkte.some(p => Number(p.frage) === f.nr && KONFIG.URTEILE.includes(String(p.stufe || '').toUpperCase()))).map(f => f.nr);
+    const fehlend = KONFIG.FRAGEN.filter(f => !punkte.some(p => Number(p.frage) === f.nr && KONFIG.URTEILE.includes(String(p.stufe || '').toUpperCase()) && String(p.antwort || '').trim() && String(p.beleg || '').trim())).map(f => f.nr); // ohne Antwort/Beleg zählt nicht (Copilot)
     if (urteil !== 'KRITISCH' && fehlend.length) return { urteil: 'FEHLER', punkte, grund: `Fragen ohne Antwort: ${fehlend.join(', ')}` };
     return { urteil, punkte };
   } catch (fehler) {

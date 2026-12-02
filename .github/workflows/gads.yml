@@ -3,10 +3,13 @@ name: Google Ads API (Bericht / Sitelinks)
 on:
   schedule:
     - cron: '41 4 * * *'
+  push: # Standorte (Inhaber 01.12.): auf Arbeits-Branches nur von Google prüfen lassen, nach dem Merge anlegen
+    branches: [main, 'claude/**']
+    paths: ['ads/gads_standorte.mjs']
   workflow_dispatch:
     inputs:
       aktion:
-        description: 'bericht, sitelinks, titel, personen, texte, conversions oder zielseite'
+        description: 'bericht, sitelinks, titel, personen, texte, conversions, zielseite oder standorte'
         required: false
         default: 'bericht'
 
@@ -36,5 +39,7 @@ jobs:
         env:
           G_ADS_KEY: ${{ secrets.G_ADS_KEY }}
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
-          AKTION: ${{ github.event.inputs.aktion || 'bericht' }}
-        run: node gads_api.mjs "$AKTION"
+          AKTION: ${{ github.event_name == 'push' && 'standorte' || github.event.inputs.aktion || 'bericht' }}
+          NUR_PRUEFEN: ${{ github.ref != 'refs/heads/main' && '1' || '0' }}
+        run: |
+          if [ "$AKTION" = "standorte" ]; then node gads_standorte.mjs; else node gads_api.mjs "$AKTION"; fi

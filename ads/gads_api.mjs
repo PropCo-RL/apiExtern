@@ -66,7 +66,7 @@ export async function gads_starte_lauf(aktion) {
 // -----------------------------------------------------------------
 // 2. ZUGANG
 // -----------------------------------------------------------------
-async function gads_hole_token() {
+export async function gads_hole_token() {
   let schluessel;
   try {
     schluessel = JSON.parse(process.env.GCP_SA_KEY);
@@ -82,7 +82,7 @@ async function gads_hole_token() {
   return auth.getAccessToken();
 }
 
-async function gads_rufe_auf(url, token, body, extraHeader = {}) {
+export async function gads_rufe_auf(url, token, body, extraHeader = {}) {
   let antwort;
   try {
     antwort = await fetch(url, {
@@ -102,11 +102,11 @@ async function gads_rufe_auf(url, token, body, extraHeader = {}) {
   }
 }
 
-function gads_url(pfad) {
+export function gads_url(pfad) {
   return `https://googleads.googleapis.com/${GADS.VERSION}/customers/${GADS.KUNDE}/${pfad}`;
 }
 
-async function gads_frage_ab(token, gaql) {
+export async function gads_frage_ab(token, gaql) {
   const stapel = await gads_rufe_auf(gads_url('googleAds:searchStream'), token, { query: gaql },
     { 'developer-token': process.env.G_ADS_KEY });
   return (Array.isArray(stapel) ? stapel : [stapel]).flatMap(s => s.results || []);

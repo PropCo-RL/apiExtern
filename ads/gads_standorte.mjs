@@ -3,7 +3,8 @@
 // - Kampagne „Search“: je neuer Stadt (Gera, Heidelberg) eine Anzeigengruppe mit Stadt-Suchbegriffen (Wortgruppe)
 //   und einer Anzeige auf a.l8street.com/<stadt>/. Texte aus der Karlsruhe-Anzeige, Ortsname ersetzt, fremde Orte raus.
 // - Je Stadt eine Kampagne „Nähe <Stadt>“: nur Personen, die sich im Umkreis (25 km) aufhalten (PRESENCE),
-//   Suchbegriffe ohne Ort („Monteurzimmer in der Nähe“), Ziel die Stadtseite. Alle teilen ein Budget (30 €/Tag, Inhaber 01.12. „b“).
+//   Suchbegriffe ohne Ort („Monteurzimmer in der Nähe“), Ziel die Stadtseite. Alle teilen ein Budget (30 €/Tag, Inhaber 01.12. „b“)
+//   und deshalb auch EINE Gebotsstrategie „Klicks maximieren“ (sonst „falsch konfiguriert“, Google-Ads-Diagnose 03.12.).
 // - Ziel-URL der bestehenden Anzeigen Pforzheim/Karlsruhe -> Stadtseite auf a.l8street.com (Inhaber 01.12.).
 // - Legt nur an, was es noch nicht gibt (Name der Gruppe/Kampagne) – ein zweiter Lauf ändert nichts.
 // - NUR_PRUEFEN=1: Google prüft alles (validateOnly), angelegt wird nichts (Lauf auf Arbeits-Branches).
@@ -26,6 +27,7 @@ const KONFIG = {
   grundTexte: ['Ganze Wohnung in {stadt} direkt vom Eigentümer – Rechnung mit MwSt.',
     'Eigene Küche & Bad, ab 2 Personen. Freie Wohnungen ansehen und unverbindlich anfragen.'],
   fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+  strategieName: 'Nähe (gemeinsam) Klicks maximieren',
   budgetMicros: '30000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch; max. 12 € je Klick wie Kampagne „Search“ (GOOGLE_ADS.md)
   zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },
   stadtBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'unterkunft monteure'],
@@ -53,9 +55,14 @@ async function standorte_lies_stand(token) {
   const vorlage = anzeigen.map(r => r.adGroupAd?.ad).find(a => String(a?.id) === KONFIG.vorlageAnzeige)?.responsiveSearchAd;
   if (!vorlage) throw new Error(`Vorlage-Anzeige ${KONFIG.vorlageAnzeige} nicht gefunden – nichts geändert.`);
   const gruppen = await gads_frage_ab(token, `SELECT ad_group.name FROM ad_group WHERE campaign.id = ${GADS.KAMPAGNE} AND ad_group.status != 'REMOVED'`);
-  const kampagnen = await gads_frage_ab(token, `SELECT campaign.name FROM campaign WHERE campaign.status != 'REMOVED'`);
+  const kampagnen = (await gads_frage_ab(token, `SELECT campaign.name, campaign.resource_name, campaign.bidding_strategy FROM campaign
+    WHERE campaign.status != 'REMOVED'`)).map(r => r.campaign || {});
+  const strategien = await gads_frage_ab(token, `SELECT bidding_strategy.resource_name FROM bidding_strategy
+    WHERE bidding_strategy.name = '${KONFIG.strategieName}' AND bidding_strategy.status != 'REMOVED'`);
+  const naeheNamen = STANDORTE.map(s => `Nähe ${s.stadt}`);
   return { kampagne: `customers/${GADS.KUNDE}/campaigns/${GADS.KAMPAGNE}`, vorlage,
-    gruppen: gruppen.map(r => r.adGroup?.name), kampagnen: kampagnen.map(r => r.campaign?.name),
+    gruppen: gruppen.map(r => r.adGroup?.name), kampagnen: kampagnen.map(k => k.name),
+    naehe: kampagnen.filter(k => naeheNamen.includes(k.name)), strategie: strategien[0]?.biddingStrategy?.resourceName || null,
     zielseiten: anzeigen.map(r => gads_baue_zielseite_operation(r.adGroupAd?.ad, KONFIG.zielseiten[r.adGroupAd?.ad?.id])).filter(Boolean) };
 }
 
@@ -67,11 +74,21 @@ export function standorte_baue_plan(stand) {
     .forEach(s => ops.push(...standorte_baue_gruppe(stand.kampagne, s, stand.vorlage, zaehler)));
   const fehlend = STANDORTE.filter(s => !stand.kampagnen.includes(`Nähe ${s.stadt}`));
   const budget = `customers/${GADS.KUNDE}/campaignBudgets/${standorte_neue_id(zaehler)}`;
-  const naehe = fehlend.flatMap(s => standorte_baue_naehe(budget, s, stand.vorlage, zaehler));
-  if (naehe.length === 0) return ops; // Budget nur, wenn daraus mindestens eine Kampagne entsteht (Claude-Prüfer #34)
+  const strategie = stand.strategie || `customers/${GADS.KUNDE}/biddingStrategies/${standorte_neue_id(zaehler)}`;
+  const naehe = fehlend.flatMap(s => standorte_baue_naehe(budget, strategie, s, stand.vorlage, zaehler));
+  const umstellen = standorte_baue_umstellung(stand.naehe, strategie);
+  const strategieOps = !stand.strategie && (naehe.length || umstellen.length) ? [{ biddingStrategyOperation: { create: {
+    resourceName: strategie, name: KONFIG.strategieName, targetSpend: { cpcBidCeilingMicros: KONFIG.cpcMaxMicros } } } }] : [];
+  if (naehe.length === 0) return [...ops, ...strategieOps, ...umstellen]; // Budget nur, wenn daraus mindestens eine Kampagne entsteht (Claude-Prüfer #34)
   const staedte = naehe.filter(o => o.campaignOperation).map(o => o.campaignOperation.create.name.replace('Nähe ', ''));
-  return [...ops, { campaignBudgetOperation: { create: { resourceName: budget, name: `Nähe (gemeinsam) ${staedte.join(', ')}`,
-    amountMicros: KONFIG.budgetMicros, deliveryMethod: 'STANDARD', explicitlyShared: true } } }, ...naehe];
+  return [...ops, ...strategieOps, { campaignBudgetOperation: { create: { resourceName: budget, name: `Nähe (gemeinsam) ${staedte.join(', ')}`,
+    amountMicros: KONFIG.budgetMicros, deliveryMethod: 'STANDARD', explicitlyShared: true } } }, ...naehe, ...umstellen];
+}
+
+// Vorhandene „Nähe“-Kampagnen ohne die gemeinsame Strategie -> auf sie umstellen (Budget, Anzeigen, Suchbegriffe bleiben)
+function standorte_baue_umstellung(naehe, strategie) {
+  return (naehe || []).filter(k => k.resourceName && k.biddingStrategy !== strategie)
+    .map(k => ({ campaignOperation: { update: { resourceName: k.resourceName, biddingStrategy: strategie }, updateMask: 'bidding_strategy' } }));
 }
 
 // Anzeigengruppe <Stadt> in „Search“: Gruppe + Stadt-Suchbegriffe + Anzeige
@@ -83,13 +100,13 @@ export function standorte_baue_gruppe(kampagne, standort, vorlage, zaehler) {
 }
 
 // Kampagne „Nähe <Stadt>“: nur Personen im Umkreis, Suche ohne Ortsnamen
-export function standorte_baue_naehe(budget, standort, vorlage, zaehler) {
+export function standorte_baue_naehe(budget, strategie, standort, vorlage, zaehler) {
   const texte = standorte_ersetze_texte(vorlage, standort.stadt);
   if (!texte) return [];
   const kampagne = `customers/${GADS.KUNDE}/campaigns/${standorte_neue_id(zaehler)}`;
   return [
     { campaignOperation: { create: { resourceName: kampagne, name: `Nähe ${standort.stadt}`, status: 'ENABLED', advertisingChannelType: 'SEARCH',
-      campaignBudget: budget, targetSpend: { cpcBidCeilingMicros: KONFIG.cpcMaxMicros },
+      campaignBudget: budget, biddingStrategy: strategie,
       networkSettings: { targetGoogleSearch: true, targetSearchNetwork: false, targetContentNetwork: false, targetPartnerSearchNetwork: false },
       geoTargetTypeSetting: { positiveGeoTargetType: 'PRESENCE', negativeGeoTargetType: 'PRESENCE' },
       containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING' } } },
@@ -135,7 +152,8 @@ function standorte_neue_id(zaehler) {
 function standorte_melde(plan) {
   const namen = (art) => plan.filter(o => o[art]?.create?.name).map(o => o[art].create.name);
   console.log(`Anzeigengruppen: ${namen('adGroupOperation').join(', ') || '–'} | Kampagnen: ${namen('campaignOperation').join(', ') || '–'}` +
-    ` | Ziel-URL umgestellt: ${plan.filter(o => o.adOperation).length}`);
+    ` | Ziel-URL umgestellt: ${plan.filter(o => o.adOperation).length}` +
+    ` | Gebotsstrategie: ${plan.filter(o => o.biddingStrategyOperation).length} neu, ${plan.filter(o => o.campaignOperation?.update).length} Kampagne(n) umgestellt`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

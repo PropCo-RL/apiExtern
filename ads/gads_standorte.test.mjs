@@ -39,9 +39,11 @@ test('Alltagsfall Anzeigengruppe Gera in „Search“: Gruppe, Stadt-Suchbegriff
 
 test('Alltagsfall „Nähe Gera“: eigene Kampagne, nur Personen im Gebiet, 25 km um Gera, Suchbegriffe ohne Ort, geteiltes Budget', () => {
   const zaehler = { n: 0 };
-  const ops = standorte_baue_naehe('customers/1/campaignBudgets/-1', gera, VORLAGE, zaehler);
+  const ops = standorte_baue_naehe('customers/1/campaignBudgets/-1', 'customers/1/biddingStrategies/-2', gera, VORLAGE, zaehler);
   const kampagne = ops[0].campaignOperation.create;
   assert.equal(kampagne.name, 'Nähe Gera');
+  assert.equal(kampagne.biddingStrategy, 'customers/1/biddingStrategies/-2'); // gemeinsame Strategie statt eigener (geteiltes Budget)
+  assert.equal(kampagne.targetSpend, undefined);
   assert.equal(kampagne.geoTargetTypeSetting.positiveGeoTargetType, 'PRESENCE');
   assert.equal(kampagne.networkSettings.targetSearchNetwork, false);
   assert.equal(kampagne.campaignBudget, 'customers/1/campaignBudgets/-1');
@@ -66,4 +68,36 @@ test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringe
   assert.ok(ids.length > 0);
   const nurGruppen = standorte_baue_plan({ kampagne: 'k', vorlage: VORLAGE, gruppen: [], kampagnen: STANDORTE.map(s => `Nähe ${s.stadt}`) });
   assert.equal(nurGruppen.filter(o => o.campaignBudgetOperation).length, 0); // kein Budget ohne neue Kampagne (Claude-Prüfer #34)
+});
+
+// Echter Fall: Google-Ads-Kontodiagnose 03.12.2026 (Screenshot Inhaber, Status per API gelesen): die 4 Kampagnen „Nähe …“
+// teilen das Budget „Nähe (gemeinsam) …“, haben aber je eigenes „Klicks maximieren“ -> „Aktiv (falsch konfiguriert)“.
+// Regel (Google-Hinweis): alle Kampagnen mit gemeinsamem Budget in EINE Portfolio-Gebotsstrategie.
+const NAEHE_IST = STANDORTE.map((s, i) => ({ name: `Nähe ${s.stadt}`, resourceName: `customers/1/campaigns/${100 + i}`, biddingStrategy: '' }));
+const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+  kampagnen: ['Search', ...NAEHE_IST.map(k => k.name)], naehe: NAEHE_IST, strategie: null };
+
+test('Echter Fall 03.12.: 4 „Nähe“-Kampagnen falsch konfiguriert -> eine gemeinsame Strategie (max. 12 €/Klick), alle 4 umgestellt', () => {
+  const plan = standorte_baue_plan(STAND_03_12);
+  const anlegen = plan.filter(o => o.biddingStrategyOperation);
+  assert.equal(anlegen.length, 1);
+  const strategie = anlegen[0].biddingStrategyOperation.create;
+  assert.equal(strategie.targetSpend.cpcBidCeilingMicros, '12000000');
+  const umgestellt = plan.filter(o => o.campaignOperation?.update);
+  assert.deepEqual(umgestellt.map(o => o.campaignOperation.update.resourceName).sort(), NAEHE_IST.map(k => k.resourceName).sort());
+  assert.ok(umgestellt.every(o => o.campaignOperation.update.biddingStrategy === strategie.resourceName && o.campaignOperation.updateMask === 'bidding_strategy'));
+  assert.ok(plan.indexOf(anlegen[0]) < plan.indexOf(umgestellt[0])); // Strategie vor den Kampagnen anlegen
+  assert.equal(plan.filter(o => o.campaignBudgetOperation || o.campaignOperation?.create || o.adGroupOperation).length, 0); // Budget/Anzeigen bleiben
+});
+
+test('Nach der Umstellung: zweiter Lauf ändert nichts; vorhandene Strategie wird wiederverwendet statt neu angelegt', () => {
+  const s = 'customers/1/biddingStrategies/7';
+  const fertig = { ...STAND_03_12, strategie: s, naehe: NAEHE_IST.map(k => ({ ...k, biddingStrategy: s })) };
+  assert.equal(standorte_baue_plan(fertig).length, 0);
+  const eineFalsch = { ...fertig, naehe: fertig.naehe.map((k, i) => (i === 0 ? { ...k, biddingStrategy: '' } : k)) };
+  const plan = standorte_baue_plan(eineFalsch);
+  assert.equal(plan.filter(o => o.biddingStrategyOperation).length, 0);
+  assert.deepEqual(plan.map(o => o.campaignOperation.update), [{ resourceName: NAEHE_IST[0].resourceName, biddingStrategy: s }]);
+  const neu = standorte_baue_plan({ ...fertig, kampagnen: ['Search'], naehe: [] }); // neue Kampagnen bekommen direkt die vorhandene Strategie
+  assert.ok(neu.filter(o => o.campaignOperation?.create).every(o => o.campaignOperation.create.biddingStrategy === s));
 });

@@ -296,7 +296,7 @@ async function buildSite() {
     const htmlContent = renderApartmentHtml({
       title, fullAddress, bedrooms, beds, price, proPerson: preisProPerson(apt, price), description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
-      belegt: belegung[String(apt.internalTitle || '').trim().toLowerCase()] || []
+      belegt: belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [], pfad: cleanPath
     });
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,

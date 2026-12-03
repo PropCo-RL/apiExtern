@@ -13,6 +13,8 @@
 //  7. Belegung (Inhaber 01.12.): KF6 ist laut 'cal' vom 01.12. bis 17.12.2026 belegt (Fall Matrix Concept / zs49).
 //     Im Kalender sind diese Nächte grau, eine Buchung darüber ist gesperrt, Anreise am Abreisetag geht;
 //     die Buchung schickt den Nachtpreis der ganzen Wohnung mit (Spalte „Preis“ in 01.1 'RE').
+//  8. Search Console 03.12.2026 „Duplicate without user-selected canonical“ (/a/cs0/, /a/s82f0/, /a/hsf1/): jede Wohnungsseite
+//     nennt sich selbst als kanonische Adresse; Titel mit Straße, Zimmern und Betten statt nur „Monteurwohnung Pforzheim“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -20,6 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const fehler = [];
@@ -58,6 +61,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_eindeutig(ziel);
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -230,4 +234,27 @@ export function web_alltag_pruefe_ads_tag(html, liste = fehler) {
   if (!web_alltag_fuehre_tracking_aus(html, 'ja2', 'link').some(istConversion)) liste.push('Ads-Tag: Klick auf WhatsApp-Link (Kopf/Fuß) zählt nicht.');
   if (web_alltag_fuehre_tracking_aus(html, 'nein', { anfrage_art: 'whatsapp' }).some(e => e[0] !== 'consent')) liste.push('Ads-Tag: ohne Zustimmung wird etwas gemeldet.');
   if (web_alltag_fuehre_tracking_aus(html, 'ja2', { anfrage_art: 'buchung' }).some(istConversion)) liste.push('Ads-Tag: Buchung meldet doppelt (läuft schon über BigQuery-Import).');
+}
+
+// -----------------------------------------------------------------
+// 8. ALLTAGSFALL SUCHE: Wohnungsseiten im selben Ort sind für Google keine Duplikate (Search Console 03.12.2026)
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_eindeutig(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
+  const titel = (html) => (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+  const kf6 = lies('a/kf6/index.html'), cs3 = lies('a/cs3/index.html');
+  [['kf6', kf6], ['cs3', cs3]].forEach(([code, html]) => {
+    const kanonisch = html.match(/<link rel="canonical" href="([^"]*)">/g) || [];
+    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://a.l8street.com/a/${code}/"`)) liste.push(`Wohnungsseite /a/${code}/: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
+  });
+  if (titel(kf6) === titel(cs3)) liste.push(`KF6 und CS3 (beide „Monteurwohnung Pforzheim“) haben denselben Titel: ${titel(kf6)}`);
+  if (titel(kf6) !== 'Monteurwohnung Pforzheim – Bertholdstraße 19 (4 Zimmer, 8 Betten) | L8 Street') liste.push(`Titel KF6 falsch: ${titel(kf6)}`);
+  // Echte Schreibweise der Live-Seite /a/cs0/ am 03.12.: „Calwer Straße, 112, 75175 Pforzheim“ -> Hausnummer ohne Komma
+  const { renderApartmentHtml } = createRequire(import.meta.url)(path.join(WURZEL, 'apartment_template.js'));
+  const cs0 = renderApartmentHtml({ title: 'Monteurwohnung Pforzheim', fullAddress: 'Calwer Straße, 112, 75175 Pforzheim', bedrooms: 3, beds: 6,
+    price: 89, pfad: 'a/cs0', images: [], belegt: [] });
+  if (titel(cs0) !== 'Monteurwohnung Pforzheim – Calwer Straße 112 (3 Zimmer, 6 Betten) | L8 Street') liste.push(`Titel CS0 (Live-Adresse) falsch: ${titel(cs0)}`);
+  const anonym = renderApartmentHtml({ title: 'Monteurwohnung Pforzheim', fullAddress: 'Pforzheim <br><small>🔒 Genaue Adresse erhalten Sie automatisch nach der Buchung.</small>',
+    bedrooms: 2, beds: 4, price: 60, pfad: 'a/an1', images: [], belegt: [] });
+  if (titel(anonym) !== 'Monteurwohnung Pforzheim (2 Zimmer, 4 Betten) | L8 Street') liste.push(`Anonyme Wohnung: Titel darf keine Straße zeigen: ${titel(anonym)}`);
 }

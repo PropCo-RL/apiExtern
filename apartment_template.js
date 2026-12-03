@@ -1,5 +1,12 @@
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
 
+// Eigener Titel je Wohnung (Search Console 03.12.: gleiche Titel im selben Ort = „Duplikat“): Straße nur, wenn die Adresse
+// öffentlich ist (anonyme Wohnungen zeigen nur den Ort), dazu Zimmer und Betten
+function wohnungSeitenTitel(title, adresse, bedrooms, beds) {
+  const strasse = adresse.includes(',') ? adresse.replace(/,?\s*\d{5}\b.*$/, '').replace(/,\s*(\d)/g, ' $1').trim() : '';
+  return `${title}${strasse ? ` – ${strasse}` : ''} (${bedrooms} Zimmer, ${beds} Betten)`;
+}
+
 function renderApartmentHtml({
   title,
   fullAddress,
@@ -17,16 +24,19 @@ function renderApartmentHtml({
   API_URL,
   FAVICON_HTML,
   BEWERTUNG_KLEIN_HTML,
-  belegt
+  belegt,
+  pfad
 }) {
   const cleanAddressText = fullAddress ? fullAddress.split('<br>')[0].replace(/<[^>]*>/g, '').trim() : title;
+  const seitenTitel = wohnungSeitenTitel(title, cleanAddressText, bedrooms, beds);
 
   return `<!DOCTYPE html>
 <html lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} | L8 Street</title>
+  <title>${seitenTitel} | L8 Street</title>
+  ${pfad ? `<link rel="canonical" href="https://a.l8street.com/${pfad}/">` : ''}
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">

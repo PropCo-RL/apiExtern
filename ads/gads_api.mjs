@@ -346,10 +346,9 @@ export function gads_baue_texte_operation(anzeige, vorgabe) {
 // Nur lesen (Diagnose-Branch, wird nicht gemergt)
 async function gads_zeige_status(token) {
   const abfragen = {
-    kampagnen: `SELECT campaign.id, campaign.name, campaign.status, campaign.serving_status, campaign.primary_status, campaign.primary_status_reasons,
-      campaign.bidding_strategy_type, campaign.target_spend.cpc_bid_ceiling_micros, campaign_budget.amount_micros, campaign_budget.explicitly_shared,
-      campaign.geo_target_type_setting.positive_geo_target_type, campaign.start_date, campaign.end_date, campaign.advertising_channel_type,
-      campaign.network_settings.target_google_search FROM campaign WHERE campaign.status != 'REMOVED'`,
+    kampagnen: `SELECT campaign.name, campaign.status, campaign.primary_status, campaign.primary_status_reasons, campaign.bidding_strategy,
+      campaign.bidding_strategy_type FROM campaign WHERE campaign.status != 'REMOVED'`,
+    strategie: `SELECT bidding_strategy.name, bidding_strategy.status, bidding_strategy.type, bidding_strategy.campaign_count FROM bidding_strategy`,
     orte: `SELECT campaign.name, campaign_criterion.type, campaign_criterion.negative, campaign_criterion.location.geo_target_constant,
       campaign_criterion.proximity.radius, campaign_criterion.proximity.geo_point.latitude_in_micro_degrees, campaign_criterion.status
       FROM campaign_criterion WHERE campaign_criterion.type IN ('LOCATION', 'PROXIMITY', 'LANGUAGE') AND campaign.status != 'REMOVED'`,

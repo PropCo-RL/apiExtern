@@ -60,6 +60,7 @@ export async function gads_starte_lauf(aktion) {
   if (aktion === 'texte') return gads_bessere_texte_nach(token);
   if (aktion === 'conversions') return gads_liste_conversions(token);
   if (aktion === 'zielseite') return gads_stelle_zielseite_um(token);
+  if (aktion === 'status') return gads_zeige_status(token);
   return gads_schreibe_bericht(token);
 }
 
@@ -340,6 +341,36 @@ export function gads_baue_texte_operation(anzeige, vorgabe) {
   return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${anzeige.id}`,
     responsiveSearchAd: { headlines: titel, descriptions: texte } },
   updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions' } };
+}
+
+// Nur lesen (Diagnose-Branch, wird nicht gemergt)
+async function gads_zeige_status(token) {
+  const abfragen = {
+    kampagnen: `SELECT campaign.id, campaign.name, campaign.status, campaign.serving_status, campaign.primary_status, campaign.primary_status_reasons,
+      campaign.bidding_strategy_type, campaign.target_spend.cpc_bid_ceiling_micros, campaign_budget.amount_micros, campaign_budget.explicitly_shared,
+      campaign.geo_target_type_setting.positive_geo_target_type, campaign.start_date, campaign.end_date, campaign.advertising_channel_type,
+      campaign.network_settings.target_google_search FROM campaign WHERE campaign.status != 'REMOVED'`,
+    orte: `SELECT campaign.name, campaign_criterion.type, campaign_criterion.negative, campaign_criterion.location.geo_target_constant,
+      campaign_criterion.proximity.radius, campaign_criterion.proximity.geo_point.latitude_in_micro_degrees, campaign_criterion.status
+      FROM campaign_criterion WHERE campaign_criterion.type IN ('LOCATION', 'PROXIMITY', 'LANGUAGE') AND campaign.status != 'REMOVED'`,
+    gruppen: `SELECT campaign.name, ad_group.name, ad_group.status, ad_group.primary_status, ad_group.primary_status_reasons, ad_group.cpc_bid_micros
+      FROM ad_group WHERE ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+    anzeigen: `SELECT campaign.name, ad_group.name, ad_group_ad.ad.id, ad_group_ad.status, ad_group_ad.primary_status, ad_group_ad.primary_status_reasons,
+      ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.review_status, ad_group_ad.policy_summary.policy_topic_entries,
+      ad_group_ad.ad.final_urls, ad_group_ad.ad_strength FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+    begriffe: `SELECT campaign.name, ad_group.name, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type, ad_group_criterion.status,
+      ad_group_criterion.primary_status, ad_group_criterion.primary_status_reasons, ad_group_criterion.system_serving_status,
+      ad_group_criterion.approval_status FROM keyword_view WHERE ad_group_criterion.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+    zahlen: `SELECT campaign.name, ad_group.name, segments.date, metrics.impressions, metrics.clicks, metrics.cost_micros FROM ad_group
+      WHERE segments.date DURING LAST_7_DAYS AND metrics.impressions > 0`
+  };
+  for (const [name, gaql] of Object.entries(abfragen)) {
+    try {
+      console.log(`=== ${name} ===\n${JSON.stringify(await gads_frage_ab(token, gaql))}`);
+    } catch (fehler) {
+      console.log(`=== ${name} FEHLER: ${fehler.message}`);
+    }
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -54,14 +54,14 @@ test('Alltagsfall „Nähe Gera“: eigene Kampagne, nur Personen im Gebiet, 25 
   assert.ok(keywords.includes('monteurzimmer in der nähe') && keywords.every(k => !/gera/.test(k)));
 });
 
-test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringen, Budget 30 €/Tag nur einmal', () => {
+test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringen, Budget 50 €/Tag nur einmal', () => {
   const plan = standorte_baue_plan({ kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe'], kampagnen: ['Search'] });
   const namen = plan.filter(o => o.adGroupOperation).map(o => o.adGroupOperation.create.name);
   assert.ok(namen.includes('Gera') && namen.includes('Heidelberg') && !namen.includes('Karlsruhe'));
   const budget = plan.filter(o => o.campaignBudgetOperation);
   assert.equal(budget.length, 1);
-  assert.equal(budget[0].campaignBudgetOperation.create.amountMicros, '30000000');
-  const fertig = standorte_baue_plan({ kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Gera', 'Heidelberg'],
+  assert.equal(budget[0].campaignBudgetOperation.create.amountMicros, '50000000');
+  const fertig = standorte_baue_plan({ kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Gera', 'Heidelberg', 'Heilbronn'],
     kampagnen: STANDORTE.map(s => `Nähe ${s.stadt}`) });
   assert.equal(fertig.length, 0);
   const ids = plan.map(o => JSON.stringify(o).match(/\/-\d+"/g) || []).flat();
@@ -74,7 +74,7 @@ test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringe
 // teilen das Budget „Nähe (gemeinsam) …“, haben aber je eigenes „Klicks maximieren“ -> „Aktiv (falsch konfiguriert)“.
 // Regel (Google-Hinweis): alle Kampagnen mit gemeinsamem Budget in EINE Portfolio-Gebotsstrategie.
 const NAEHE_IST = STANDORTE.map((s, i) => ({ name: `Nähe ${s.stadt}`, resourceName: `customers/1/campaigns/${100 + i}`, biddingStrategy: '' }));
-const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Heilbronn'], // Heilbronn ab 06.12. in STANDORTE
   kampagnen: ['Search', ...NAEHE_IST.map(k => k.name)], naehe: NAEHE_IST, strategie: null };
 
 test('Echter Fall 03.12.: 4 „Nähe“-Kampagnen falsch konfiguriert -> eine gemeinsame Strategie (max. 12 €/Klick), alle 4 umgestellt', () => {
@@ -100,4 +100,28 @@ test('Nach der Umstellung: zweiter Lauf ändert nichts; vorhandene Strategie wir
   assert.deepEqual(plan.map(o => o.campaignOperation.update), [{ resourceName: NAEHE_IST[0].resourceName, biddingStrategy: s }]);
   const neu = standorte_baue_plan({ ...fertig, kampagnen: ['Search'], naehe: [] }); // neue Kampagnen bekommen direkt die vorhandene Strategie
   assert.ok(neu.filter(o => o.campaignOperation?.create).every(o => o.campaignOperation.create.biddingStrategy === s));
+});
+
+// Alltagsfall Inhaber 06.12.2026: 5 Wohnungen in Heilbronn leer (Sheet 0.1_API_Calendar, Tab 'cal_advertise') ->
+// Heilbronn neu in „Search“ und als „Nähe Heilbronn“ im VORHANDENEN gemeinsamen Budget, das von 30 auf 50 €/Tag steigt.
+test('Alltagsfall 06.12.: Heilbronn neu (Search + Nähe) im vorhandenen gemeinsamen Budget, Budget 30 -> 50 €/Tag', () => {
+  const s = 'customers/1/biddingStrategies/7', b = 'customers/1/campaignBudgets/9';
+  const alt = STANDORTE.filter(x => x.stadt !== 'Heilbronn').map((x, i) => ({ name: `Nähe ${x.stadt}`, resourceName: `customers/1/campaigns/${100 + i}`,
+    biddingStrategy: s, campaignBudget: b, budgetBetrag: '30000000' }));
+  const stand = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+    kampagnen: ['Search', ...alt.map(k => k.name)], naehe: alt, strategie: s };
+  const plan = standorte_baue_plan(stand);
+  assert.deepEqual(plan.filter(o => o.adGroupOperation).map(o => o.adGroupOperation.create.name), ['Heilbronn', 'Nähe Heilbronn']);
+  const kampagne = plan.find(o => o.campaignOperation?.create).campaignOperation.create;
+  assert.equal(kampagne.name, 'Nähe Heilbronn');
+  assert.equal(kampagne.campaignBudget, b); // kein zweites Budget
+  assert.equal(plan.filter(o => o.campaignBudgetOperation?.create).length, 0);
+  const erhoehung = plan.filter(o => o.campaignBudgetOperation?.update);
+  assert.deepEqual(erhoehung.map(o => o.campaignBudgetOperation), [{ update: { resourceName: b, amountMicros: '50000000' }, updateMask: 'amount_micros' }]);
+  const anzeige = plan.filter(o => o.adGroupAdOperation).map(o => o.adGroupAdOperation.create.ad);
+  assert.ok(anzeige.every(a => a.finalUrls[0] === 'https://a.l8street.com/heilbronn/'));
+  assert.ok(anzeige.every(a => !a.responsiveSearchAd.headlines.some(h => /Karlsruhe|Gera|Pforzheim/.test(h.text))));
+  const fertig = { ...stand, gruppen: [...stand.gruppen, 'Heilbronn'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn'],
+    naehe: alt.map(k => ({ ...k, budgetBetrag: '50000000' })) };
+  assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt, Budget nicht erneut
 });

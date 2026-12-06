@@ -119,6 +119,9 @@ test('Alltagsfall 06.12.: Heilbronn neu (Search + Nähe) im vorhandenen gemeinsa
   assert.equal(kampagne.name, 'Nähe Heilbronn');
   assert.equal(kampagne.campaignBudget, b); // kein zweites Budget
   assert.equal(plan.filter(o => o.campaignBudgetOperation?.create).length, 0);
+  const umkreis = plan.map(o => o.campaignCriterionOperation?.create).find(c => c?.proximity); // 25 km um Heilbronn (49.1427, 9.2109)
+  assert.equal(umkreis.campaign, kampagne.resourceName);
+  assert.deepEqual(umkreis.proximity, { radius: 25, radiusUnits: 'KILOMETERS', geoPoint: { latitudeInMicroDegrees: 49142700, longitudeInMicroDegrees: 9210900 } });
   const erhoehung = plan.filter(o => o.campaignBudgetOperation?.update);
   assert.deepEqual(erhoehung.map(o => o.campaignBudgetOperation), [{ update: { resourceName: b, amountMicros: '50000000' }, updateMask: 'amount_micros' }]);
   const anzeige = plan.filter(o => o.adGroupAdOperation).map(o => o.adGroupAdOperation.create.ad);

@@ -73,12 +73,15 @@ test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringe
 // Echter Fall: Google-Ads-Kontodiagnose 03.12.2026 (Screenshot Inhaber, Status per API gelesen): die 4 Kampagnen „Nähe …“
 // teilen das Budget „Nähe (gemeinsam) …“, haben aber je eigenes „Klicks maximieren“ -> „Aktiv (falsch konfiguriert)“.
 // Regel (Google-Hinweis): alle Kampagnen mit gemeinsamem Budget in EINE Portfolio-Gebotsstrategie.
-const NAEHE_IST = STANDORTE.map((s, i) => ({ name: `Nähe ${s.stadt}`, resourceName: `customers/1/campaigns/${100 + i}`, biddingStrategy: '' }));
-const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Heilbronn'], // Heilbronn ab 06.12. in STANDORTE
+const STAEDTE_03_12 = ['Gera', 'Heidelberg', 'Karlsruhe', 'Pforzheim']; // Stand 03.12. fest (Heilbronn kam erst am 06.12.)
+const NAEHE_IST = STAEDTE_03_12.map((s, i) => ({ name: `Nähe ${s}`, resourceName: `customers/1/campaigns/${100 + i}`, biddingStrategy: '' }));
+const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
   kampagnen: ['Search', ...NAEHE_IST.map(k => k.name)], naehe: NAEHE_IST, strategie: null };
+// Heilbronn (ab 06.12. in STANDORTE) als schon vorhanden markieren, damit der Fall nur den Stand vom 03.12. prüft
+const OHNE_HEILBRONN = (stand) => ({ ...stand, gruppen: [...stand.gruppen, 'Heilbronn'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn'] });
 
 test('Echter Fall 03.12.: 4 „Nähe“-Kampagnen falsch konfiguriert -> eine gemeinsame Strategie (max. 12 €/Klick), alle 4 umgestellt', () => {
-  const plan = standorte_baue_plan(STAND_03_12);
+  const plan = standorte_baue_plan(OHNE_HEILBRONN(STAND_03_12));
   const anlegen = plan.filter(o => o.biddingStrategyOperation);
   assert.equal(anlegen.length, 1);
   const strategie = anlegen[0].biddingStrategyOperation.create;
@@ -92,7 +95,7 @@ test('Echter Fall 03.12.: 4 „Nähe“-Kampagnen falsch konfiguriert -> eine ge
 
 test('Nach der Umstellung: zweiter Lauf ändert nichts; vorhandene Strategie wird wiederverwendet statt neu angelegt', () => {
   const s = 'customers/1/biddingStrategies/7';
-  const fertig = { ...STAND_03_12, strategie: s, naehe: NAEHE_IST.map(k => ({ ...k, biddingStrategy: s })) };
+  const fertig = { ...OHNE_HEILBRONN(STAND_03_12), strategie: s, naehe: NAEHE_IST.map(k => ({ ...k, biddingStrategy: s })) };
   assert.equal(standorte_baue_plan(fertig).length, 0);
   const eineFalsch = { ...fertig, naehe: fertig.naehe.map((k, i) => (i === 0 ? { ...k, biddingStrategy: '' } : k)) };
   const plan = standorte_baue_plan(eineFalsch);

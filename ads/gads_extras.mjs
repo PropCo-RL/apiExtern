@@ -1,44 +1,104 @@
 // =================================================================
-// GADS EXTRAS – Maps-Standorte und Bilder je Stadt (Inhaber 07.12.2026)
-// Schritt 1 „lesen“: zeigt nur, welche Maps-Standorte (Unternehmensprofil) und Bilder mit welchen Kampagnen
-// verknüpft sind – ändert nichts.
-// Aufruf: node gads_extras.mjs lesen  (Workflow gads.yml, Aktion „extras“)
+// GADS EXTRAS – Bilder je Stadt an die Anzeigengruppen (Inhaber 07.12.2026)
+// - „bilder“: echte Wohnungsfotos aus ads/bilder/<stadt>/ als Bild-Assets anlegen und an die Anzeigengruppen
+//   der Stadt hängen („Search“ → <Stadt>, „Nähe <Stadt>“). Bilder an der Anzeigengruppe ersetzen dort die
+//   allgemeinen Bilder der Kampagne „Search“. Legt nur an, was fehlt (Name des Assets) – ein zweiter Lauf ändert nichts.
+// - „lesen“: zeigt nur, welche Maps-Standorte und Bilder mit welchen Kampagnen verknüpft sind (ändert nichts).
+//   Stand 07.12.: beide Heilbronner Maps-Einträge (Keilstraße 15, Großgartacher Str. 21) sind über die
+//   Standort-Sammlung am Konto mit allen Kampagnen verknüpft – dafür ist nichts zu tun.
+// - NUR_PRUEFEN=1: Google prüft alles (validateOnly), angelegt wird nichts (Lauf auf Arbeits-Branches).
+// Aufruf: node gads_extras.mjs bilder|lesen  (Workflow gads.yml, nach dem Merge automatisch „bilder“)
 // =================================================================
-import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
+import { readFileSync } from 'node:fs';
+import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url } from './gads_api.mjs';
 
-export const ABFRAGEN = {
-  'Maps-Standorte (Assets)': `SELECT asset.id, asset.name, asset.location_asset.place_id, asset.location_asset.business_profile_locations
-    FROM asset WHERE asset.type = 'LOCATION'`,
-  'Standort-Sammlungen': `SELECT asset_set.id, asset_set.name, asset_set.type, asset_set.status FROM asset_set
-    WHERE asset_set.type IN ('LOCATION_SYNC', 'STATIC_LOCATION_GROUP', 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP')`,
-  'Sammlungen am Konto': 'SELECT customer_asset_set.asset_set, customer_asset_set.status FROM customer_asset_set',
-  'Sammlungen an Kampagnen': 'SELECT campaign.name, campaign_asset_set.asset_set, campaign_asset_set.status FROM campaign_asset_set',
-  'Bilder am Konto': `SELECT customer_asset.asset, customer_asset.status FROM customer_asset WHERE customer_asset.field_type = 'AD_IMAGE'`,
-  'Bilder an Kampagnen': `SELECT campaign.name, campaign_asset.asset, campaign_asset.status FROM campaign_asset
-    WHERE campaign_asset.field_type = 'AD_IMAGE'`,
-  'Bilder an Anzeigengruppen': `SELECT campaign.name, ad_group.name, ad_group_asset.asset, ad_group_asset.status FROM ad_group_asset
-    WHERE ad_group_asset.field_type = 'AD_IMAGE'`,
-  'Kampagnen': `SELECT campaign.name, campaign.status, campaign.primary_status, campaign.primary_status_reasons FROM campaign
-    WHERE campaign.status != 'REMOVED'`,
-  'Anzeigen Heilbronn': `SELECT campaign.name, ad_group.name, ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.review_status
-    FROM ad_group_ad WHERE ad_group.name LIKE '%Heilbronn%'`
+export const BILDER = {
+  Heilbronn: ['aussen_quer', 'aussen_quadrat', 'kueche_quer', 'kueche_quadrat', 'zimmer_quer', 'zimmer_quadrat',
+    'schlafzimmer_quer', 'schlafzimmer_quadrat'] // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
 };
 
-export async function extras_lies_alles() {
+const ABFRAGEN = {
+  'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id FROM asset WHERE asset.type = 'LOCATION'`,
+  'Standort-Sammlungen am Konto': 'SELECT customer_asset_set.asset_set, customer_asset_set.status FROM customer_asset_set',
+  'Bilder an Kampagnen': `SELECT campaign.name, campaign_asset.asset, campaign_asset.status FROM campaign_asset
+    WHERE campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`,
+  'Bilder an Anzeigengruppen': `SELECT ad_group.name, ad_group_asset.asset, ad_group_asset.status FROM ad_group_asset
+    WHERE ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`
+};
+
+// ---------- Orchestrator ----------
+export async function extras_starte_lauf(aktion) {
+  if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen – nichts geändert.');
   const token = await gads_hole_token();
+  if (aktion === 'lesen') return extras_lies_alles(token);
+  const nurPruefen = process.env.NUR_PRUEFEN === '1';
+  const plan = extras_baue_plan(await extras_lies_stand(token), extras_lies_bilder());
+  if (plan.length === 0) return console.log('Google Ads Bilder: alles schon angelegt – nichts zu tun.');
+  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: plan, validateOnly: nurPruefen },
+    { 'developer-token': process.env.G_ADS_KEY });
+  console.log(`Google Ads Bilder: ${plan.filter(o => o.assetOperation).length} Bild(er) neu, ` +
+    `${plan.filter(o => o.adGroupAssetOperation).length} Verknüpfung(en) ${nurPruefen ? 'von Google geprüft (nichts angelegt)' : 'gesendet'}.`);
+}
+
+async function extras_lies_alles(token) {
   for (const [titel, gaql] of Object.entries(ABFRAGEN)) {
-    console.log(`\n== ${titel}`);
-    try {
-      const zeilen = await gads_frage_ab(token, gaql);
-      console.log(zeilen.length ? zeilen.map(z => JSON.stringify(z)).join('\n') : '(keine)');
-    } catch (fehler) {
-      console.log(`Abfrage nicht möglich: ${fehler.message.slice(0, 300)}`);
-    }
+    const zeilen = await gads_frage_ab(token, gaql);
+    console.log(`\n== ${titel} (${zeilen.length})\n${zeilen.map(z => JSON.stringify(z)).join('\n')}`);
   }
 }
 
+// Ist-Stand: Anzeigengruppen der Städte, vorhandene Bild-Assets (Name), vorhandene Verknüpfungen
+async function extras_lies_stand(token) {
+  const namen = Object.keys(BILDER).flatMap(s => [`'${s}'`, `'Nähe ${s}'`]).join(', ');
+  const gruppen = (await gads_frage_ab(token, `SELECT campaign.name, ad_group.name, ad_group.resource_name FROM ad_group
+    WHERE ad_group.name IN (${namen}) AND ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`))
+    .map(r => ({ kampagne: r.campaign?.name, name: r.adGroup?.name, resourceName: r.adGroup?.resourceName }));
+  const assets = await gads_frage_ab(token, `SELECT asset.name, asset.resource_name FROM asset WHERE asset.type = 'IMAGE'`);
+  const links = await gads_frage_ab(token, `SELECT ad_group_asset.ad_group, ad_group_asset.asset FROM ad_group_asset
+    WHERE ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`);
+  return { gruppen, assets: Object.fromEntries(assets.map(r => [r.asset?.name, r.asset?.resourceName])),
+    links: links.map(r => `${r.adGroupAsset?.adGroup}|${r.adGroupAsset?.asset}`) };
+}
+
+function extras_lies_bilder() {
+  return Object.entries(BILDER).flatMap(([stadt, dateien]) => dateien.map(datei => {
+    try {
+      const daten = readFileSync(new URL(`./bilder/${stadt.toLowerCase()}/${datei}.jpg`, import.meta.url)).toString('base64');
+      return { stadt, name: extras_asset_name(stadt, datei), daten };
+    } catch (fehler) {
+      throw new Error(`Bild ${stadt}/${datei}.jpg fehlt – nichts geändert.`);
+    }
+  }));
+}
+
+// ---------- Plan (reine Logik, getestet) ----------
+export function extras_asset_name(stadt, datei) {
+  return `L8 ${stadt} ${datei}`;
+}
+
+// Stand + Bilder -> fehlende Bild-Assets und Verknüpfungen; Stadt ohne Anzeigengruppe -> nichts
+export function extras_baue_plan(stand, bilder) {
+  const zaehler = { n: 0 }, ops = [], vorhanden = { ...stand.assets };
+  bilder.filter(b => extras_gruppen_der_stadt(stand.gruppen, b.stadt).length > 0).forEach(b => {
+    if (!vorhanden[b.name]) {
+      zaehler.n += 1;
+      vorhanden[b.name] = `customers/${GADS.KUNDE}/assets/-${zaehler.n}`;
+      ops.push({ assetOperation: { create: { resourceName: vorhanden[b.name], name: b.name, type: 'IMAGE', imageAsset: { data: b.daten } } } });
+    }
+    extras_gruppen_der_stadt(stand.gruppen, b.stadt)
+      .filter(g => !stand.links.includes(`${g.resourceName}|${vorhanden[b.name]}`))
+      .forEach(g => ops.push({ adGroupAssetOperation: { create: { adGroup: g.resourceName, asset: vorhanden[b.name], fieldType: 'AD_IMAGE' } } }));
+  });
+  return ops;
+}
+
+// Anzeigengruppen einer Stadt: „<Stadt>“ in „Search“ und „Nähe <Stadt>“ in „Nähe <Stadt>“ (keine Teiltreffer)
+export function extras_gruppen_der_stadt(gruppen, stadt) {
+  return (gruppen || []).filter(g => (g.kampagne === 'Search' && g.name === stadt) || (g.kampagne === `Nähe ${stadt}` && g.name === `Nähe ${stadt}`));
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  extras_lies_alles().catch(fehler => {
+  extras_starte_lauf(process.argv[2] || 'bilder').catch(fehler => {
     console.error(`Google Ads Extras: ${fehler.message}`);
     process.exit(1);
   });

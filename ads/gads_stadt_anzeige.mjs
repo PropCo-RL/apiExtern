@@ -1,0 +1,194 @@
+// =================================================================
+// GADS STADT-ANZEIGE – Feinschliff je Stadt (Inhaber 07.12.2026, Vorschau Heilbronn)
+// - Titel: Preis-Titel an Stelle 1, „Monteurzimmer <Stadt>“ an Stelle 2 (häufigster Suchbegriff der letzten 30 Tage:
+//   „monteurzimmer <stadt>“; „parkplatz“, „preis“, „günstig“ kommen praktisch nicht vor). „Rechnung mit MwSt.“ raus.
+// - Zusatzlinks, Preise und Maps-Standorte an den Anzeigengruppen der Stadt – sie ersetzen dort die allgemeinen der
+//   Kampagne „Search“ (dort u. a. Pforzheim/Karlsruhe/Mannheim und Göppingen). Die Kampagne „Search“ bleibt eine.
+// - Preis-Asset der Kampagne „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“ (Inhaber: allgemein ab 2 Personen).
+// - Legt nur an, was fehlt – ein zweiter Lauf ändert nichts. NUR_PRUEFEN=1: Google prüft nur (Arbeits-Branches).
+// Aufruf: node gads_stadt_anzeige.mjs  (Workflow gads.yml, nach dem Merge automatisch)
+// =================================================================
+import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url } from './gads_api.mjs';
+
+const HB = 'https://a.l8street.com';
+export const STAEDTE = {
+  Heilbronn: {
+    preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: 'Monteurzimmer Heilbronn', // Preis: Inhaber 07.12. („a“)
+    ersetze: { 'Ganze Wohnung in Heilbronn direkt vom Eigentümer – Rechnung mit MwSt.':
+      'Ganze Wohnung in Heilbronn direkt vom Eigentümer – ab 14 € pro Person und Nacht.' },
+    sitelinks: [ // freie Wohnungen laut 0.1_API_Calendar 'cal_advertise' am 06.12.
+      { text: 'Freie Wohnungen Heilbronn', url: `${HB}/heilbronn/` },
+      { text: 'Keilstraße 15', url: `${HB}/a/ks15f1/` },
+      { text: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
+      { text: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
+    preise: [
+      { header: 'Keilstraße 15', url: `${HB}/a/ks15f1/` },
+      { header: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
+      { header: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
+    preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen',
+    maps: ['395575086086628346', '33684312793750643'] // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
+  }
+};
+const MWST = /mwst/i;
+
+// ---------- Orchestrator ----------
+export async function stadt_starte_lauf() {
+  stadt_pruefe_secrets(process.env);
+  const token = await gads_hole_token(), nurPruefen = process.env.NUR_PRUEFEN === '1';
+  const alles = stadt_baue_plan(await stadt_lies_stand(token));
+  if (alles.length === 0) return console.log('Google Ads Stadt-Anzeige: alles schon so – nichts zu tun.');
+  const plan = alles.filter(o => !o.adGroupAssetSetOperation), kopf = { 'developer-token': process.env.G_ADS_KEY };
+  const antwort = plan.length ? await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: plan, validateOnly: nurPruefen }, kopf) : {};
+  await stadt_haenge_orte_an(token, alles, stadt_echte_namen(plan, antwort), nurPruefen, kopf);
+  const zahl = (art) => plan.filter(o => o[art]).length;
+  console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
+    `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
+    `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
+}
+
+// Beide Secrets nötig, sonst Abbruch vor jeder Änderung (reine Logik, getestet)
+export function stadt_pruefe_secrets(env) {
+  if (!env.G_ADS_KEY || !env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen – nichts geändert.');
+}
+
+// Standort-Gruppen an Anzeigengruppen gibt es nur über den eigenen Dienst (nicht in googleAds:mutate):
+// temporäre Namen durch die echten aus der Antwort ersetzen; im Prüflauf fehlt die neue Gruppe noch -> nur melden
+async function stadt_haenge_orte_an(token, alles, echte, nurPruefen, kopf) {
+  const ops = alles.filter(o => o.adGroupAssetSetOperation).map(o => ({ create: { ...o.adGroupAssetSetOperation.create,
+    assetSet: echte[o.adGroupAssetSetOperation.create.assetSet] || o.adGroupAssetSetOperation.create.assetSet } }));
+  const offen = ops.filter(o => /\/-\d+$/.test(o.create.assetSet));
+  if (offen.length) return console.log(`Standort-Gruppe ist neu: ${offen.length} Anzeigengruppe(n) werden im echten Lauf verknüpft.`);
+  if (ops.length) await gads_rufe_auf(gads_url('adGroupAssetSets:mutate'), token, { operations: ops, validateOnly: nurPruefen }, kopf);
+  console.log(`Maps-Standorte: ${ops.length} Anzeigengruppe(n) ${nurPruefen ? 'von Google geprüft' : 'verknüpft'}.`);
+}
+
+// Antwort von googleAds:mutate -> { temporärer Name: echter Name } für neue Standort-Gruppen (reine Logik, getestet)
+export function stadt_echte_namen(plan, antwort) {
+  const ergebnisse = antwort?.mutateOperationResponses || [];
+  return Object.fromEntries(plan.map((o, i) => [o.assetSetOperation?.create?.resourceName, ergebnisse[i]?.assetSetResult?.resourceName])
+    .filter(([tmp, echt]) => tmp && echt));
+}
+
+async function stadt_lies_stand(token) {
+  const namen = Object.keys(STAEDTE).flatMap(s => [`'${s}'`, `'Nähe ${s}'`]).join(', ');
+  const frage = (gaql) => gads_frage_ab(token, gaql);
+  const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group.resource_name, ad_group_ad.ad.id,
+    ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
+    WHERE ad_group.name IN (${namen}) AND ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`);
+  const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.field_type, asset.sitelink_asset.link_text,
+    asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
+    AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
+  const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
+  const sets = await frage(`SELECT asset_set.id, asset_set.resource_name, asset_set.name, asset_set.type FROM asset_set
+    WHERE asset_set.status = 'ENABLED'`);
+  const setLinks = await frage(`SELECT ad_group_asset_set.ad_group, ad_group_asset_set.asset_set FROM ad_group_asset_set
+    WHERE ad_group_asset_set.status = 'ENABLED'`);
+  const preis = await frage(`SELECT campaign.id, asset.resource_name, asset.price_asset.type, asset.price_asset.price_qualifier,
+    asset.price_asset.language_code, asset.price_asset.price_offerings FROM campaign_asset
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`);
+  return { anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
+    links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
+    orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
+    sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
+    syncId: stadt_sync_id(sets),
+    setLinks: setLinks.map(r => `${r.adGroupAssetSet?.adGroup}|${r.adGroupAssetSet?.assetSet}`),
+    preisAssets: preis.map(r => ({ resourceName: r.asset?.resourceName, ...r.asset?.priceAsset })) };
+}
+
+// Unternehmensprofil-Abgleich des Kontos (LOCATION_SYNC); fehlt er -> null, dann keine Standort-Gruppe
+export function stadt_sync_id(sets) {
+  return (sets || []).find(r => r.assetSet?.type === 'LOCATION_SYNC')?.assetSet?.id || null;
+}
+
+// ---------- Plan (reine Logik, getestet) ----------
+export function stadt_baue_plan(stand) {
+  const zaehler = { n: 0 }, ops = [];
+  for (const [stadt, k] of Object.entries(STAEDTE)) {
+    const gruppen = stadt_gruppen(stand.anzeigen, stadt);
+    stand.anzeigen.filter(a => gruppen.includes(a.gruppeRes)).forEach(a => ops.push(...[stadt_baue_texte(a.ad, k)].filter(Boolean)));
+    gruppen.forEach(g => ops.push(...stadt_baue_sitelinks(g, k, stand.links, zaehler), ...stadt_baue_preise(g, k, stand.links, zaehler)));
+    ops.push(...stadt_baue_orte(stadt, gruppen, k, stand, zaehler));
+  }
+  return [...ops, ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
+}
+
+// Anzeigengruppen der Stadt: „<Stadt>“ in „Search“ und „Nähe <Stadt>“ (keine Teiltreffer)
+export function stadt_gruppen(anzeigen, stadt) {
+  return [...new Set((anzeigen || []).filter(a => (a.kampagne === 'Search' && a.gruppe === stadt) ||
+    (a.kampagne === `Nähe ${stadt}` && a.gruppe === `Nähe ${stadt}`)).map(a => a.gruppeRes))];
+}
+
+// Titel: MwSt raus, Preis-Titel fest an 1, Stadt-Titel fest an 2; Texte ersetzen; null wenn schon so
+export function stadt_baue_texte(ad, k) {
+  const rsa = ad?.responsiveSearchAd;
+  if (!ad?.id || !rsa) return null;
+  const pin = (t) => (t.text === k.preisTitel ? 'HEADLINE_1' : t.text === k.stadtTitel ? 'HEADLINE_2'
+    : ['HEADLINE_1', 'HEADLINE_2'].includes(t.pinnedField) ? undefined : t.pinnedField); // andere Pins bleiben
+  const titel = [{ text: k.preisTitel }, ...(rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel)]
+    .map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
+  while (titel.length > 15) { // zu viele: letzten Titel ohne Pin streichen, nie einen festen
+    const weg = titel.findLastIndex(t => !t.pinnedField);
+    if (weg < 0) return null;
+    titel.splice(weg, 1);
+  }
+  const texte = (rsa.descriptions || []).map(t => ({ text: k.ersetze[t.text] || t.text, ...(t.pinnedField ? { pinnedField: t.pinnedField } : {}) }))
+    .filter(t => !MWST.test(t.text));
+  const form = (h, d) => JSON.stringify([h, d].map(l => (l || []).map(t => [t.text, t.pinnedField || null])));
+  if (form(rsa.headlines, rsa.descriptions) === form(titel, texte) || texte.length < 2) return null;
+  return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${ad.id}`, responsiveSearchAd: { headlines: titel, descriptions: texte } },
+    updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions' } };
+}
+
+function stadt_neu(zaehler) {
+  zaehler.n += 1;
+  return `customers/${GADS.KUNDE}/assets/-${zaehler.n}`;
+}
+
+// Zusatzlinks an der Anzeigengruppe (fehlende Texte anlegen)
+export function stadt_baue_sitelinks(gruppe, k, links, zaehler) {
+  const da = links.filter(l => l.gruppe === gruppe && l.art === 'SITELINK').map(l => l.text);
+  return k.sitelinks.filter(s => !da.includes(s.text)).flatMap(s => {
+    const asset = stadt_neu(zaehler);
+    return [{ assetOperation: { create: { resourceName: asset, finalUrls: [s.url], sitelinkAsset: { linkText: s.text } } } },
+      { adGroupAssetOperation: { create: { adGroup: gruppe, asset, fieldType: 'SITELINK' } } }];
+  });
+}
+
+// Preise an der Anzeigengruppe (ein Preis-Asset mit den Wohnungen der Stadt), nur wenn noch keins dran ist
+export function stadt_baue_preise(gruppe, k, links, zaehler) {
+  if (links.some(l => l.gruppe === gruppe && l.art === 'PRICE')) return [];
+  const asset = stadt_neu(zaehler);
+  const angebote = k.preise.map(p => ({ header: p.header, description: k.preisText, finalUrl: p.url, unit: 'PER_NIGHT',
+    price: { currencyCode: 'EUR', amountMicros: k.preisMicros } }));
+  return [{ assetOperation: { create: { resourceName: asset, priceAsset: { type: 'LOCATIONS', priceQualifier: 'FROM', languageCode: 'de',
+    priceOfferings: angebote } } } }, { adGroupAssetOperation: { create: { adGroup: gruppe, asset, fieldType: 'PRICE' } } }];
+}
+
+// Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
+// an die Anzeigengruppen gehängt
+export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
+  if (gruppen.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
+  const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
+  const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
+  const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',
+    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
+  return [...anlegen, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
+    .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
+}
+
+// Preis-Asset der Kampagne: „Min. 3 Personen“ -> „Min. 2 Personen“; null wenn nichts zu tun
+export function stadt_baue_personen_preis(preis) {
+  const angebote = preis?.priceOfferings || [];
+  if (!preis?.resourceName || !angebote.some(a => /Min\. 3 Personen/.test(a.description || ''))) return null;
+  return { assetOperation: { update: { resourceName: preis.resourceName, priceAsset: { type: preis.type,
+    ...(preis.priceQualifier ? { priceQualifier: preis.priceQualifier } : {}), languageCode: preis.languageCode,
+    priceOfferings: angebote.map(a => ({ ...a, description: a.description.replace('Min. 3 Personen', 'Min. 2 Personen') })) } },
+  updateMask: 'price_asset.price_offerings' } };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  stadt_starte_lauf().catch(fehler => {
+    console.error(`Google Ads Stadt-Anzeige: ${fehler.message}`);
+    process.exit(1);
+  });
+}

@@ -112,7 +112,8 @@ export function stadt_gruppen(anzeigen, stadt) {
 export function stadt_baue_texte(ad, k) {
   const rsa = ad?.responsiveSearchAd;
   if (!ad?.id || !rsa) return null;
-  const pin = (t) => (t.text === k.preisTitel ? 'HEADLINE_1' : t.text === k.stadtTitel ? 'HEADLINE_2' : undefined);
+  const pin = (t) => (t.text === k.preisTitel ? 'HEADLINE_1' : t.text === k.stadtTitel ? 'HEADLINE_2'
+    : ['HEADLINE_1', 'HEADLINE_2'].includes(t.pinnedField) ? undefined : t.pinnedField); // andere Pins bleiben
   const titel = [{ text: k.preisTitel }, ...(rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel)]
     .slice(0, 15).map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
   const texte = (rsa.descriptions || []).map(t => ({ text: k.ersetze[t.text] || t.text })).filter(t => !MWST.test(t.text));

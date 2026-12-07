@@ -34,6 +34,11 @@ test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 
   assert.ok(d.includes('Ganze Wohnung in Heilbronn direkt vom Eigentümer – ab 14 € pro Person und Nacht.') && d.every(x => x.length <= 90));
   assert.equal(op.updateMask, 'responsive_search_ad.headlines,responsive_search_ad.descriptions');
   assert.equal(stadt_baue_texte({ id: '1', responsiveSearchAd: op.update.responsiveSearchAd }, STAEDTE.Heilbronn), null); // zweiter Lauf
+  const mitPin = { id: '2', responsiveSearchAd: { headlines: TITEL_07_12.map(x => (x.text === 'Eigene Küche & Bad' ? { ...x, pinnedField: 'HEADLINE_3' } :
+    x.text === 'Ab 2 Personen' ? { ...x, pinnedField: 'HEADLINE_1' } : x)), descriptions: TEXTE_07_12 } };
+  const t2 = stadt_baue_texte(mitPin, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd.headlines;
+  assert.equal(t2.find(x => x.text === 'Eigene Küche & Bad').pinnedField, 'HEADLINE_3'); // fremder Pin an 3 bleibt
+  assert.equal(t2.find(x => x.text === 'Ab 2 Personen').pinnedField, undefined); // Stelle 1 gehört dem Preis
 });
 
 test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die 2 Heilbronner Maps-Einträge', () => {

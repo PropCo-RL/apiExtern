@@ -58,7 +58,7 @@ async function stadt_lies_stand(token) {
   const sets = await frage(`SELECT asset_set.resource_name, asset_set.name FROM asset_set WHERE asset_set.status = 'ENABLED'`);
   const setLinks = await frage(`SELECT ad_group_asset_set.ad_group, ad_group_asset_set.asset_set FROM ad_group_asset_set
     WHERE ad_group_asset_set.status = 'ENABLED'`);
-  const preis = await frage(`SELECT asset.resource_name, asset.price_asset.type, asset.price_asset.price_qualifier,
+  const preis = await frage(`SELECT campaign.id, asset.resource_name, asset.price_asset.type, asset.price_asset.price_qualifier,
     asset.price_asset.language_code, asset.price_asset.price_offerings FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`);
   return { anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),

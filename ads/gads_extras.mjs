@@ -31,7 +31,7 @@ const ABFRAGEN = {
   'Anzeigen Heilbronn': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
     ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
     AND ad_group_ad.status != 'REMOVED'`,
-  'Sitelinks Search': `SELECT asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
+  'Sitelinks Search': `SELECT campaign.id, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`
 };
 

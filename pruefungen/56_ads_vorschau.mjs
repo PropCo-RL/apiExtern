@@ -33,11 +33,11 @@ async function ads_vorschau_starte() {
   }
   if (!karten.length) return ads_vorschau_ende('::error::Ads-Vorschau: keine aktive Anzeige gelesen – Prüfung ausgefallen.', 2); // Claude-Review #46: leer ist nicht grün
   const fehler = vorschau_pruefe(karten);
-  const bilder = await ads_vorschau_fotografiere(karten);
   let bericht = '';
   // Bericht mit den Regel-Funden zuerst schreiben: fällt die KI aus, gehen sie nicht verloren (Claude-Review #46)
   fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht));
   if (fehler.length) console.log(`Regel-Verstöße:\n${fehler.join('\n')}`);
+  const bilder = await ads_vorschau_fotografiere(karten);
   if (process.env.OHNE_KI !== '1') {
     if (!process.env.ANTHROPIC_API_KEY) return ads_vorschau_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 2);
     bericht = await ads_vorschau_bewerte(bilder);

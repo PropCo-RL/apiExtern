@@ -1,7 +1,7 @@
 // Goldene Fälle für anfragen_sync.mjs (reine Logik, ohne Netzwerk). Aufruf: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { ads_sync_wandle_website, ads_sync_bq_zeilen,
   ads_sync_normalisiere_email, ads_sync_normalisiere_telefon, ads_sync_wandle_wix,
   ads_sync_wandle_sites, ads_sync_baue_zeile, ads_sync_baue_wix_abfrage, ads_sync_hashe,
   ads_sync_lies_personen, ads_sync_lies_tage, ads_sync_bestimme_status, ads_sync_tage_zwischen,
@@ -106,4 +106,23 @@ test('Personen und Mietdauer aus Freitext', () => {
     [{ anfrage_id: 'a', s: 2 }, { anfrage_id: 'b' }]);
   assert.equal(ads_sync_tage_zwischen('2026-12-01', '2026-12-15'), '14 Tage');
   assert.equal(ads_sync_tage_zwischen('', '2026-12-15'), '');
+});
+
+// Formular a.l8street.com (seit 07.12.): Werte wie echte Buchung 01.12.2026 (BK-SITE-276409: 2 Personen, 01.–17.12.), Kontakt = eigene Nummer aus dem Impressum
+test('Formular a.l8street.com: 2 Personen 16 Tage -> OK mit Klick-ID; unbefristet zählt; ohne Datum -> Manuell prüfen', () => {
+  const daten = { schema: { fields: ['anfrage_id', 'eingang', 'email', 'telefon', 'personen', 'von', 'bis', 'unbefristet', 'gclid'].map(name => ({ name })) },
+    rows: [{ f: ['web:1', '2026-12-07T15:00:00Z', null, '+49 176 8480 1295', '2', '2026-12-01', '2026-12-17', 'false', 'Cj0KCQiA_abc'].map(v => ({ v })) }] };
+  const [roh] = ads_sync_bq_zeilen(daten);
+  const zeile = ads_sync_baue_zeile(ads_sync_wandle_website(roh), 'J');
+  assert.deepEqual([zeile.anfrage_id, zeile.quelle, zeile.status, zeile.personen, zeile.aufenthalt_tage, zeile.gclid],
+    ['web:1', 'a.l8street.com formular', 'OK', 2, 16, 'Cj0KCQiA_abc']);
+  assert.ok(zeile.telefon_sha256 && zeile.email_sha256 === null);
+  const offen = ads_sync_baue_zeile(ads_sync_wandle_website({ ...roh, bis: null, unbefristet: 'true', gclid: null }), 'J');
+  assert.equal(offen.status, 'OK');
+  assert.equal(offen.gclid, null);
+  assert.equal(ads_sync_baue_zeile(ads_sync_wandle_website({ ...roh, bis: null, unbefristet: 'false' }), 'J').status, 'Manuell prüfen');
+  assert.equal(ads_sync_baue_zeile(ads_sync_wandle_website({ ...roh, personen: '1' }), 'J').status, 'Nicht qualifiziert');
+  assert.equal(ads_sync_wandle_website({ ...roh, eingang: null }), null);
+  assert.equal(ads_sync_wandle_website({ ...roh, anfrage_id: '' }), null);
+  assert.deepEqual(ads_sync_bq_zeilen({}), []);
 });

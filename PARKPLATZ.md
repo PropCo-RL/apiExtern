@@ -26,3 +26,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 07.12. Wix abschalten: erst wenn a.l8street.com ein Formular „Angebot anfordern“ hat – über das Wix-Formular kamen bisher die meisten Anfragen (163 seit 08/2026), a-Seite hat nur Buchung + WhatsApp.
 - 07.12. Klick-ID geht verloren, wenn der Besucher erst auf der zweiten Seite den Cookies zustimmt (header_footer.html merkt sich die gclid nur von der aktuellen Adresse).
 - 07.12. Besuch-Zähler: Endpunkt ist öffentlich (Schutz nur über Origin), Zahlen können durch gezielte Fremd-Aufrufe verfälscht werden – bei Auffälligkeiten Ratenbegrenzung ergänzen (Claude-Prüfer #41).
+- 07.12. Formular a.l8street.com: Anfragen landen in BigQuery `kommunikation.website_anfragen` – für das Team sichtbar erst mit der neuen Quelle im 07.2-Tab „Anfragen“ (AppScripts_Write PR #734).
+- 07.12. Formular /anfrage (Claude-Prüfer #42): gefälschte Anfragen mit erfundener gclid könnten als Ads-Conversion „OK“ zählen; `website_anfragen` hält Kontakt im Klartext ohne Ablaufzeit – bei Auffälligkeiten Ratenbegrenzung und Löschfrist ergänzen.

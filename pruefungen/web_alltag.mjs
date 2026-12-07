@@ -15,6 +15,9 @@
 //     die Buchung schickt den Nachtpreis der ganzen Wohnung mit (Spalte „Preis“ in 01.1 'RE').
 //  9. Besuch-Zähler (Inhaber 07.12.): auch OHNE Zustimmung wird jeder Aufruf und jede WhatsApp-Anfrage ohne Cookies gezählt
 //     (Anzeigenklick auf /heilbronn/ aus Google Ads 07.12.), ohne Klick-ID im Inhalt; GA4 bleibt ohne Zustimmung aus; Test-Seiten zählen nicht.
+// 10. Formular „Angebot anfordern“ (Inhaber 07.12., 4 Felder): Stadtseite Pforzheim mit Pforzheim vorausgewählt, Startseite ohne;
+//     Anfrage wie echte Buchung 01.12. (2 Personen, 01.–17.12.) geht an /anfrage; klappt das nicht -> WhatsApp mit allen Angaben;
+//     fehlender Kontakt -> Hinweis, nichts gesendet.
 //  8. Search Console 03.12.2026 „Duplicate without user-selected canonical“ (/a/cs0/, /a/s82f0/, /a/hsf1/): jede Wohnungsseite
 //     nennt sich selbst als kanonische Adresse; Titel mit Straße, Zimmern und Betten statt nur „Monteurwohnung Pforzheim“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
@@ -52,7 +55,7 @@ export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: 
 // -----------------------------------------------------------------
 // 1. ORCHESTRATOR
 // -----------------------------------------------------------------
-function web_alltag_starte() {
+async function web_alltag_starte() {
   const zielArg = process.argv.indexOf('--ziel');
   const ziel = zielArg > 0 ? path.resolve(process.argv[zielArg + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), 'l8-alltag-'));
   if (!web_alltag_baue(ziel)) return web_alltag_ende();
@@ -65,6 +68,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_eindeutig(ziel);
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -285,4 +289,40 @@ export function web_alltag_pruefe_zaehler(html, liste = fehler) {
   if (echt.gesendet.some(b => /Cj0K|gclid/.test(b.text) || !b.url.startsWith('https://besuch-zaehler-'))) liste.push('Zähler: Klick-ID im Inhalt oder falsche Adresse.');
   if (echt.dataLayer.length) liste.push('Zähler: ohne Zustimmung wurde etwas an GA4 gemeldet.');
   if (web_alltag_zaehle(html, { hostname: 'localhost', pathname: '/', search: '' }).gesendet.length) liste.push('Zähler: zählt auch außerhalb von a.l8street.com.');
+}
+
+// -----------------------------------------------------------------
+// 10. FORMULAR „Angebot anfordern“ (Inhaber 07.12.): 4 Felder, Senden an /anfrage, sonst WhatsApp
+// -----------------------------------------------------------------
+export async function web_alltag_sende_formular(html, werte, antwortStatus) {
+  const skript = (html.match(/<section id="angebot"[\s\S]*?<\/section>\s*<script>([\s\S]*?)<\/script>/) || [])[1] || '';
+  const felder = { 'anfrage-stadt': 'Pforzheim', 'anfrage-von': '2026-12-01', 'anfrage-bis': '2026-12-17', 'anfrage-personen': '2',
+    'anfrage-kontakt': '+49 176 8480 1295', 'anfrage-webseite': '', ...werte };
+  const elemente = {}, gesendet = [];
+  const element = (id) => (elemente[id] ||= { value: felder[id] ?? '', checked: id === 'anfrage-unbefristet' ? !!werte.unbefristet : false, style: {}, innerText: '', innerHTML: '' });
+  const kontext = { document: { getElementById: element }, location: { pathname: '/pforzheim/', href: '' }, JSON, Number, Math, Date, encodeURIComponent,
+    fetch: async (url, opt) => { gesendet.push({ url, inhalt: JSON.parse(opt.body) }); if (antwortStatus === null) throw new Error('offline'); return { ok: antwortStatus < 300, status: antwortStatus }; } };
+  kontext.window = { location: kontext.location };
+  vm.runInNewContext(`${skript}; this.sende = l8SendeAnfrage;`, kontext, { timeout: 2000 });
+  await kontext.sende({ preventDefault: () => {} });
+  return { gesendet, weiter: kontext.window.location.href, meldung: element('anfrage-meldung').innerText, danke: element('l8-anfrage').innerHTML };
+}
+
+export async function web_alltag_pruefe_formular(stadtseite, startseite, liste = fehler) {
+  if (!/<option selected>Pforzheim<\/option>/.test(stadtseite)) liste.push('Formular: Stadtseite Pforzheim hat Pforzheim nicht vorausgewählt.');
+  if (!startseite.includes('id="angebot"') || /<option selected>/.test(startseite)) liste.push('Formular: Startseite ohne Formular oder mit Vorauswahl.');
+  const felder = (stadtseite.match(/id="anfrage-(stadt|von|bis|personen|kontakt)"/g) || []).length;
+  if (felder !== 5 || /anfrage-(name|firma|email)"/.test(stadtseite)) liste.push(`Formular: erwartet Stadt, Von, Bis, Personen, Kontakt – gefunden ${felder}.`);
+  const gut = await web_alltag_sende_formular(stadtseite, {}, 201);
+  const a = gut.gesendet[0]?.inhalt || {};
+  if (!/\/anfrage$/.test(gut.gesendet[0]?.url || '') || a.stadt !== 'Pforzheim' || a.personen !== 2 || a.von !== '2026-12-01' || a.bis !== '2026-12-17' || a.kontakt !== '+49 176 8480 1295')
+    liste.push(`Formular: falsche Anfrage gesendet ${JSON.stringify(gut.gesendet)}.`);
+  if (!/Danke/.test(gut.danke) || gut.weiter) liste.push('Formular: nach Erfolg kein Dank oder trotzdem WhatsApp.');
+  const alt = await web_alltag_sende_formular(stadtseite, {}, 204); // Claude-Review #42: alter Dienst ohne /anfrage zählt nur einen Besuch
+  if (/Danke/.test(alt.danke) || !alt.weiter.startsWith('https://wa.me/')) liste.push('Formular: Antwort ohne Bestätigung (204) zeigt Dank statt WhatsApp.');
+  const aus = await web_alltag_sende_formular(stadtseite, { unbefristet: true, 'anfrage-bis': '' }, null);
+  if (!aus.weiter.startsWith('https://wa.me/4917684801295?text=') || !decodeURIComponent(aus.weiter).includes('unbefristet') || !decodeURIComponent(aus.weiter).includes('Pforzheim'))
+    liste.push(`Formular: Dienst nicht erreichbar -> kein WhatsApp mit Angaben (${aus.weiter}).`);
+  const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
+  if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }

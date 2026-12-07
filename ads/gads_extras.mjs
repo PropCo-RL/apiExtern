@@ -24,8 +24,8 @@ const ABFRAGEN = {
     WHERE campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`,
   'Bilder an Anzeigengruppen': `SELECT ad_group.name, ad_group_asset.asset, ad_group_asset.status FROM ad_group_asset
     WHERE ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`,
-  'Suchbegriffe 90 Tage': `SELECT search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.conversions FROM search_term_view
-    WHERE segments.date DURING LAST_90_DAYS AND metrics.impressions > 0 ORDER BY metrics.clicks DESC LIMIT 150`,
+  'Suchbegriffe 30 Tage': `SELECT search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.conversions FROM search_term_view
+    WHERE segments.date DURING LAST_30_DAYS AND metrics.impressions > 0 ORDER BY metrics.clicks DESC LIMIT 150`,
   'Preis-Assets': `SELECT campaign.name, asset.id, asset.price_asset.type, asset.price_asset.price_offerings FROM campaign_asset
     WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`,
   'Anzeigen Heilbronn': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
@@ -51,8 +51,12 @@ export async function extras_starte_lauf(aktion) {
 
 async function extras_lies_alles(token) {
   for (const [titel, gaql] of Object.entries(ABFRAGEN)) {
-    const zeilen = await gads_frage_ab(token, gaql);
-    console.log(`\n== ${titel} (${zeilen.length})\n${zeilen.map(z => JSON.stringify(z)).join('\n')}`);
+    try {
+      const zeilen = await gads_frage_ab(token, gaql);
+      console.log(`\n== ${titel} (${zeilen.length})\n${zeilen.map(z => JSON.stringify(z)).join('\n')}`);
+    } catch (fehler) {
+      console.log(`\n== ${titel}: Abfrage nicht möglich (${fehler.message.slice(0, 200)})`);
+    }
   }
 }
 

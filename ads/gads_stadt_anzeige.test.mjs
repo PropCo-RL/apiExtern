@@ -1,0 +1,79 @@
+// Goldene Fälle für gads_stadt_anzeige.mjs (reine Logik, ohne Netzwerk)
+// Echter Stand 07.12.2026 (Lauf „extras“ auf Branch claude/ads-heilbronn-standort-links): Anzeigen „Heilbronn“
+// (Search, Anzeige 833849338314) und „Nähe Heilbronn“ (833849339451) mit 15 Titeln ohne Pins, darunter „Rechnung mit MwSt.“;
+// Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen } from './gads_stadt_anzeige.mjs';
+
+const K = 'customers/4086957872';
+const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
+  '4–8 Einzelbetten pro Wohnung', 'Direkt vom Anbieter L8 Street', 'Für Firmen & Bautrupps', 'Schnelles Angebot für Teams',
+  'Jetzt Angebot anfordern', 'Rechnung mit MwSt.', '4,4/5 aus über 600 Bewertungen', 'Anfrage per WhatsApp',
+  'Ganze Wohnung für Monteure', 'Eigene Küche & Bad', 'Ab 2 Personen'].map(text => ({ text }));
+const TEXTE_07_12 = ['Komplette Monteurwohnungen in Heilbronn für Firmen & Bautrupps. Jetzt Angebot anfordern!',
+  'Ganze Wohnung in Heilbronn direkt vom Eigentümer – Rechnung mit MwSt.',
+  'Eigene Küche & Bad, ab 2 Personen. Freie Wohnungen ansehen und unverbindlich anfragen.'].map(text => ({ text }));
+const ad = (id) => ({ id, responsiveSearchAd: { headlines: TITEL_07_12, descriptions: TEXTE_07_12 } });
+const ANZEIGEN = [
+  { kampagne: 'Search', gruppe: 'Heilbronn', gruppeRes: `${K}/adGroups/205738582227`, ad: ad('833849338314') },
+  { kampagne: 'Nähe Heilbronn', gruppe: 'Nähe Heilbronn', gruppeRes: `${K}/adGroups/202168760306`, ad: ad('833849339451') }];
+const ORTE = { ChIJH4rVr6QpmEcRea9tDd5Lrpk: `${K}/assets/318057898542`, ChIJsXgjibIpmEcR293aynZUMm4: `${K}/assets/318057898560` };
+const PREIS_07_12 = { resourceName: `${K}/assets/419640558240`, type: 'LOCATIONS', priceOfferings: [
+  { header: '4-Zimmer, 8 Betten', description: 'Min. 3 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '12500000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/kf6' },
+  { header: '2-Zimmer, 4 Betten', description: 'Min. 2 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '15000000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/cs3' }] };
+const STAND = { anzeigen: ANZEIGEN, links: [], orte: ORTE, sets: {}, setLinks: [], preisAssets: [PREIS_07_12] };
+
+test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 2, „Rechnung mit MwSt.“ raus, höchstens 15', () => {
+  const op = stadt_baue_texte(ANZEIGEN[0].ad, STAEDTE.Heilbronn).adOperation;
+  const t = op.update.responsiveSearchAd.headlines;
+  assert.deepEqual(t[0], { text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' });
+  assert.deepEqual(t.find(x => x.text === 'Monteurzimmer Heilbronn'), { text: 'Monteurzimmer Heilbronn', pinnedField: 'HEADLINE_2' });
+  assert.ok(t.length <= 15 && t.every(x => x.text.length <= 30) && !t.some(x => /MwSt/.test(x.text)));
+  const d = op.update.responsiveSearchAd.descriptions.map(x => x.text);
+  assert.ok(d.includes('Ganze Wohnung in Heilbronn direkt vom Eigentümer – ab 14 € pro Person und Nacht.') && d.every(x => x.length <= 90));
+  assert.equal(op.updateMask, 'responsive_search_ad.headlines,responsive_search_ad.descriptions');
+  assert.equal(stadt_baue_texte({ id: '1', responsiveSearchAd: op.update.responsiveSearchAd }, STAEDTE.Heilbronn), null); // zweiter Lauf
+});
+
+test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die 2 Heilbronner Maps-Einträge', () => {
+  const plan = stadt_baue_plan(STAND);
+  const gruppen = ANZEIGEN.map(a => a.gruppeRes);
+  const links = plan.filter(o => o.adGroupAssetOperation).map(o => o.adGroupAssetOperation.create);
+  for (const g of gruppen) {
+    assert.equal(links.filter(l => l.adGroup === g && l.fieldType === 'SITELINK').length, 4);
+    assert.equal(links.filter(l => l.adGroup === g && l.fieldType === 'PRICE').length, 1);
+  }
+  const sitelinks = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
+  assert.ok(sitelinks.every(s => s.sitelinkAsset.linkText.length <= 25 && s.finalUrls[0].startsWith('https://a.l8street.com/')));
+  assert.ok(!sitelinks.some(s => /Pforzheim|Karlsruhe|Mannheim|Q2/.test(s.sitelinkAsset.linkText)));
+  const preis = plan.find(o => o.assetOperation?.create?.priceAsset).assetOperation.create.priceAsset;
+  assert.equal(preis.priceOfferings.length, 3);
+  assert.ok(preis.priceOfferings.every(a => a.price.amountMicros === '14000000' && a.header.length <= 25 && a.description.length <= 25));
+  const set = plan.find(o => o.assetSetOperation).assetSetOperation.create;
+  assert.equal(set.type, 'STATIC_LOCATION_GROUP');
+  assert.deepEqual(plan.filter(o => o.assetSetAssetOperation).map(o => o.assetSetAssetOperation.create.asset).sort(), Object.values(ORTE).sort());
+  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), gruppen.sort());
+});
+
+test('Zweiter Lauf: vorhandene Links, Preise, Standort-Gruppe ändern nichts mehr; fehlender Maps-Eintrag -> nichts raten', () => {
+  const set = `${K}/assetSets/77`;
+  const links = ANZEIGEN.flatMap(a => [...STAEDTE.Heilbronn.sitelinks.map(s => ({ gruppe: a.gruppeRes, art: 'SITELINK', text: s.text })),
+    { gruppe: a.gruppeRes, art: 'PRICE' }]);
+  const fertigeAds = ANZEIGEN.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd } }));
+  const fertig = { ...STAND, anzeigen: fertigeAds, links, sets: { 'L8 Heilbronn Standorte': set }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${set}`), preisAssets: [] };
+  assert.equal(stadt_baue_plan(fertig).length, 0);
+  assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], orte: {} }).length, 0);
+});
+
+test('Preis-Asset „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“, Rest unverändert; schon 2 -> nichts', () => {
+  const op = stadt_baue_personen_preis(PREIS_07_12).assetOperation;
+  assert.deepEqual(op.update.priceAsset.priceOfferings.map(a => a.description), ['Min. 2 Personen, 6 Nächte', 'Min. 2 Personen, 6 Nächte']);
+  assert.equal(op.update.priceAsset.priceOfferings[0].price.amountMicros, '12500000');
+  assert.equal(stadt_baue_personen_preis({ ...PREIS_07_12, priceOfferings: op.update.priceAsset.priceOfferings }), null);
+});
+
+test('Zuordnung eindeutig: andere Städte und Teiltreffer bleiben unberührt', () => {
+  const fremd = [...ANZEIGEN, { kampagne: 'Search', gruppe: 'Pforzheim', gruppeRes: 'p' }, { kampagne: 'Search', gruppe: 'Heilbronn Nord', gruppeRes: 't' }];
+  assert.deepEqual(stadt_gruppen(fremd, 'Heilbronn'), ANZEIGEN.map(a => a.gruppeRes));
+});

@@ -5,7 +5,8 @@
 // und baut je Anzeigengruppe eine Karte wie in der Google-Suche: Titel, Text, Zusatzlinks, Preise.
 // Regeln (rot): Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Wix-Seite (www.l8street.com), Texte zu lang,
 // Stadt-Anzeige ohne Stadtnamen im Titel. Bilder + KI-Bewertung: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
-// Zusatzlinks wie bei Google: an der Anzeigengruppe vor Kampagne vor Konto (die erste Ebene mit Links gilt).
+// Zusatzlinks: Google mischt Anzeigengruppe, Kampagne und Konto (Vorschau Inhaber 07.12. inkognito: Heilbronn-Gruppe mit eigenen
+// Links zeigte trotzdem Konto-Links Mannheim/Kaiserslautern) – darum zählt jeder Link aller drei Ebenen.
 // =================================================================
 import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
 import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
@@ -31,45 +32,47 @@ async function vorschau_lies_stand(token) {
   const anzeigen = await frage(`SELECT campaign.resource_name, campaign.name, ad_group.resource_name, ad_group.name, ad_group_ad.ad.id,
     ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
     WHERE ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'`);
-  const gruppe = await frage(`SELECT ad_group_asset.ad_group, ${felder} FROM ad_group_asset WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`);
-  const kampagne = await frage(`SELECT campaign_asset.campaign, ${felder} FROM campaign_asset WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
+  const gruppe = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ${felder} FROM ad_group_asset WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`);
+  const kampagne = await frage(`SELECT campaign_asset.campaign, campaign_asset.resource_name, ${felder} FROM campaign_asset WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
   const konto = await frage(`SELECT customer_asset.resource_name, ${felder} FROM customer_asset WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
   return {
     anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, kampagneRes: r.campaign?.resourceName, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName,
       id: String(r.adGroupAd?.ad?.id), ziel: (r.adGroupAd?.ad?.finalUrls || [])[0] || '',
       titel: (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).map(t => ({ text: t.text, pin: t.pinnedField })),
       texte: (r.adGroupAd?.ad?.responsiveSearchAd?.descriptions || []).map(t => t.text) })),
-    gruppenLinks: gruppe.map(r => ({ ebene: r.adGroupAsset?.adGroup, ...link(r) })),
-    kampagnenLinks: kampagne.map(r => ({ ebene: r.campaignAsset?.campaign, ...link(r) })),
-    kontoLinks: konto.map(r => ({ ebene: r.customerAsset?.resourceName, ...link(r) }))
+    gruppenLinks: gruppe.map(r => ({ ebene: r.adGroupAsset?.adGroup, verknuepfung: r.adGroupAsset?.resourceName, ...link(r) })),
+    kampagnenLinks: kampagne.map(r => ({ ebene: r.campaignAsset?.campaign, verknuepfung: r.campaignAsset?.resourceName, ...link(r) })),
+    kontoLinks: konto.map(r => ({ ebene: 'Konto', verknuepfung: r.customerAsset?.resourceName, ...link(r) }))
   };
 }
 
 // ---------- Reine Logik (getestet) ----------
-// Plan von gads_stadt_anzeige anwenden: neue Zusatzlinks an Anzeigengruppen, gelöste Konto-Links, neue Anzeigentexte
+// Plan von gads_stadt_anzeige anwenden: neue Zusatzlinks an Anzeigengruppen, gelöste Kampagnen-/Konto-Links, neue Anzeigentexte
 export function vorschau_wende_plan_an(stand, plan) {
   const neu = Object.fromEntries((plan || []).filter(o => o.assetOperation?.create?.sitelinkAsset)
     .map(o => [o.assetOperation.create.resourceName, o.assetOperation.create]));
   const dazu = (plan || []).filter(o => o.adGroupAssetOperation?.create?.fieldType === 'SITELINK' && neu[o.adGroupAssetOperation.create.asset])
     .map(o => { const a = neu[o.adGroupAssetOperation.create.asset];
       return { ebene: o.adGroupAssetOperation.create.adGroup, asset: a.resourceName, text: a.sitelinkAsset.linkText, url: a.finalUrls[0], beschreibung: '' }; });
-  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove).filter(Boolean));
+  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove || o.campaignAssetOperation?.remove).filter(Boolean));
   const texte = Object.fromEntries((plan || []).filter(o => o.adOperation?.update).map(o => [o.adOperation.update.resourceName.split('/').pop(), o.adOperation.update.responsiveSearchAd]));
   return { ...stand,
     anzeigen: stand.anzeigen.map(a => (texte[a.id] ? { ...a, titel: texte[a.id].headlines.map(t => ({ text: t.text, pin: t.pinnedField })),
       texte: texte[a.id].descriptions.map(t => t.text) } : a)),
     gruppenLinks: [...stand.gruppenLinks, ...dazu],
-    kontoLinks: stand.kontoLinks.filter(l => !weg.has(l.ebene)) };
+    kampagnenLinks: stand.kampagnenLinks.filter(l => !weg.has(l.verknuepfung)),
+    kontoLinks: stand.kontoLinks.filter(l => !weg.has(l.verknuepfung)) };
 }
 
-// Je Anzeigengruppe eine Karte (erste Anzeige); Zusatzlinks der spezifischsten Ebene, höchstens 6 wie bei Google
+// Je Anzeigengruppe eine Karte (erste Anzeige); Zusatzlinks aller Ebenen, gleiche Texte nur einmal (die spezifischste Ebene)
 export function vorschau_baue_karten(stand) {
   const gesehen = new Set();
   return stand.anzeigen.filter(a => !gesehen.has(a.gruppeRes) && gesehen.add(a.gruppeRes)).map(a => {
-    const ebenen = [stand.gruppenLinks.filter(l => l.ebene === a.gruppeRes), stand.kampagnenLinks.filter(l => l.ebene === a.kampagneRes), stand.kontoLinks];
-    const [links, herkunft] = [[ebenen[0], 'Anzeigengruppe'], [ebenen[1], 'Kampagne'], [ebenen[2], 'Konto']].find(([l]) => l.length) || [[], 'keine'];
-    return { kampagne: a.kampagne, gruppe: a.gruppe, stadt: vorschau_stadt(a.gruppe), ziel: a.ziel, titel: a.titel, texte: a.texte,
-      links: links.slice(0, 6), herkunft };
+    const texte = new Set();
+    const links = [[stand.gruppenLinks.filter(l => l.ebene === a.gruppeRes), 'Anzeigengruppe'], [stand.kampagnenLinks.filter(l => l.ebene === a.kampagneRes), 'Kampagne'],
+      [stand.kontoLinks, 'Konto']].flatMap(([liste, herkunft]) => liste.map(l => ({ ...l, herkunft })))
+      .filter(l => !texte.has(l.text) && texte.add(l.text));
+    return { kampagne: a.kampagne, gruppe: a.gruppe, stadt: vorschau_stadt(a.gruppe), ziel: a.ziel, titel: a.titel, texte: a.texte, links };
   });
 }
 
@@ -86,8 +89,8 @@ export function vorschau_pruefe(karten) {
     const wo = `${k.kampagne} › ${k.gruppe}`;
     const fremd = (s) => ORTE.filter(o => o !== k.stadt && vorschau_enthaelt(s, o));
     for (const l of k.links) {
-      if (k.stadt && fremd(`${l.text} ${l.beschreibung} ${l.url}`).length) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${k.herkunft}) gehört zu ${fremd(`${l.text} ${l.beschreibung} ${l.url}`).join(', ')}`);
-      if (vorschau_ist_wix(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${k.herkunft}) führt auf die alte Wix-Seite ${l.url}`);
+      if (k.stadt && fremd(`${l.text} ${l.beschreibung} ${l.url}`).length) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) gehört zu ${fremd(`${l.text} ${l.beschreibung} ${l.url}`).join(', ')}`);
+      if (vorschau_ist_wix(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt auf die alte Wix-Seite ${l.url}`);
       if (l.text.length > GRENZEN.link) fehler.push(`${wo}: Zusatzlink „${l.text}“ länger als ${GRENZEN.link} Zeichen`);
     }
     if (vorschau_ist_wix(k.ziel)) fehler.push(`${wo}: Anzeige führt auf die alte Wix-Seite ${k.ziel}`);

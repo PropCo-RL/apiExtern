@@ -52,10 +52,10 @@ function ads_vorschau_ende(text, code = 0) {
 }
 
 export function ads_vorschau_bericht(karten, fehler, bericht) {
-  const zeilen = karten.map(k => `| ${k.kampagne} › ${k.gruppe} | ${k.herkunft} | ${k.links.map(l => l.text).join(', ') || '–'} |`);
+  const zeilen = karten.map(k => `| ${k.kampagne} › ${k.gruppe} | ${k.links.map(l => `${l.text} (${l.herkunft})`).join(', ') || '–'} |`);
   return ['<!-- ki-ads-vorschau -->', '## Google-Ads-Vorschau (Stand nach dem Merge)', '',
     fehler.length ? `### 🔴 Regeln: ${fehler.length} Verstoß/Verstöße\n${fehler.map(f => `- ${f}`).join('\n')}` : '### 🟢 Regeln: keine Verstöße', '',
-    '| Anzeigengruppe | Zusatzlinks von | Zusatzlinks |', '|---|---|---|', ...zeilen, '', bericht || '_Ohne KI-Bewertung._', '',
+    '| Anzeigengruppe | Zusatzlinks (Ebene) |', '|---|---|', ...zeilen, '', bericht || '_Ohne KI-Bewertung._', '',
     '_Bilder: Artefakt „ads-vorschau“ dieses Laufs._'].join('\n');
 }
 
@@ -63,13 +63,13 @@ export function ads_vorschau_bericht(karten, fehler, bericht) {
 export function ads_vorschau_html(k) {
   const e = (s) => String(s || '').replace(/[&<>"]/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[z]));
   const t1 = k.titel.find(t => t.pin === 'HEADLINE_1') || k.titel[0], t2 = k.titel.find(t => t.pin === 'HEADLINE_2') || k.titel.find(t => t !== t1);
-  const links = k.links.map(l => `<div class="link"><div class="lt">${e(l.text)}</div><div class="lb">${e(l.beschreibung)}</div><div class="lu">${e(l.url)}</div></div>`).join('');
+  const links = k.links.map(l => `<div class="link"><div class="lt">${e(l.text)}</div><div class="lb">${e(l.beschreibung)}</div><div class="lu">${e(l.url)} · ${e(l.herkunft)}</div></div>`).join('');
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>
 body{font-family:Arial,sans-serif;margin:24px;width:652px;color:#202124}.kopf{font-size:12px;color:#5f6368;margin-bottom:10px}
 .spon{font-weight:bold;font-size:14px;color:#202124}.dom{font-size:14px}.titel{color:#1a0dab;font-size:20px;margin:4px 0}
 .text{font-size:14px;color:#4d5156;line-height:1.5}.link{border-top:1px solid #ebebeb;padding:10px 0}.lt{color:#1a0dab;font-size:16px}
 .lb{font-size:13px;color:#4d5156}.lu{font-size:11px;color:#9aa0a6}</style></head><body>
-<div class="kopf">${e(k.kampagne)} › ${e(k.gruppe)} · Zusatzlinks von: ${e(k.herkunft)}</div>
+<div class="kopf">${e(k.kampagne)} › ${e(k.gruppe)}</div>
 <div class="spon">Gesponsert</div><div class="dom">${e((k.ziel.match(/^https?:\/\/([^/]+)/) || [])[1] || k.ziel)}</div>
 <div class="titel">${e(t1?.text)}${t2 ? ` - ${e(t2.text)}` : ''}</div><div class="text">${e(k.texte.slice(0, 2).join(' '))}</div>
 <div style="margin-top:8px">${links || '<div class="lb">keine Zusatzlinks</div>'}</div></body></html>`;

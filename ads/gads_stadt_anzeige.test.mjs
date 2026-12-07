@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAEDTE, NUR_LINKS, ALTE_KONTO_LINKS, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
+import { STAEDTE, NUR_LINKS, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -174,4 +174,20 @@ test('Alltagsfall 07.12.: Pforzheim, Karlsruhe, Heidelberg, Gera bekommen je Gru
     .map(o => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: assets[o.adGroupAssetOperation.create.asset].sitelinkAsset.linkText })));
   const zweiter = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: vorhanden, kontoLinks: [] });
   assert.equal(zweiter.filter(o => o.adGroupAssetOperation || o.customerAssetOperation).length, 0); // zweiter Lauf ändert nichts
+});
+
+// Vorschau Inhaber 07.12. inkognito („monteurzimmer heilbronn“): trotz eigener Heilbronn-Links erschienen Links der Kampagne „Search“
+// (2-Zimmer cs3 = Pforzheim). Stand der Kampagne laut Lauf „extras“ 07.12.: 5 Zusatzlinks.
+const SEARCH_LINKS_07_12 = [['443668737352', 'Wohnungen in Pforzheim'], ['443668737370', 'Wohnungen in Karlsruhe'], ['446731478296', 'Angebot anfordern'],
+  ['446802788787', '4-Zimmer Monteurwohnung'], ['446802848040', '2-Zimmer Monteurwohnung']]
+  .map(([id]) => ({ id, resourceName: `${K}/campaignAssets/23468824534~${id}~SITELINK` }));
+
+test('Alltagsfall 07.12.: Stadt-Links der Kampagne „Search“ werden gelöst, „Angebot anfordern“ bleibt; zweiter Lauf ändert nichts', () => {
+  const ops = stadt_baue_kampagnen_links(SEARCH_LINKS_07_12);
+  assert.deepEqual(ops.map(o => o.campaignAssetOperation.remove.split('~')[1]), ['443668737352', '443668737370', '446802788787', '446802848040']);
+  assert.deepEqual(ALTE_KAMPAGNEN_LINKS, ['443668737352', '443668737370', '446802788787', '446802848040']);
+  assert.deepEqual(stadt_baue_kampagnen_links(SEARCH_LINKS_07_12.filter(l => l.id === '446731478296')), []);
+  assert.deepEqual(stadt_baue_kampagnen_links(undefined), []);
+  const plan = stadt_baue_plan({ ...STAND, kampagnenLinks: SEARCH_LINKS_07_12 });
+  assert.equal(plan.filter(o => o.campaignAssetOperation).length, 4);
 });

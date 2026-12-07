@@ -39,6 +39,9 @@ export function stadt_links_fuer(stadt, pfad) {
 // Alte Zusatzlinks am ganzen Konto (Wix-Zeit: Mannheim L8 Q2 Nr. 16, Kaiserslautern L8 Eisenbahnstr. 51, www-Link Pforzheim):
 // erschienen bei allen Anzeigen ohne eigene Links -> vom Konto lösen (Asset selbst bleibt erhalten)
 export const ALTE_KONTO_LINKS = ['329532802151', '329532802154', '329532802157'];
+// Stadt-Links der Kampagne „Search“ (Wohnungen in Pforzheim/Karlsruhe, 4-Zimmer kf6, 2-Zimmer cs3 – beide Pforzheim): Google mischt sie
+// auch zu Heilbronn/Heidelberg/Gera (Vorschau Inhaber 07.12. inkognito). Jede Stadt hat jetzt eigene Gruppen-Links; „Angebot anfordern“ bleibt.
+export const ALTE_KAMPAGNEN_LINKS = ['443668737352', '443668737370', '446802788787', '446802848040'];
 const MWST = /mwst/i;
 
 // ---------- Orchestrator ----------
@@ -52,7 +55,7 @@ export async function stadt_starte_lauf() {
   await stadt_haenge_orte_an(token, alles, stadt_echte_namen(plan, antwort), nurPruefen, kopf);
   const zahl = (art) => plan.filter(o => o[art]).length;
   console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
-    `${zahl('customerAssetOperation')} alte Konto-Link(s) gelöst, ` +
+    `${zahl('customerAssetOperation')} alte Konto-Link(s) und ${zahl('campaignAssetOperation')} Stadt-Link(s) der Kampagne gelöst, ` +
     `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
     `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
 }
@@ -99,7 +102,10 @@ export async function stadt_lies_stand(token) {
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`);
   const konto = await frage(`SELECT customer_asset.resource_name, asset.id FROM customer_asset
     WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
+  const kampagne = await frage(`SELECT campaign_asset.resource_name, asset.id FROM campaign_asset
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
   return { kontoLinks: konto.map(r => ({ resourceName: r.customerAsset?.resourceName, id: String(r.asset?.id) })),
+    kampagnenLinks: kampagne.map(r => ({ resourceName: r.campaignAsset?.resourceName, id: String(r.asset?.id) })),
     anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
     links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
@@ -127,7 +133,13 @@ export function stadt_baue_plan(stand) {
     const k = { sitelinks: stadt_links_fuer(stadt, pfad) };
     stadt_gruppen(stand.anzeigen, stadt).forEach(g => ops.push(...stadt_baue_sitelinks(g, k, stand.links, zaehler)));
   }
-  return [...ops, ...stadt_baue_konto_links(stand.kontoLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
+  return [...ops, ...stadt_baue_konto_links(stand.kontoLinks), ...stadt_baue_kampagnen_links(stand.kampagnenLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
+}
+
+// Stadt-Links der Kampagne „Search“ lösen (nur die bekannten IDs, „Angebot anfordern“ und andere bleiben)
+export function stadt_baue_kampagnen_links(kampagnenLinks) {
+  return (kampagnenLinks || []).filter(k => k.resourceName && ALTE_KAMPAGNEN_LINKS.includes(k.id))
+    .map(k => ({ campaignAssetOperation: { remove: k.resourceName } }));
 }
 
 // Alte Konto-Zusatzlinks lösen (nur die bekannten IDs, andere bleiben)

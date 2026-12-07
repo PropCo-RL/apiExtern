@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen } from './gads_stadt_anzeige.mjs';
+import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -76,4 +76,12 @@ test('Preis-Asset „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“, 
 test('Zuordnung eindeutig: andere Städte und Teiltreffer bleiben unberührt', () => {
   const fremd = [...ANZEIGEN, { kampagne: 'Search', gruppe: 'Pforzheim', gruppeRes: 'p' }, { kampagne: 'Search', gruppe: 'Heilbronn Nord', gruppeRes: 't' }];
   assert.deepEqual(stadt_gruppen(fremd, 'Heilbronn'), ANZEIGEN.map(a => a.gruppeRes));
+});
+
+test('Echter Name der neuen Standort-Gruppe kommt aus der Antwort an derselben Stelle; Prüflauf ohne Antwort -> leer', () => {
+  const plan = stadt_baue_plan(STAND).filter(o => !o.adGroupAssetSetOperation);
+  const i = plan.findIndex(o => o.assetSetOperation);
+  const antwort = { mutateOperationResponses: plan.map((o, j) => (j === i ? { assetSetResult: { resourceName: `${K}/assetSets/555` } } : {})) };
+  assert.deepEqual(stadt_echte_namen(plan, antwort), { [plan[i].assetSetOperation.create.resourceName]: `${K}/assetSets/555` });
+  assert.deepEqual(stadt_echte_namen(plan, {}), {});
 });

@@ -35,14 +35,33 @@ const MWST = /mwst/i;
 export async function stadt_starte_lauf() {
   if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen – nichts geändert.');
   const token = await gads_hole_token(), nurPruefen = process.env.NUR_PRUEFEN === '1';
-  const plan = stadt_baue_plan(await stadt_lies_stand(token));
-  if (plan.length === 0) return console.log('Google Ads Stadt-Anzeige: alles schon so – nichts zu tun.');
-  await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: plan, validateOnly: nurPruefen },
-    { 'developer-token': process.env.G_ADS_KEY });
+  const alles = stadt_baue_plan(await stadt_lies_stand(token));
+  if (alles.length === 0) return console.log('Google Ads Stadt-Anzeige: alles schon so – nichts zu tun.');
+  const plan = alles.filter(o => !o.adGroupAssetSetOperation), kopf = { 'developer-token': process.env.G_ADS_KEY };
+  const antwort = plan.length ? await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: plan, validateOnly: nurPruefen }, kopf) : {};
+  await stadt_haenge_orte_an(token, alles, stadt_echte_namen(plan, antwort), nurPruefen, kopf);
   const zahl = (art) => plan.filter(o => o[art]).length;
   console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
-    `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation') + zahl('adGroupAssetSetOperation')} ` +
+    `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
     `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
+}
+
+// Standort-Gruppen an Anzeigengruppen gibt es nur über den eigenen Dienst (nicht in googleAds:mutate):
+// temporäre Namen durch die echten aus der Antwort ersetzen; im Prüflauf fehlt die neue Gruppe noch -> nur melden
+async function stadt_haenge_orte_an(token, alles, echte, nurPruefen, kopf) {
+  const ops = alles.filter(o => o.adGroupAssetSetOperation).map(o => ({ create: { ...o.adGroupAssetSetOperation.create,
+    assetSet: echte[o.adGroupAssetSetOperation.create.assetSet] || o.adGroupAssetSetOperation.create.assetSet } }));
+  const offen = ops.filter(o => /\/-\d+$/.test(o.create.assetSet));
+  if (offen.length) return console.log(`Standort-Gruppe ist neu: ${offen.length} Anzeigengruppe(n) werden im echten Lauf verknüpft.`);
+  if (ops.length) await gads_rufe_auf(gads_url('adGroupAssetSets:mutate'), token, { operations: ops, validateOnly: nurPruefen }, kopf);
+  console.log(`Maps-Standorte: ${ops.length} Anzeigengruppe(n) ${nurPruefen ? 'von Google geprüft' : 'verknüpft'}.`);
+}
+
+// Antwort von googleAds:mutate -> { temporärer Name: echter Name } für neue Standort-Gruppen (reine Logik, getestet)
+export function stadt_echte_namen(plan, antwort) {
+  const ergebnisse = antwort?.mutateOperationResponses || [];
+  return Object.fromEntries(plan.map((o, i) => [o.assetSetOperation?.create?.resourceName, ergebnisse[i]?.assetSetResult?.resourceName])
+    .filter(([tmp, echt]) => tmp && echt));
 }
 
 async function stadt_lies_stand(token) {

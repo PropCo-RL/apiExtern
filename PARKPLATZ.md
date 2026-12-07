@@ -31,3 +31,6 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 07.12. Formular: AGB-Haken wird nur im Browser geprüft, nicht mit an /anfrage gesendet/gespeichert (Claude-Prüfer #45).
 - 07.12. Screenshot-Prüfung #44/#45: Startseite Handy – Überschrift bricht mitten im Wort um; Karten-Karussell rechts abgeschnitten; Desktop – Standort-Karten schmal/linksbündig, letzte Feature-Kachel allein; Bewertungszeile Stadtseite zentriert zwischen linksbündigem Text.
 - 07.12. Ads „MISCONFIGURED“ (Nähe-Kampagnen) laut API nicht bestätigt: Status LEARNING_NEW, gemeinsame Strategie „Klicks maximieren“ korrekt – Google-Hinweis vermutlich veraltet; bei Wiederkehr `campaign.bidding_strategy_system_status` (Lauf „extras“) prüfen.
+
+- Ads-Vorschau (PR #46): Der reine Lese-Job nutzt einen Google-Schlüssel, der auch schreiben darf – eigener Lese-Schlüssel wäre sauberer (Claude-Review #46).
+- Formular (PR #47): Auf dem Handy steht der AGB-Haken sichtbar vor dem Knopf, in der Tab-Reihenfolge aber danach (Copilot-Review #47). Nur für Tastatur-Nutzer spürbar.

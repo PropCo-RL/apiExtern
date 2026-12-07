@@ -3,7 +3,7 @@
 // „Monteurwohnung Pforzheim“ (www.l8street.com). Gruppe „Pforzheim“ (Search) hatte keine eigenen Links -> Kampagnen-Links inkl. Karlsruhe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_wix } from './gads_vorschau.mjs';
+import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_wix, vorschau_enthaelt } from './gads_vorschau.mjs';
 
 const K = 'customers/4086957872';
 const SEARCH = `${K}/campaigns/23468824534`, NAEHE_PF = `${K}/campaigns/24594270856`, NAEHE_HN = `${K}/campaigns/24598428132`;
@@ -109,4 +109,13 @@ test('Stadt-Gruppe mit weniger als 2 Zusatzlinks -> rot; Gruppe ohne Stadt darf 
   assert.ok(vorschau_pruefe([{ ...karte, links: [] }]).some(f => f.includes('nur 0 Zusatzlink')));
   assert.ok(!vorschau_pruefe([{ ...karte, links: karte.links.slice(0, 2) }]).some(f => f.includes('Zusatzlink(s)')));
   assert.deepEqual(vorschau_pruefe([{ ...karte, gruppe: 'Allgemein', stadt: '', links: [] }]), []);
+});
+
+test('Alltagsfall: „Geräumige Wohnung“ oder „gerade frei“ in Heilbronn ist kein Gera-Link; „Geraer Str.“ und /gera/ schon', () => {
+  assert.equal(vorschau_enthaelt('Geräumige Wohnung, gerade frei', 'Gera'), false);
+  assert.equal(vorschau_enthaelt('Geräte inklusive https://a.l8street.com/heilbronn/', 'Gera'), false);
+  assert.equal(vorschau_enthaelt('Geraer Str. 5', 'Gera'), true);
+  assert.equal(vorschau_enthaelt('https://a.l8street.com/gera/#angebot', 'Gera'), true);
+  assert.equal(vorschau_enthaelt('https://a.l8street.com/goeppingen/', 'Göppingen'), true);
+  assert.equal(vorschau_enthaelt('Wohnungen in Heilbronn', 'Heilbronn'), true);
 });

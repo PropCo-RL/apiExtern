@@ -103,9 +103,12 @@ export function vorschau_pruefe(karten) {
   return fehler;
 }
 
+// ganzer Ortsname ab Wortanfang ("Gera", "Geraer"), nicht mitten im Wort ("gerade", "Geräumige") – Claude-Review #46
 export function vorschau_enthaelt(text, ort) {
-  const klein = (s) => String(s || '').toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue');
-  return klein(text).includes(klein(ort)) || String(text || '').toLowerCase().includes(ort.toLowerCase());
+  const klein = (s) => String(s || '').toLowerCase();
+  const um = (s) => klein(s).replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue');
+  const wort = (o) => new RegExp('(^|[^a-zäöüß])' + o + '(er|s)?(?![a-zäöüß])'); // Ortsnamen ohne Sonderzeichen
+  return wort(klein(ort)).test(klein(text)) || wort(um(ort)).test(um(text));
 }
 
 export function vorschau_ist_wix(url) {

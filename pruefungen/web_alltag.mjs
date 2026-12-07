@@ -331,7 +331,25 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (!/<input type="checkbox" id="anfrage-agb" required>[^<]*<a href="https:\/\/a\.l8street\.com\/agb"/.test(stadtseite)) liste.push('Formular: AGB-Haken mit Link auf a.l8street.com/agb fehlt.');
   const ohneAgb = await web_alltag_sende_formular(stadtseite, { agb: false }, 201);
   if (ohneAgb.gesendet.length || !/AGB/.test(ohneAgb.meldung)) liste.push('Formular: ohne AGB-Haken trotzdem gesendet.');
-  if (!/@media \(min-width: 768px\)[^}]*\.l8-anfrage-felder\s*\{[^}]*grid-template-columns: 2fr 1fr 1\.3fr 1\.3fr/.test(stadtseite)) liste.push('Formular: Desktop nicht kompakt (Ort, Personen, Von, Bis in einer Zeile).');
+  // Inhaber 07.12. („big picture aus Kundensicht“): Reihenfolge wo – wann – wie viele – Kontakt; „unbefristet“ sitzt in der Bis-Beschriftung
+  // (direkt am Enddatum, ohne „noch offen“); Desktop 2 Zeilen mit bündigen Kanten, Handy Von|Bis und Personen|Kontakt nebeneinander
+  const reihenfolge = (stadtseite.match(/id="anfrage-(stadt|von|bis|personen|kontakt|knopf)"/g) || []).map(t => t.slice(12, -1)).join(' ');
+  if (reihenfolge !== 'stadt von bis personen kontakt knopf') liste.push(`Formular: Reihenfolge der Felder ist „${reihenfolge}“ statt Ort, Von, Bis, Personen, Kontakt, Knopf.`);
+  if (!/<label for="anfrage-bis">Bis<\/label><label class="l8-anfrage-offen"><input type="checkbox" id="anfrage-unbefristet"[^>]*> unbefristet<\/label><\/div><input type="date" id="anfrage-bis"/.test(stadtseite) || /noch offen/.test(stadtseite))
+    liste.push('Formular: „unbefristet“ nicht direkt am Bis-Feld oder noch mit „noch offen“.');
+  if (!/\.l8-anfrage-raster\s*\{[^}]*grid-template-columns: repeat\(12, 1fr\)/.test(stadtseite) || !/@media \(min-width: 768px\)\s*\{[^@]*\.l8-f-ort\s*\{ grid-column: span 6; \}[^@]*\.l8-f-knopf\s*\{ grid-column: span 6;/.test(stadtseite))
+    liste.push('Formular: Desktop-Raster fehlt (Ort halbe Breite, Knopf bündig unter Von/Bis).');
+  if (!/\.l8-f-von, \.l8-f-bis\s*\{ grid-column: span 6; \}/.test(stadtseite) || !/\.l8-f-pers\s*\{ grid-column: span 4; \}/.test(stadtseite))
+    liste.push('Formular: Handy-Raster fehlt (Von|Bis und Personen|Kontakt nebeneinander).');
+  // Inhaber 07.12.: Handy-Überschrift nur „Monteurwohnungen“ (3 Zeilen schoben das Formular nach unten), Desktop beides
+  if (!/<h1[^>]*><span class="l8-nur-breit">Monteurunterkünfte &amp; <\/span>Monteurwohnungen<\/h1>/.test(startseite) || !/@media \(max-width: 767px\)\s*\{\s*\.l8-nur-breit\s*\{ display: none; \}/.test(startseite))
+    liste.push('Startseite: Überschrift auf dem Handy nicht auf „Monteurwohnungen“ gekürzt.');
+  // Inhaber 07.12.: Formular ruhiger – Von = heute, Bis = heute + 7 Tage vorbelegt; schon gefüllte Felder bleiben
+  const tag = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const vor = (await web_alltag_sende_formular(stadtseite, { 'anfrage-von': '', 'anfrage-bis': '' }, 201)).gesendet[0]?.inhalt || {};
+  if (vor.von !== tag(0) || vor.bis !== tag(7)) liste.push(`Formular: Datum nicht vorbelegt (von ${vor.von}, bis ${vor.bis}; erwartet ${tag(0)} und ${tag(7)}).`);
+  if (a.von !== '2026-12-01' || a.bis !== '2026-12-17') liste.push('Formular: Vorbelegung überschreibt eingegebenes Datum.');
+  if ((stadtseite.match(/placeholder="Handy oder E-Mail"/g) || []).length) liste.push('Formular: Kontaktfeld wiederholt die Beschriftung als Platzhalter.');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }

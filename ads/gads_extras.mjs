@@ -32,7 +32,12 @@ const ABFRAGEN = {
     ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
     AND ad_group_ad.status != 'REMOVED'`,
   'Sitelinks Search': `SELECT campaign.id, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
-    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`,
+  'Auto-Tagging (Klick-ID)': 'SELECT customer.auto_tagging_enabled, customer.tracking_url_template, customer.final_url_suffix FROM customer',
+  'Ziel-URLs der Anzeigen': `SELECT campaign.name, ad_group.name, ad_group_ad.ad.final_urls FROM ad_group_ad
+    WHERE ad_group_ad.status = 'ENABLED' AND campaign.status = 'ENABLED'`,
+  'Conversion-Aktionen': `SELECT conversion_action.name, conversion_action.type, conversion_action.status,
+    conversion_action.primary_for_goal FROM conversion_action WHERE conversion_action.status = 'ENABLED'`
 };
 
 // ---------- Orchestrator ----------

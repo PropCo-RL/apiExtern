@@ -3,7 +3,7 @@
 // Anlass: Vorschau „monteurzimmer heilbronn“ zeigte Zusatzlinks zu Mannheim, Kaiserslautern, Pforzheim.
 // Liest den echten Stand aus Google Ads (nur lesen), wendet den Plan von gads_stadt_anzeige.mjs an (Stand NACH dem Merge)
 // und baut je Anzeigengruppe eine Karte wie in der Google-Suche: Titel, Text, Zusatzlinks, Preise.
-// Regeln (rot): Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Wix-Seite (www.l8street.com), Texte zu lang,
+// Regeln (rot): Zusatzlink zu fremder Website (z. B. wa.me – Google-Ablehnung 08.12.), Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Wix-Seite (www.l8street.com), Texte zu lang,
 // Stadt-Anzeige ohne Stadtnamen im Titel. Bilder + KI-Bewertung: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
 // Zusatzlinks: Google mischt Anzeigengruppe, Kampagne und Konto (Vorschau Inhaber 07.12. inkognito: Heilbronn-Gruppe mit eigenen
 // Links zeigte trotzdem Konto-Links Mannheim/Kaiserslautern) – darum zählt jeder Link aller drei Ebenen.
@@ -54,12 +54,12 @@ export function vorschau_wende_plan_an(stand, plan) {
   const dazu = (plan || []).filter(o => o.adGroupAssetOperation?.create?.fieldType === 'SITELINK' && neu[o.adGroupAssetOperation.create.asset])
     .map(o => { const a = neu[o.adGroupAssetOperation.create.asset];
       return { ebene: o.adGroupAssetOperation.create.adGroup, asset: a.resourceName, text: a.sitelinkAsset.linkText, url: a.finalUrls[0], beschreibung: '' }; });
-  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove || o.campaignAssetOperation?.remove).filter(Boolean));
+  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove || o.campaignAssetOperation?.remove || o.adGroupAssetOperation?.remove).filter(Boolean)); // auch abgelehnte Gruppen-Links (08.12.)
   const texte = Object.fromEntries((plan || []).filter(o => o.adOperation?.update).map(o => [o.adOperation.update.resourceName.split('/').pop(), o.adOperation.update.responsiveSearchAd]));
   return { ...stand,
     anzeigen: stand.anzeigen.map(a => (texte[a.id] ? { ...a, titel: texte[a.id].headlines.map(t => ({ text: t.text, pin: t.pinnedField })),
       texte: texte[a.id].descriptions.map(t => t.text) } : a)),
-    gruppenLinks: [...stand.gruppenLinks, ...dazu],
+    gruppenLinks: [...stand.gruppenLinks.filter(l => !weg.has(l.verknuepfung)), ...dazu],
     kampagnenLinks: stand.kampagnenLinks.filter(l => !weg.has(l.verknuepfung)),
     kontoLinks: stand.kontoLinks.filter(l => !weg.has(l.verknuepfung)) };
 }
@@ -93,6 +93,7 @@ export function vorschau_pruefe(karten) {
     for (const l of k.links) {
       if (k.stadt && fremd(`${l.text} ${l.beschreibung} ${l.url}`).length) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) gehört zu ${fremd(`${l.text} ${l.beschreibung} ${l.url}`).join(', ')}`);
       if (vorschau_ist_wix(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt auf die alte Wix-Seite ${l.url}`);
+      if (!vorschau_ist_wix(l.url) && !vorschau_ist_eigene_seite(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt nicht auf a.l8street.com (${l.url}) – Google lehnt das als „Abweichendes Ziel“ ab`);
       if (l.text.length > GRENZEN.link) fehler.push(`${wo}: Zusatzlink „${l.text}“ länger als ${GRENZEN.link} Zeichen`);
     }
     if (vorschau_ist_wix(k.ziel)) fehler.push(`${wo}: Anzeige führt auf die alte Wix-Seite ${k.ziel}`);
@@ -111,6 +112,11 @@ export function vorschau_enthaelt(text, ort) {
   const um = (s) => klein(s).replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue');
   const wort = (o) => new RegExp('(^|[^a-zäöüß])' + o + '(er|s)?(?![a-zäöüß])'); // Ortsnamen ohne Sonderzeichen
   return wort(klein(ort)).test(klein(text)) || wort(um(ort)).test(um(text));
+}
+
+// Zusatzlinks müssen auf die eigene Website führen (Google-Ablehnung „Abweichendes Ziel“ für wa.me-Links, 08.12.)
+export function vorschau_ist_eigene_seite(url) {
+  return /^https:\/\/a\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
 }
 
 export function vorschau_ist_wix(url) {

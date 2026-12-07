@@ -30,11 +30,15 @@ export const STAEDTE = {
     maps: ['395575086086628346', '33684312793750643'] // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
   }
 };
-// Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben 4 eigene Zusatzlinks an ihren Anzeigengruppen
+// Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
+// Kein WhatsApp-Link mehr: Google hat „Anfrage per WhatsApp“ (Ziel wa.me) am 08.12. abgelehnt („Abweichendes Ziel“ – Zusatzlinks
+// müssen auf die eigene Website führen). Inhaber 08.12.: vorsichtig sein, keine Sperre riskieren.
 export function stadt_links_fuer(stadt, pfad) {
   return [{ text: `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
-    { text: 'Anfrage per WhatsApp', url: 'https://wa.me/4917684801295' }, { text: 'Alle Standorte', url: `${HB}/` }];
+    { text: 'Alle Standorte', url: `${HB}/` }];
 }
+// Abgelehnte WhatsApp-Zusatzlinks (Lauf „extras“ 08.12., DESTINATION_MISMATCH): von den Anzeigengruppen lösen
+export const ABGELEHNTE_LINKS = ['446756163553', '446756702281'];
 // Inhaber 07.12. abends („Heilbronn perfekt, gleich für Pforzheim und alle anderen – immer 14 €“): Anzeige wie Heilbronn.
 // Adressen von den Stadtseiten a.l8street.com/<stadt>/ am 07.12. Preise an der Gruppe nur ab 3 Adressen (Google-Minimum) –
 // daher nur Pforzheim. Heidelberg: Wohnungen der Stadtseite liegen in Ketsch/Ladenburg -> Ort steht im Link.
@@ -78,7 +82,7 @@ export async function stadt_starte_lauf() {
   const zahl = (art) => plan.filter(o => o[art]).length;
   console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
     `${zahl('customerAssetOperation')} alte Konto-Link(s) und ${zahl('campaignAssetOperation')} Stadt-Link(s) der Kampagne gelöst, ` +
-    `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
+    `${zahl('adGroupAssetOperation')} Verknüpfung(en) neu/gelöst, ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
     `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
 }
 
@@ -111,7 +115,7 @@ export async function stadt_lies_stand(token) {
   const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group.resource_name, ad_group_ad.ad.id,
     ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
     WHERE ad_group.name IN (${namen}) AND ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`);
-  const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.field_type, asset.sitelink_asset.link_text,
+  const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ad_group_asset.field_type, asset.id, asset.sitelink_asset.link_text,
     asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
     AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
   const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
@@ -129,7 +133,8 @@ export async function stadt_lies_stand(token) {
   return { kontoLinks: konto.map(r => ({ resourceName: r.customerAsset?.resourceName, id: String(r.asset?.id) })),
     kampagnenLinks: kampagne.map(r => ({ resourceName: r.campaignAsset?.resourceName, id: String(r.asset?.id) })),
     anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
-    links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
+    links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText,
+      resourceName: r.adGroupAsset?.resourceName, id: String(r.asset?.id) })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
     syncId: stadt_sync_id(sets),
@@ -151,7 +156,13 @@ export function stadt_baue_plan(stand) {
     gruppen.forEach(g => ops.push(...stadt_baue_sitelinks(g, k, stand.links, zaehler), ...stadt_baue_preise(g, k, stand.links, zaehler)));
     ops.push(...stadt_baue_orte(stadt, gruppen, k, stand, zaehler));
   }
-  return [...ops, ...stadt_baue_konto_links(stand.kontoLinks), ...stadt_baue_kampagnen_links(stand.kampagnenLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
+  return [...ops, ...stadt_baue_abgelehnte_links(stand.links), ...stadt_baue_konto_links(stand.kontoLinks), ...stadt_baue_kampagnen_links(stand.kampagnenLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
+}
+
+// Von Google abgelehnte Zusatzlinks von den Anzeigengruppen lösen (nur die bekannten IDs, alles andere bleibt)
+export function stadt_baue_abgelehnte_links(links) {
+  return (links || []).filter(l => l.resourceName && l.art === 'SITELINK' && ABGELEHNTE_LINKS.includes(l.id))
+    .map(l => ({ adGroupAssetOperation: { remove: l.resourceName } }));
 }
 
 // Stadt-Links der Kampagne „Search“ lösen (nur die bekannten IDs, „Angebot anfordern“ und andere bleiben)

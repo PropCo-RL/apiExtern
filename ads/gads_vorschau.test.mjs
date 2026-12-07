@@ -3,7 +3,7 @@
 // „Monteurwohnung Pforzheim“ (www.l8street.com). Gruppe „Pforzheim“ (Search) hatte keine eigenen Links -> Kampagnen-Links inkl. Karlsruhe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_wix, vorschau_enthaelt } from './gads_vorschau.mjs';
+import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_wix, vorschau_ist_eigene_seite, vorschau_enthaelt } from './gads_vorschau.mjs';
 
 const K = 'customers/4086957872';
 const SEARCH = `${K}/campaigns/23468824534`, NAEHE_PF = `${K}/campaigns/24594270856`, NAEHE_HN = `${K}/campaigns/24598428132`;
@@ -51,7 +51,7 @@ test('Alltagsfall nach PR #46: Gruppen-Links dazu, Konto- und Stadt-Links der Ka
     { assetOperation: { create: { resourceName: `${K}/assets/-1`, finalUrls: ['https://a.l8street.com/pforzheim/'], sitelinkAsset: { linkText: 'Wohnungen in Pforzheim' } } } },
     { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
     { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
-    { assetOperation: { create: { resourceName: `${K}/assets/-2`, finalUrls: ['https://wa.me/4917684801295'], sitelinkAsset: { linkText: 'Anfrage per WhatsApp' } } } },
+    { assetOperation: { create: { resourceName: `${K}/assets/-2`, finalUrls: ['https://a.l8street.com/'], sitelinkAsset: { linkText: 'Alle Standorte' } } } },
     { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
     { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
     ...STAND_07_12.kontoLinks.map(l => ({ customerAssetOperation: { remove: l.verknuepfung } })),
@@ -60,7 +60,7 @@ test('Alltagsfall nach PR #46: Gruppen-Links dazu, Konto- und Stadt-Links der Ka
   assert.equal(nachher.kontoLinks.length, 0);
   assert.deepEqual(nachher.kampagnenLinks.map(l => l.text), ['Angebot anfordern']);
   const karten = vorschau_baue_karten(nachher);
-  assert.deepEqual(karten[0].links.map(l => [l.text, l.herkunft]), [['Wohnungen in Pforzheim', 'Anzeigengruppe'], ['Anfrage per WhatsApp', 'Anzeigengruppe'], ['Angebot anfordern', 'Kampagne']]);
+  assert.deepEqual(karten[0].links.map(l => [l.text, l.herkunft]), [['Wohnungen in Pforzheim', 'Anzeigengruppe'], ['Alle Standorte', 'Anzeigengruppe'], ['Angebot anfordern', 'Kampagne']]);
   assert.deepEqual(vorschau_pruefe(karten), []);
   assert.equal(STAND_07_12.kontoLinks.length, 3); // Stand selbst bleibt unverändert
 });
@@ -79,7 +79,7 @@ test('Neue Anzeigentexte aus dem Plan erscheinen in der Vorschau; zu lange Texte
   assert.equal(f.length, 5, f.join('\n')); // + nur 1 Zusatzlink
   assert.ok(f.some(x => x.includes('länger als 30')) && f.some(x => x.includes('länger als 90')) && f.some(x => x.includes('länger als 25')) && f.some(x => x.includes('kein Titel mit „Heilbronn“')));
   assert.deepEqual(vorschau_pruefe([{ ...karte, titel: [{ text: 'x'.repeat(30) }, { text: 'Heilbronn' }], texte: ['y'.repeat(90)],
-    links: [{ text: 'z'.repeat(25), url: 'https://wa.me/4917684801295', beschreibung: '' }, { text: 'Zweiter Link', url: 'https://a.l8street.com/', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
+    links: [{ text: 'z'.repeat(25), url: 'https://a.l8street.com/heilbronn/', beschreibung: '' }, { text: 'Zweiter Link', url: 'https://a.l8street.com/', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
 });
 
 test('Ziel der Anzeige: Wix-Seite oder andere Stadt -> rot; Gruppe ohne bekannte Stadt prüft keine Fremd-Orte', () => {
@@ -131,4 +131,27 @@ test('Alltagsfall: zweite aktive Anzeige in der Heilbronn-Gruppe führt nach Pfo
   const fehler = vorschau_pruefe(karten);
   assert.equal(fehler.length, 1);
   assert.match(fehler[0], /Anzeige 2\): Anzeige führt auf .*pforzheim/);
+});
+
+// Inhaber 08.12.: Google-Mail „Richtlinienverstöße (2)“ – Zusatzlinks „Anfrage per WhatsApp“ (Assets 446756163553, 446756702281,
+// Ziel https://wa.me/4917684801295) abgelehnt wegen „Abweichendes Ziel“ (Lauf „extras“ 08.12.).
+test('Alltagsfall 08.12.: WhatsApp-Zusatzlink zu wa.me -> rot; nach dem Lösen durch den Plan -> grün', () => {
+  const wa = (g, id) => L(g, 'Anfrage per WhatsApp', 'https://wa.me/4917684801295', '', `${K}/adGroupAssets/${g.split('/').pop()}~${id}~SITELINK`);
+  const stand = { ...STAND_07_12, kontoLinks: [], kampagnenLinks: [], anzeigen: STAND_07_12.anzeigen.slice(0, 2),
+    gruppenLinks: [wa(G_PF, '446756163553'), wa(G_NPF, '446756702281'), ...[G_PF, G_NPF].flatMap(g => [L(g, 'Wohnungen in Pforzheim', 'https://a.l8street.com/pforzheim/'),
+      L(g, 'Angebot anfordern', 'https://a.l8street.com/pforzheim/#angebot')])] };
+  const fehler = vorschau_pruefe(vorschau_baue_karten(stand));
+  assert.equal(fehler.length, 2);
+  assert.ok(fehler.every(f => f.includes('Anfrage per WhatsApp') && f.includes('wa.me') && f.includes('Abweichendes Ziel')));
+  const plan = stand.gruppenLinks.filter(l => l.text === 'Anfrage per WhatsApp').map(l => ({ adGroupAssetOperation: { remove: l.verknuepfung } }));
+  const nachher = vorschau_wende_plan_an(stand, plan);
+  assert.deepEqual(nachher.gruppenLinks.map(l => l.text), ['Wohnungen in Pforzheim', 'Angebot anfordern', 'Wohnungen in Pforzheim', 'Angebot anfordern']);
+  assert.deepEqual(vorschau_pruefe(vorschau_baue_karten(nachher)), []);
+  assert.ok(vorschau_ist_eigene_seite('https://a.l8street.com/gera/#angebot') && vorschau_ist_eigene_seite('https://a.l8street.com'));
+  for (const fremd of ['https://wa.me/4917684801295', 'http://a.l8street.com/', 'https://a.l8street.com.boese.de/', 'https://www.l8street.com/', '', undefined]) assert.ok(!vorschau_ist_eigene_seite(fremd), String(fremd));
+  // alte Wix-Adresse: nur der Wix-Fehler, nicht doppelt gemeldet
+  const wix = vorschau_pruefe([{ kampagne: 'Search', gruppe: 'Gera', stadt: 'Gera', ziel: 'https://a.l8street.com/gera/', titel: [{ text: 'Monteurzimmer Gera' }], texte: [],
+    links: [{ text: 'Alt', url: 'https://www.l8street.com/a/kf6', beschreibung: '', herkunft: 'Konto' }, { text: 'Neu', url: 'https://a.l8street.com/gera/', beschreibung: '', herkunft: 'Anzeigengruppe' }] }]);
+  assert.equal(wix.length, 1);
+  assert.ok(wix[0].includes('alte Wix-Seite'));
 });

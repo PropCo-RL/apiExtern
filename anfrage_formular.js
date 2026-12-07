@@ -9,48 +9,55 @@ const WHATSAPP_NR = '4917684801295';
 
 // Orchestrator: Formular-Block für Start- oder Stadtseite
 function anfrageFormularHtml(staedte, vorauswahl) {
-  return `<section id="angebot" style="border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1rem 1.2rem; margin: 1.5rem 0; background: var(--pico-card-background-color);">
+  return `<section id="angebot">
   <style>${anfrageCss()}</style>
-  <h3 style="margin-bottom: 0.2rem;">Angebot anfordern</h3>
-  <p style="color: var(--pico-muted-color); margin-bottom: 0.8rem;">Unverbindlich – wir melden uns schnell mit freien Wohnungen und Preis.</p>
+  <h3>Angebot anfordern</h3>
+  <p class="l8-anfrage-unter">Unverbindlich – wir melden uns schnell mit freien Wohnungen und Preis.</p>
   <form id="l8-anfrage" onsubmit="return l8SendeAnfrage(event)" novalidate>
     ${anfrageFelderHtml(staedte, vorauswahl)}
-    <p id="anfrage-meldung" role="status" style="margin: 0.3rem 0 0;"></p>
+    <p id="anfrage-meldung" role="status"></p>
   </form>
 </section>
 <script>${anfrageSkript()}</script>`;
 }
 
-// Inhaber 07.12.: auf dem Desktop kompakt wie bei Wix (Ort, Personen, Von, Bis in einer Zeile; Kontakt + Knopf daneben),
-// damit darunter schon die Bewertungen sichtbar sind. Handy: Felder untereinander.
+// Inhaber 07.12. („big picture aus Kundensicht“): ein ruhiger Block, Reihenfolge wo – wann – wie viele – Kontakt.
+// 12er-Raster: Desktop 2 Zeilen mit bündigen Kanten (Ort | Von | Bis, darunter Personen | Kontakt | großer Knopf),
+// Handy kurz (Von|Bis und Personen|Kontakt nebeneinander). „unbefristet“ sitzt in der Beschriftung des Bis-Felds.
 function anfrageCss() {
-  return `#angebot label { margin-bottom: 0.2rem; } #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0.6rem; }
-    .l8-anfrage-felder, .l8-anfrage-senden { display: grid; gap: 0 0.8rem; grid-template-columns: 1fr; }
-    .l8-anfrage-offen, .l8-anfrage-agb { margin-bottom: 0.6rem; } .l8-anfrage-offen label, .l8-anfrage-agb label { white-space: nowrap; }
-    .l8-anfrage-senden > div:nth-child(2) { order: 2; } /* Handy: AGB-Haken vor dem Knopf */
-    @media (min-width: 768px) { .l8-anfrage-felder { grid-template-columns: 2fr 0.6fr 1fr 1fr auto; align-items: end; }
-      .l8-anfrage-offen, .l8-anfrage-agb { align-self: center; margin-top: 1.4rem; }
-      .l8-anfrage-senden { grid-template-columns: 1.4fr 1fr auto; align-items: end; } .l8-anfrage-senden > div:nth-child(2) { order: 0; } }`;
+  return `#angebot { border: 1px solid var(--pico-border-color); border-radius: 14px; padding: 1.3rem 1.4rem 1.1rem; margin: 1.5rem 0;
+      background: var(--pico-card-background-color); box-shadow: 0 6px 24px rgba(30, 41, 59, 0.08); }
+    #angebot h3 { margin-bottom: 0.15rem; } .l8-anfrage-unter { color: var(--pico-muted-color); margin-bottom: 1rem; }
+    .l8-anfrage-raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.9rem 0.8rem; align-items: end; }
+    .l8-anfrage-raster > * { grid-column: span 12; min-width: 0; }
+    .l8-f-von, .l8-f-bis { grid-column: span 6; } .l8-f-pers { grid-column: span 4; } .l8-f-kontakt { grid-column: span 8; }
+    #angebot label { margin-bottom: 0.25rem; font-size: 0.9rem; font-weight: 600; }
+    #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0; }
+    .l8-anfrage-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+    #angebot .l8-anfrage-offen { font-weight: 400; font-size: 0.85rem; white-space: nowrap; color: var(--pico-muted-color); }
+    #angebot input[type=checkbox] { width: 1.05em; height: 1.05em; margin-right: 0.3em; border-radius: 4px; }
+    #angebot .l8-f-agb { font-size: 0.85rem; color: var(--pico-muted-color); } #angebot .l8-f-agb label { font-weight: 400; font-size: inherit; margin: 0; }
+    #angebot .l8-f-knopf { order: 2; } #anfrage-knopf { width: 100%; font-weight: 600; }
+    #anfrage-meldung { margin: 0.6rem 0 0; } #anfrage-meldung:empty { display: none; }
+    @media (min-width: 768px) {
+      .l8-f-ort { grid-column: span 6; } .l8-f-von, .l8-f-bis { grid-column: span 3; }
+      .l8-f-pers { grid-column: span 2; } .l8-f-kontakt { grid-column: span 4; } #angebot .l8-f-knopf { grid-column: span 6; order: 0; }
+    }`;
 }
 
 function anfrageFelderHtml(staedte, vorauswahl) {
   // Inhaber 07.12.: Ort frei eintippen wie bei Wix; unsere Städte nur als Vorschlag (07.2 Ortsabgleich sucht die nächsten Wohnungen)
-  // Inhaber 07.12. (Screenshot): „unbefristet“ direkt hinter „Bis“, Personen schmal, Kontakt schmaler, AGB-Haken neben dem Knopf
   const vorschlaege = staedte.map(s => `<option value="${anfrageText(s)}">`).join('');
-  return `<div class="l8-anfrage-felder">
-      <div><label for="anfrage-stadt">Wo suchen Sie?</label><input type="text" id="anfrage-stadt" list="anfrage-staedte" value="${anfrageText(vorauswahl || '')}" placeholder="Ort eintippen, z. B. Pforzheim" maxlength="60" autocomplete="off" required><datalist id="anfrage-staedte">${vorschlaege}</datalist></div>
-      <div><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
-      <div><label for="anfrage-von">Von</label><input type="date" id="anfrage-von" required></div>
-      <div><label for="anfrage-bis">Bis</label><input type="date" id="anfrage-bis"></div>
-      <div class="l8-anfrage-offen"><label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet</label></div>
+  return `<div class="l8-anfrage-raster">
+      <div class="l8-f-ort"><label for="anfrage-stadt">Wo suchen Sie?</label><input type="text" id="anfrage-stadt" list="anfrage-staedte" value="${anfrageText(vorauswahl || '')}" placeholder="Ort eintippen, z. B. Pforzheim" maxlength="60" autocomplete="off" required><datalist id="anfrage-staedte">${vorschlaege}</datalist></div>
+      <div class="l8-f-von"><label for="anfrage-von">Von</label><input type="date" id="anfrage-von" required></div>
+      <div class="l8-f-bis"><div class="l8-anfrage-kopf"><label for="anfrage-bis">Bis</label><label class="l8-anfrage-offen"><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet</label></div><input type="date" id="anfrage-bis"></div>
+      <div class="l8-f-pers"><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
+      <div class="l8-f-kontakt"><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="z. B. 0176 1234567" autocomplete="tel" required></div>
+      <div class="l8-f-knopf"><button type="submit" id="anfrage-knopf">Angebot anfordern</button></div>
+      <div class="l8-f-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a>. Ihre Angaben nutzen wir nur für Ihr Angebot (<a href="/datenschutz/">Datenschutz</a>).</label></div>
     </div>
-    <div class="l8-anfrage-senden">
-      <div><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="Handy oder E-Mail" autocomplete="tel" required></div>
-      <div><button type="submit" id="anfrage-knopf" style="width: 100%;">Angebot anfordern</button></div>
-      <div class="l8-anfrage-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a></label></div>
-    </div>
-    <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
-    <small style="display:block;">Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben zur Beantwortung nutzen (siehe <a href="/datenschutz/">Datenschutz</a>).</small>`;
+    <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">`;
 }
 
 function anfrageText(s) {

@@ -14,7 +14,7 @@ const SHARED_CSS = `
       -webkit-overflow-scrolling: touch;
     }
 
-    @media (max-width: 767px) { .l8-nur-breit { display: none; } } /* Handy: Startseiten-Überschrift nur „Monteurwohnungen“ */
+    @media (max-width: 767px) { .l8-nur-breit { display: none; } .l8-titel { font-size: min(2.2rem, 8.5vw) !important; } } /* Handy: Startseiten-Überschrift nur „Monteurwohnungen“, eine Zeile auch bei 320 px */
 
     main.container {
       max-width: 1200px !important;

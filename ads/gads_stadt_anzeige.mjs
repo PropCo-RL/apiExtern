@@ -26,7 +26,7 @@ export const STAEDTE = {
       { header: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
       { header: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen',
-    maps: ['ChIJH4rVr6QpmEcRea9tDd5Lrpk', 'ChIJsXgjibIpmEcR293aynZUMm4'] // Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
+    maps: ['395575086086628346', '33684312793750643'] // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
   }
 };
 const MWST = /mwst/i;
@@ -73,7 +73,7 @@ async function stadt_lies_stand(token) {
   const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.field_type, asset.sitelink_asset.link_text,
     asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
     AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
-  const orte = await frage(`SELECT asset.resource_name, asset.location_asset.place_id FROM asset WHERE asset.type = 'LOCATION'`);
+  const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
   const sets = await frage(`SELECT asset_set.resource_name, asset_set.name FROM asset_set WHERE asset_set.status = 'ENABLED'`);
   const setLinks = await frage(`SELECT ad_group_asset_set.ad_group, ad_group_asset_set.asset_set FROM ad_group_asset_set
     WHERE ad_group_asset_set.status = 'ENABLED'`);
@@ -82,7 +82,7 @@ async function stadt_lies_stand(token) {
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`);
   return { anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
     links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
-    orte: Object.fromEntries(orte.map(r => [r.asset?.locationAsset?.placeId, r.asset?.resourceName])),
+    orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
     setLinks: setLinks.map(r => `${r.adGroupAssetSet?.adGroup}|${r.adGroupAssetSet?.assetSet}`),
     preisAssets: preis.map(r => ({ resourceName: r.asset?.resourceName, ...r.asset?.priceAsset })) };
@@ -145,14 +145,14 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
     priceOfferings: angebote } } } }, { adGroupAssetOperation: { create: { adGroup: gruppe, asset, fieldType: 'PRICE' } } }];
 }
 
-// Maps-Standorte: feste Gruppe „L8 <Stadt> Standorte“ mit den Einträgen der Stadt, an die Anzeigengruppen gehängt
+// Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
+// an die Anzeigengruppen gehängt
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  const orte = k.maps.map(p => stand.orte[p]);
-  if (gruppen.length === 0 || orte.some(o => !o)) return []; // Eintrag fehlt im Konto -> nichts raten
+  if (gruppen.length === 0 || k.maps.some(id => !stand.orte.includes(id))) return []; // Eintrag fehlt im Konto -> nichts raten
   const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
-  const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'STATIC_LOCATION_GROUP' } } },
-    ...orte.map(asset => ({ assetSetAssetOperation: { create: { assetSet: set, asset } } }))];
+  const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',
+    businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
   return [...anlegen, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
     .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
 }

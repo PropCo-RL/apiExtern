@@ -18,7 +18,7 @@ const ad = (id) => ({ id, responsiveSearchAd: { headlines: TITEL_07_12, descript
 const ANZEIGEN = [
   { kampagne: 'Search', gruppe: 'Heilbronn', gruppeRes: `${K}/adGroups/205738582227`, ad: ad('833849338314') },
   { kampagne: 'Nähe Heilbronn', gruppe: 'Nähe Heilbronn', gruppeRes: `${K}/adGroups/202168760306`, ad: ad('833849339451') }];
-const ORTE = { ChIJH4rVr6QpmEcRea9tDd5Lrpk: `${K}/assets/318057898542`, ChIJsXgjibIpmEcR293aynZUMm4: `${K}/assets/318057898560` };
+const ORTE = ['-6549469746701656281', '395575086086628346', '33684312793750643', '1887636473256275880']; // Auszug der 15 Listing-IDs 07.12.
 const PREIS_07_12 = { resourceName: `${K}/assets/419640558240`, type: 'LOCATIONS', priceOfferings: [
   { header: '4-Zimmer, 8 Betten', description: 'Min. 3 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '12500000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/kf6' },
   { header: '2-Zimmer, 4 Betten', description: 'Min. 2 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '15000000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/cs3' }] };
@@ -51,8 +51,8 @@ test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, P
   assert.equal(preis.priceOfferings.length, 3);
   assert.ok(preis.priceOfferings.every(a => a.price.amountMicros === '14000000' && a.header.length <= 25 && a.description.length <= 25));
   const set = plan.find(o => o.assetSetOperation).assetSetOperation.create;
-  assert.equal(set.type, 'STATIC_LOCATION_GROUP');
-  assert.deepEqual(plan.filter(o => o.assetSetAssetOperation).map(o => o.assetSetAssetOperation.create.asset).sort(), Object.values(ORTE).sort());
+  assert.equal(set.type, 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP');
+  assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643']);
   assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), gruppen.sort());
 });
 
@@ -63,7 +63,7 @@ test('Zweiter Lauf: vorhandene Links, Preise, Standort-Gruppe ändern nichts meh
   const fertigeAds = ANZEIGEN.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd } }));
   const fertig = { ...STAND, anzeigen: fertigeAds, links, sets: { 'L8 Heilbronn Standorte': set }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${set}`), preisAssets: [] };
   assert.equal(stadt_baue_plan(fertig).length, 0);
-  assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], orte: {} }).length, 0);
+  assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], orte: [] }).length, 0);
 });
 
 test('Preis-Asset „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“, Rest unverändert; schon 2 -> nichts', () => {

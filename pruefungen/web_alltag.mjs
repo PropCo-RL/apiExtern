@@ -13,6 +13,8 @@
 //  7. Belegung (Inhaber 01.12.): KF6 ist laut 'cal' vom 01.12. bis 17.12.2026 belegt (Fall Matrix Concept / zs49).
 //     Im Kalender sind diese Nächte grau, eine Buchung darüber ist gesperrt, Anreise am Abreisetag geht;
 //     die Buchung schickt den Nachtpreis der ganzen Wohnung mit (Spalte „Preis“ in 01.1 'RE').
+//  9. Besuch-Zähler (Inhaber 07.12.): auch OHNE Zustimmung wird jeder Aufruf und jede WhatsApp-Anfrage ohne Cookies gezählt
+//     (Anzeigenklick auf /heilbronn/ aus Google Ads 07.12.), ohne Klick-ID im Inhalt; GA4 bleibt ohne Zustimmung aus; Test-Seiten zählen nicht.
 //  8. Search Console 03.12.2026 „Duplicate without user-selected canonical“ (/a/cs0/, /a/s82f0/, /a/hsf1/): jede Wohnungsseite
 //     nennt sich selbst als kanonische Adresse; Titel mit Straße, Zimmern und Betten statt nur „Monteurwohnung Pforzheim“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
@@ -62,6 +64,7 @@ function web_alltag_starte() {
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_eindeutig(ziel);
+  web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -257,4 +260,29 @@ export function web_alltag_pruefe_eindeutig(ziel, liste = fehler) {
   const anonym = renderApartmentHtml({ title: 'Monteurwohnung Pforzheim', fullAddress: 'Pforzheim <br><small>🔒 Genaue Adresse erhalten Sie automatisch nach der Buchung.</small>',
     bedrooms: 2, beds: 4, price: 60, pfad: 'a/an1', images: [], belegt: [] });
   if (titel(anonym) !== 'Monteurwohnung Pforzheim (2 Zimmer, 4 Betten) | L8 Street') liste.push(`Anonyme Wohnung: Titel darf keine Straße zeigen: ${titel(anonym)}`);
+}
+
+// -----------------------------------------------------------------
+// 9. BESUCH-ZÄHLER ohne Cookies (Inhaber 07.12.): zählt zusätzlich zu GA4, auch ohne Zustimmung, ohne Kennung
+// -----------------------------------------------------------------
+export function web_alltag_zaehle(html, ort) {
+  const block = (html.match(/<!-- TRACKING[\s\S]*?<script>([\s\S]*?)<\/script>[\s\S]*?<!-- \/TRACKING -->/) || [])[1] || '';
+  const gesendet = [], element = { style: {} };
+  const kontext = { window: {}, location: ort, setTimeout: () => 0, navigator: { sendBeacon: (url, text) => gesendet.push({ url, text }) },
+    localStorage: { getItem: () => 'nein', setItem: () => {}, removeItem: () => {} },
+    document: { referrer: 'https://www.google.com/', getElementById: () => element, createElement: () => ({}), head: { appendChild: () => {} },
+      cookie: '', addEventListener: () => {} }, URLSearchParams, URL, JSON, Date, Object };
+  kontext.window = kontext;
+  vm.runInNewContext(`${block}; l8MeldeAnfrage({ anfrage_art: 'whatsapp' });`, kontext, { timeout: 2000 });
+  return { gesendet, dataLayer: (kontext.dataLayer || []).filter(a => a[0] !== 'consent') };
+}
+
+export function web_alltag_pruefe_zaehler(html, liste = fehler) {
+  const echt = web_alltag_zaehle(html, { hostname: 'a.l8street.com', pathname: '/heilbronn/', search: '?gclid=Cj0KCQiAx' });
+  const inhalte = echt.gesendet.map(b => JSON.parse(b.text));
+  if (inhalte.length !== 2 || inhalte[0].aktion !== 'aufruf' || inhalte[1].aktion !== 'whatsapp') liste.push(`Zähler: erwartet Aufruf + WhatsApp, gesendet ${JSON.stringify(inhalte)}.`);
+  if (!inhalte.every(i => i.seite === '/heilbronn/' && i.anzeige === true && i.einstieg === true && i.herkunft === 'www.google.com')) liste.push('Zähler: Seite/Anzeige/Herkunft falsch.');
+  if (echt.gesendet.some(b => /Cj0K|gclid/.test(b.text) || !b.url.startsWith('https://besuch-zaehler-'))) liste.push('Zähler: Klick-ID im Inhalt oder falsche Adresse.');
+  if (echt.dataLayer.length) liste.push('Zähler: ohne Zustimmung wurde etwas an GA4 gemeldet.');
+  if (web_alltag_zaehle(html, { hostname: 'localhost', pathname: '/', search: '' }).gesendet.length) liste.push('Zähler: zählt auch außerhalb von a.l8street.com.');
 }

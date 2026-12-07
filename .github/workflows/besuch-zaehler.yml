@@ -1,0 +1,63 @@
+name: Besuch-Zähler (Cloud Run Dienst)
+
+# Inhaber 07.12.: Seitenaufrufe auf a.l8street.com ohne Cookies zählen (ads/besuch_zaehler/), zusätzlich zu GA4.
+# Branch: Tests + Vorabprüfung (nur lesen). Öffentlich erreichbar ohne IAM-Freigabe (--no-invoker-iam-check), das Konto darf keine IAM-Richtlinien setzen. Nach dem Merge: Tabelle google_ads.website_besuche anlegen (falls neu) und Dienst hochladen.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['ads/besuch_zaehler/**', '.github/workflows/besuch-zaehler.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: besuch-zaehler-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJEKT: l8-datenspeicherung-langzeit
+  REGION: europe-west3
+  DIENST: besuch-zaehler
+
+jobs:
+  hochladen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests (ohne Netz)
+        run: node --test ads/besuch_zaehler/besuch_zaehler.test.mjs
+      - name: Bei Google anmelden
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          project_id: l8-datenspeicherung-langzeit
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Vorabprüfung (nur lesen)
+        run: |
+          NR=$(gcloud projects describe "$PROJEKT" --format='value(projectNumber)')
+          echo "Adresse des Dienstes: https://$DIENST-$NR.$REGION.run.app"
+          curl -s -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H 'Content-Type: application/json' \
+            "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJEKT:testIamPermissions" \
+            -d '{"permissions":["run.services.create","run.services.setIamPolicy","bigquery.tables.create","secretmanager.versions.access","iam.serviceAccounts.actAs","cloudbuild.builds.create"]}'
+          gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
+      - name: Tabelle anlegen (falls neu)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          bq --project_id "$PROJEKT" show google_ads.website_besuche >/dev/null 2>&1 || bq --project_id "$PROJEKT" mk --table \
+            --time_partitioning_field datum --time_partitioning_type DAY --time_partitioning_expiration 36720000 \
+            --description 'Seitenaufrufe a.l8street.com ohne Cookies und ohne Kennung (ads/besuch_zaehler, Inhaber 07.12.), Löschung nach 14 Monaten' \
+            google_ads.website_besuche \
+            zeit:TIMESTAMP,datum:DATE,seite:STRING,stadt:STRING,aktion:STRING,anzeige:BOOLEAN,einstieg:BOOLEAN,herkunft:STRING,geraet:STRING
+      - name: Dienst hochladen
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$DIENST" --project "$PROJEKT" --region "$REGION" --source ads/besuch_zaehler \
+            --set-secrets GAPPSCRIPT_SA_CREDENTIALS_WRITE=kunden-kontext-zugang:latest \
+            --no-invoker-iam-check --max-instances 2 --memory 256Mi --concurrency 80 --quiet
+          gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)'

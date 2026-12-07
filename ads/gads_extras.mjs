@@ -18,7 +18,7 @@ export const BILDER = {
 };
 
 const ABFRAGEN = {
-  'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id FROM asset WHERE asset.type = 'LOCATION'`,
+  'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id, asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`,
   'Standort-Sammlungen am Konto': 'SELECT customer_asset_set.asset_set, customer_asset_set.status FROM customer_asset_set',
   'Bilder an Kampagnen': `SELECT campaign.name, campaign_asset.asset, campaign_asset.status FROM campaign_asset
     WHERE campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`,
@@ -28,9 +28,11 @@ const ABFRAGEN = {
     WHERE segments.date DURING LAST_30_DAYS AND metrics.impressions > 0 ORDER BY metrics.clicks DESC LIMIT 150`,
   'Preis-Assets': `SELECT campaign.name, asset.id, asset.price_asset.type, asset.price_asset.price_offerings FROM campaign_asset
     WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`,
-  'Anzeigen Heilbronn': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
-    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
-    AND ad_group_ad.status != 'REMOVED'`,
+  'Anzeigen aller Städte': `SELECT campaign.name, ad_group.name, ad_group_ad.ad.id, ad_group_ad.status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines,
+    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+  'Preise an Anzeigengruppen': `SELECT ad_group.name, asset.id, asset.price_asset.price_offerings FROM ad_group_asset
+    WHERE ad_group_asset.field_type = 'PRICE' AND ad_group_asset.status = 'ENABLED'`,
+  'Standort-Gruppen an Anzeigengruppen': `SELECT ad_group.name, asset_set.name, asset_set.id FROM ad_group_asset_set WHERE ad_group_asset_set.status = 'ENABLED'`,
   'Sitelinks Search': `SELECT campaign.id, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`,
   // Inhaber 07.12.: „Nähe“-Kampagnen „MISCONFIGURED“ und Heilbronn-Anzeige mit Zusatzlinks anderer Städte

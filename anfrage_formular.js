@@ -33,7 +33,7 @@ function anfrageFelderHtml(staedte, vorauswahl) {
     </div>
     <label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet / noch offen</label>
     <label for="anfrage-kontakt" style="margin-top: 0.8rem;">Handy oder E-Mail</label>
-    <input type="text" id="anfrage-kontakt" placeholder="+49 170 1234567 oder name@firma.de" autocomplete="tel" required>
+    <input type="text" id="anfrage-kontakt" placeholder="Handy oder E-Mail" autocomplete="tel" required>
     <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
     <small style="display:block; margin-bottom: 0.8rem;">Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben zur Beantwortung nutzen (siehe <a href="/datenschutz/">Datenschutz</a>).</small>`;
 }
@@ -79,7 +79,7 @@ function anfrageSkript() {
     let ok = false;
     try {
       const antwort = await fetch('${ANFRAGE_URL}', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(a) });
-      ok = antwort.ok;
+      ok = antwort.status === 201; // alter Dienst ohne /anfrage antwortet 204 -> WhatsApp statt stiller Verlust
     } catch (f) { ok = false; }
     const tage = a.unbefristet ? 0 : Math.round((new Date(a.bis) - new Date(a.von)) / 86400000);
     if (typeof l8MeldeAnfrage === 'function') l8MeldeAnfrage({ anfrage_art: 'formular', personen: a.personen, tage: tage });

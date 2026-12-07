@@ -16,7 +16,7 @@ test('Alltagsfall: Anfrage Karlsruhe 01.–17.12., 2 Personen, Handy -> Zeile in
   const geschrieben = [];
   const status = await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(KARLSRUHE_01_12), JETZT,
     async (zeile, ziel) => geschrieben.push({ zeile, ziel }), '/anfrage');
-  assert.equal(status, 204);
+  assert.equal(status, 201); // eindeutige Bestätigung: nur dann zeigt das Formular „Danke“ (Claude-Review #42)
   assert.deepEqual(geschrieben[0].ziel, ANFRAGE_TABELLE);
   const { anfrage_id, ...rest } = geschrieben[0].zeile;
   assert.match(anfrage_id, /^web:[0-9a-f-]{36}$/);
@@ -56,6 +56,6 @@ test('Formular nur von der eigenen Website; Besuch-Pfad bleibt Besuch', async ()
   assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://evil.example' }, JSON.stringify(KARLSRUHE_01_12), JETZT, schreibe, '/anfrage'), 403);
   assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify({ seite: '/karlsruhe/' }), JETZT, schreibe, '/'), 204);
   assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify({ seite: '/karlsruhe/' }), JETZT, schreibe, '/anfrage'), 400);
-  assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(KARLSRUHE_01_12), JETZT, schreibe, '/anfrage?x=1'), 204);
+  assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(KARLSRUHE_01_12), JETZT, schreibe, '/anfrage?x=1'), 201);
   assert.deepEqual(ziele, ['website_besuche', 'website_anfragen']);
 });

@@ -294,14 +294,14 @@ export function web_alltag_pruefe_zaehler(html, liste = fehler) {
 // -----------------------------------------------------------------
 // 10. FORMULAR „Angebot anfordern“ (Inhaber 07.12.): 4 Felder, Senden an /anfrage, sonst WhatsApp
 // -----------------------------------------------------------------
-export async function web_alltag_sende_formular(html, werte, antwortOk) {
+export async function web_alltag_sende_formular(html, werte, antwortStatus) {
   const skript = (html.match(/<section id="angebot"[\s\S]*?<\/section>\s*<script>([\s\S]*?)<\/script>/) || [])[1] || '';
   const felder = { 'anfrage-stadt': 'Pforzheim', 'anfrage-von': '2026-12-01', 'anfrage-bis': '2026-12-17', 'anfrage-personen': '2',
     'anfrage-kontakt': '+49 176 8480 1295', 'anfrage-webseite': '', ...werte };
   const elemente = {}, gesendet = [];
   const element = (id) => (elemente[id] ||= { value: felder[id] ?? '', checked: id === 'anfrage-unbefristet' ? !!werte.unbefristet : false, style: {}, innerText: '', innerHTML: '' });
   const kontext = { document: { getElementById: element }, location: { pathname: '/pforzheim/', href: '' }, JSON, Number, Math, Date, encodeURIComponent,
-    fetch: async (url, opt) => { gesendet.push({ url, inhalt: JSON.parse(opt.body) }); if (antwortOk === null) throw new Error('offline'); return { ok: antwortOk }; } };
+    fetch: async (url, opt) => { gesendet.push({ url, inhalt: JSON.parse(opt.body) }); if (antwortStatus === null) throw new Error('offline'); return { ok: antwortStatus < 300, status: antwortStatus }; } };
   kontext.window = { location: kontext.location };
   vm.runInNewContext(`${skript}; this.sende = l8SendeAnfrage;`, kontext, { timeout: 2000 });
   await kontext.sende({ preventDefault: () => {} });
@@ -313,14 +313,16 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (!startseite.includes('id="angebot"') || /<option selected>/.test(startseite)) liste.push('Formular: Startseite ohne Formular oder mit Vorauswahl.');
   const felder = (stadtseite.match(/id="anfrage-(stadt|von|bis|personen|kontakt)"/g) || []).length;
   if (felder !== 5 || /anfrage-(name|firma|email)"/.test(stadtseite)) liste.push(`Formular: erwartet Stadt, Von, Bis, Personen, Kontakt – gefunden ${felder}.`);
-  const gut = await web_alltag_sende_formular(stadtseite, {}, true);
+  const gut = await web_alltag_sende_formular(stadtseite, {}, 201);
   const a = gut.gesendet[0]?.inhalt || {};
   if (!/\/anfrage$/.test(gut.gesendet[0]?.url || '') || a.stadt !== 'Pforzheim' || a.personen !== 2 || a.von !== '2026-12-01' || a.bis !== '2026-12-17' || a.kontakt !== '+49 176 8480 1295')
     liste.push(`Formular: falsche Anfrage gesendet ${JSON.stringify(gut.gesendet)}.`);
   if (!/Danke/.test(gut.danke) || gut.weiter) liste.push('Formular: nach Erfolg kein Dank oder trotzdem WhatsApp.');
+  const alt = await web_alltag_sende_formular(stadtseite, {}, 204); // Claude-Review #42: alter Dienst ohne /anfrage zählt nur einen Besuch
+  if (/Danke/.test(alt.danke) || !alt.weiter.startsWith('https://wa.me/')) liste.push('Formular: Antwort ohne Bestätigung (204) zeigt Dank statt WhatsApp.');
   const aus = await web_alltag_sende_formular(stadtseite, { unbefristet: true, 'anfrage-bis': '' }, null);
   if (!aus.weiter.startsWith('https://wa.me/4917684801295?text=') || !decodeURIComponent(aus.weiter).includes('unbefristet') || !decodeURIComponent(aus.weiter).includes('Pforzheim'))
     liste.push(`Formular: Dienst nicht erreichbar -> kein WhatsApp mit Angaben (${aus.weiter}).`);
-  const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, true);
+  const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }

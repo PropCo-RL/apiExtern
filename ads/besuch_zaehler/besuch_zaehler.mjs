@@ -25,7 +25,7 @@ export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schre
   const zeile = istAnfrage ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
   if (!zeile) return 400;
   await schreibe(zeile, istAnfrage ? ANFRAGE_TABELLE : { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle });
-  return 204;
+  return istAnfrage ? 201 : 204; // 201 = Anfrage gespeichert; nur dann zeigt das Formular „Danke“ (sonst WhatsApp)
 }
 
 // ---------- reine Logik (getestet) ----------

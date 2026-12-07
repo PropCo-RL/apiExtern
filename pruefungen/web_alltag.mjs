@@ -299,7 +299,7 @@ export async function web_alltag_sende_formular(html, werte, antwortStatus) {
   const felder = { 'anfrage-stadt': 'Pforzheim', 'anfrage-von': '2026-12-01', 'anfrage-bis': '2026-12-17', 'anfrage-personen': '2',
     'anfrage-kontakt': '+49 176 8480 1295', 'anfrage-webseite': '', ...werte };
   const elemente = {}, gesendet = [];
-  const element = (id) => (elemente[id] ||= { value: felder[id] ?? '', checked: id === 'anfrage-unbefristet' ? !!werte.unbefristet : false, style: {}, innerText: '', innerHTML: '' });
+  const element = (id) => (elemente[id] ||= { value: felder[id] ?? '', checked: id === 'anfrage-unbefristet' ? !!werte.unbefristet : id === 'anfrage-agb' ? werte.agb !== false : false, style: {}, innerText: '', innerHTML: '' });
   const kontext = { document: { getElementById: element }, location: { pathname: '/pforzheim/', href: '' }, JSON, Number, Math, Date, encodeURIComponent,
     fetch: async (url, opt) => { gesendet.push({ url, inhalt: JSON.parse(opt.body) }); if (antwortStatus === null) throw new Error('offline'); return { ok: antwortStatus < 300, status: antwortStatus }; } };
   kontext.window = { location: kontext.location };
@@ -327,6 +327,11 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   const aus = await web_alltag_sende_formular(stadtseite, { unbefristet: true, 'anfrage-bis': '' }, null);
   if (!aus.weiter.startsWith('https://wa.me/4917684801295?text=') || !decodeURIComponent(aus.weiter).includes('unbefristet') || !decodeURIComponent(aus.weiter).includes('Pforzheim'))
     liste.push(`Formular: Dienst nicht erreichbar -> kein WhatsApp mit Angaben (${aus.weiter}).`);
+  // Inhaber 07.12.: AGB-Haken wie bei Wix (a.l8street.com/agb), ohne Haken kein Absenden; Desktop kompakt (4 Felder in einer Zeile)
+  if (!/<input type="checkbox" id="anfrage-agb" required>[^<]*<a href="https:\/\/a\.l8street\.com\/agb"/.test(stadtseite)) liste.push('Formular: AGB-Haken mit Link auf a.l8street.com/agb fehlt.');
+  const ohneAgb = await web_alltag_sende_formular(stadtseite, { agb: false }, 201);
+  if (ohneAgb.gesendet.length || !/AGB/.test(ohneAgb.meldung)) liste.push('Formular: ohne AGB-Haken trotzdem gesendet.');
+  if (!/@media \(min-width: 768px\)[^}]*\.l8-anfrage-felder\s*\{[^}]*grid-template-columns: 2fr 1fr 1\.3fr 1\.3fr/.test(stadtseite)) liste.push('Formular: Desktop nicht kompakt (Ort, Personen, Von, Bis in einer Zeile).');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }

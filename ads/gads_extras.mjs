@@ -2,7 +2,7 @@
 // GADS EXTRAS – Bilder je Stadt an die Anzeigengruppen (Inhaber 07.12.2026)
 // - „bilder“: echte Wohnungsfotos aus ads/bilder/<stadt>/ als Bild-Assets anlegen und an die Anzeigengruppen
 //   der Stadt hängen („Search“ → <Stadt>, „Nähe <Stadt>“). Bilder an der Anzeigengruppe ersetzen dort die
-//   allgemeinen Bilder der Kampagne „Search“. Legt nur an, was fehlt (Name des Assets) – ein zweiter Lauf ändert nichts.
+//   allgemeinen Bilder der Kampagne „Search“. Seit 07.12. abends alle Städte (Pforzheim, Karlsruhe, Gera, Heidelberg). Legt nur an, was fehlt (Name des Assets) – ein zweiter Lauf ändert nichts.
 // - „lesen“: zeigt nur, welche Maps-Standorte und Bilder mit welchen Kampagnen verknüpft sind (ändert nichts).
 //   Stand 07.12.: beide Heilbronner Maps-Einträge (Keilstraße 15, Großgartacher Str. 21) sind über die
 //   Standort-Sammlung am Konto mit allen Kampagnen verknüpft – dafür ist nichts zu tun.
@@ -14,11 +14,20 @@ import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url } from '.
 
 export const BILDER = {
   Heilbronn: ['aussen_quer', 'aussen_quadrat', 'kueche_quer', 'kueche_quadrat', 'zimmer_quer', 'zimmer_quadrat',
-    'schlafzimmer_quer', 'schlafzimmer_quadrat'] // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
+    'schlafzimmer_quer', 'schlafzimmer_quadrat'], // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
+  // Inhaber 07.12. abends (alle Städte wie Heilbronn): Fotos der Wohnungsseiten a.l8street.com/a/<kürzel>/, zugeschnitten.
+  // Inhaber 08.12.: nie Fotos mit Doppelbett (nur Einzelbetten zeigen). Keine Außenfotos: auf den Wohnungsseiten gibt es nur Street-View-Bildschirmfotos (fremde Bilder).
+  Pforzheim: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // cs1 (Calwer Straße 112)
+  Karlsruhe: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // zs49, eb13 (Schlafzimmer)
+  Gera: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // gera4
+  Heidelberg: stadt_bilder(['zimmer', 'kueche']) // ketsch1 (Stadtseite Heidelberg zeigt die Wohnungen in Ketsch)
 };
+function stadt_bilder(motive) {
+  return motive.flatMap(m => [`${m}_quer`, `${m}_quadrat`]);
+}
 
 const ABFRAGEN = {
-  'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id FROM asset WHERE asset.type = 'LOCATION'`,
+  'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id, asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`,
   'Standort-Sammlungen am Konto': 'SELECT customer_asset_set.asset_set, customer_asset_set.status FROM customer_asset_set',
   'Bilder an Kampagnen': `SELECT campaign.name, campaign_asset.asset, campaign_asset.status FROM campaign_asset
     WHERE campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`,
@@ -28,9 +37,16 @@ const ABFRAGEN = {
     WHERE segments.date DURING LAST_30_DAYS AND metrics.impressions > 0 ORDER BY metrics.clicks DESC LIMIT 150`,
   'Preis-Assets': `SELECT campaign.name, asset.id, asset.price_asset.type, asset.price_asset.price_offerings FROM campaign_asset
     WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`,
-  'Anzeigen Heilbronn': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
-    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
-    AND ad_group_ad.status != 'REMOVED'`,
+  'Anzeigen aller Städte': `SELECT campaign.name, ad_group.name, ad_group_ad.ad.id, ad_group_ad.status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines,
+    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+  // Inhaber 08.12.: Mail „Richtlinienverstöße (2)“ (Abweichendes Ziel) – welche Assets sind abgelehnt?
+  'Abgelehnte Assets': `SELECT asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status,
+    asset.policy_summary.policy_topic_entries FROM asset WHERE asset.policy_summary.approval_status IN ('DISAPPROVED', 'APPROVED_LIMITED', 'AREA_OF_INTEREST_ONLY')`,
+  'Anzeigen-Freigabe': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.policy_topic_entries
+    FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+  'Preise an Anzeigengruppen': `SELECT ad_group.name, asset.id, asset.price_asset.price_offerings FROM ad_group_asset
+    WHERE ad_group_asset.field_type = 'PRICE' AND ad_group_asset.status = 'ENABLED'`,
+  'Standort-Gruppen an Anzeigengruppen': `SELECT ad_group.name, asset_set.name, asset_set.id FROM ad_group_asset_set WHERE ad_group_asset_set.status = 'ENABLED'`,
   'Sitelinks Search': `SELECT campaign.id, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`,
   // Inhaber 07.12.: „Nähe“-Kampagnen „MISCONFIGURED“ und Heilbronn-Anzeige mit Zusatzlinks anderer Städte

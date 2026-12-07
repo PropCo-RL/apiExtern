@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAEDTE, NUR_LINKS, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
+import { ABGELEHNTE_LINKS, stadt_baue_abgelehnte_links, STAEDTE, STADT_PFADE, stadt_konfig_fuer, stadt_links_fuer, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_preise, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -154,27 +154,111 @@ test('Alltagsfall 07.12.: alte Konto-Links Mannheim/Kaiserslautern/Wix-Pforzheim
   assert.deepEqual(stadt_baue_konto_links([]), []); // zweiter Lauf: schon gelöst
 });
 
-test('Alltagsfall 07.12.: Pforzheim, Karlsruhe, Heidelberg, Gera bekommen je Gruppe 4 eigene Zusatzlinks nur zur eigenen Stadt', () => {
-  const plan = stadt_baue_plan({ ...STAND, anzeigen: [...ANZEIGEN, ...GRUPPEN_07_12], kontoLinks: KONTO_07_12 });
-  const assets = Object.fromEntries(plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => [o.assetOperation.create.resourceName, o.assetOperation.create]));
-  for (const g of GRUPPEN_07_12) {
-    const stadt = g.gruppe.replace('Nähe ', ''), pfad = NUR_LINKS[stadt];
-    const links = plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes).map(o => assets[o.adGroupAssetOperation.create.asset]);
-    assert.equal(links.length, 4, g.gruppe);
-    assert.ok(links.every(l => l.sitelinkAsset.linkText.length <= 25), g.gruppe);
-    assert.equal(new Set(links.map(l => l.finalUrls[0])).size, 4, `${g.gruppe}: Ziele doppelt`);
-    assert.ok(links.some(l => l.sitelinkAsset.linkText === `Wohnungen in ${stadt}` && l.finalUrls[0] === `https://a.l8street.com/${pfad}/`));
-    const andere = Object.keys(NUR_LINKS).filter(s => s !== stadt).concat(['Heilbronn', 'Mannheim', 'Kaiserslautern']);
-    assert.ok(!links.some(l => andere.some(s => l.sitelinkAsset.linkText.includes(s) || l.finalUrls[0].toLowerCase().includes(s.toLowerCase()))), g.gruppe);
+// Inhaber 07.12. abends: „Heilbronn alles perfekt – gleich für Pforzheim und alle anderen“, „nimmt immer 14 €“.
+// Echte Anzeigen laut Lauf „extras“ 07.12. (Branch claude/ads-alle-staedte): „Pforzheim“ (Search, Anzeige 792916672225) und
+// „Karlsruhe“ (Search, 833052975533, 14 Titel); Adressen von a.l8street.com/<stadt>/ am 07.12.
+const PF_TITEL = ['Monteurwohnung Pforzheim', 'Pforzheim sofort ab €14 buchen', 'Ab 2 Personen, ab 6 Tagen', 'Monteurwohnung ab 2 Personen',
+  'Monteurzimmer Pforzheim ab 2P', 'Monteurunterkunft Pforzheim', 'Ganze Wohnungen ab 2 Pers.', 'Monteurwohnung Pforzheim ab 2P', 'Monteurzimmer ab 2 Personen',
+  'Ab 2 Personen - Monteurzimmer', 'Direkt vom Anbieter L8 Street', 'Für Firmen & Bautrupps', 'Rechnung mit MwSt.', '4,4/5 aus über 600 Bewertungen', 'Anfrage per WhatsApp'];
+const PF_TEXTE = ['4-8 Einzelbetten, ganze Monteurwohnung mit eigenem Bad und eigener Küche.', 'Mit Parkplatz, Waschmaschine und WLAN. Gesamte Wohnung ohne geteilte Bereiche.',
+  'Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.', 'Monteurwohnungen in Pforzheim für Firmen & Bautrupps. Jetzt Angebot anfordern!'];
+const KA_TITEL = ['Monteurzimmer Karlsruhe', 'Monteurwohnung Karlsruhe', 'Monteurunterkunft Karlsruhe', 'Ganze Wohnungen ab 2 Pers.', '4–8 Einzelbetten pro Wohnung',
+  'Direkt vom Anbieter L8 Street', 'Volle Küche, WLAN & Parkplatz', 'Für Firmen & Bautrupps', 'Schnelles Angebot für Teams', 'Jetzt Angebot anfordern', 'Rechnung mit MwSt.',
+  '4,4/5 aus über 600 Bewertungen', 'Anfrage per WhatsApp', 'Self-Check-in mit Türcode'];
+const KA_TEXTE = ['Komplette Monteurwohnungen in Karlsruhe für Firmen & Bautrupps. Jetzt Angebot anfordern!', 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.',
+  'Ganze Wohnung mit eigenem Bad, eigener Küche und Waschmaschine – ohne geteilte Bereiche.', 'Self-Check-in mit Türcode, Parkplatz und WLAN. Ganze Wohnungen ab 2 Personen.'];
+const echteAd = (id, titel, texte) => ({ id, responsiveSearchAd: { headlines: titel.map(text => ({ text })), descriptions: texte.map(text => ({ text })) } });
+const ADRESSEN_07_12 = { Pforzheim: { 'Hohenzollernstraße 35': 'hz35', 'Belremstraße 62': 'bel1', 'Calwer Straße 112': 'cs1' },
+  Karlsruhe: { 'Zähringerstraße 49': 'zs49', 'Elsa-Brändström-Str. 13A': 'eb13' },
+  Heidelberg: { 'Arndtstraße 5, Ketsch': 'ketsch1', 'An d. Beint 13, Ladenburg': 'ladenburg' }, Gera: { 'Gagarinstraße 123': 'gera4' } };
+
+test('Alltagsfall Pforzheim 07.12.: Preis-Titel fest an 1, „Monteurzimmer Pforzheim“ neu und fest an 2, alter „€14“-Titel und MwSt raus', () => {
+  const rsa = stadt_baue_texte(echteAd('792916672225', PF_TITEL, PF_TEXTE), STAEDTE.Pforzheim).adOperation.update.responsiveSearchAd;
+  assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Pforzheim', pinnedField: 'HEADLINE_2' }]);
+  assert.equal(rsa.headlines.length, 15);
+  assert.ok(!rsa.headlines.some(t => /MwSt|€14/.test(t.text)) && rsa.headlines.every(t => t.text.length <= 30));
+  assert.equal(rsa.headlines.filter(t => t.text === 'Monteurzimmer Pforzheim').length, 1);
+  assert.ok(rsa.headlines.some(t => t.text === 'Monteurzimmer Pforzheim ab 2P')); // ähnlicher Titel bleibt
+  const d = rsa.descriptions.map(t => t.text);
+  assert.deepEqual(d, [PF_TEXTE[0], PF_TEXTE[1], 'Ganze Wohnung in Pforzheim direkt vom Eigentümer – ab 14 € pro Person und Nacht.', PF_TEXTE[3]]);
+  assert.equal(stadt_baue_texte({ id: '1', responsiveSearchAd: rsa }, STAEDTE.Pforzheim), null); // zweiter Lauf
+});
+
+test('Alltagsfall Karlsruhe 07.12.: vorhandener Stadt-Titel wird nur angepinnt (nicht doppelt), MwSt-Text wird zum 14-€-Text', () => {
+  const rsa = stadt_baue_texte(echteAd('833052975533', KA_TITEL, KA_TEXTE), STAEDTE.Karlsruhe).adOperation.update.responsiveSearchAd;
+  assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Karlsruhe', pinnedField: 'HEADLINE_2' }]);
+  assert.equal(rsa.headlines.length, 14); // 14 + Preis − MwSt
+  assert.equal(rsa.headlines.filter(t => t.text === 'Monteurzimmer Karlsruhe').length, 1);
+  assert.equal(rsa.descriptions[1].text, 'Ganze Wohnung in Karlsruhe direkt vom Eigentümer – ab 14 € pro Person und Nacht.');
+  assert.equal(rsa.descriptions.length, 4);
+  assert.ok(rsa.descriptions.every(t => t.text.length <= 90 && !/MwSt/.test(t.text)));
+});
+
+test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohne WhatsApp) + echte Adressen der Stadtseite, alles in Googles Längen', () => {
+  assert.deepEqual(Object.keys(STAEDTE), ['Heilbronn', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera']);
+  for (const [stadt, pfad] of Object.entries(STADT_PFADE)) {
+    const k = STAEDTE[stadt];
+    assert.deepEqual(k, stadt_konfig_fuer(stadt));
+    assert.equal(k.preisTitel, 'Ab 14 € pro Person/Nacht');
+    assert.equal(k.stadtTitel, `Monteurzimmer ${stadt}`);
+    assert.deepEqual(k.raus, [`${stadt} sofort ab €14 buchen`]);
+    assert.equal(k.ersetze[`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`], `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`);
+    assert.ok(Object.values(k.ersetze).every(t => t.length <= 90) && k.stadtTitel.length <= 30);
+    assert.deepEqual(k.sitelinks.slice(0, 3), stadt_links_fuer(stadt, pfad));
+    assert.ok(k.sitelinks.every(l => l.url.startsWith('https://a.l8street.com/')), stadt); // Google 08.12.: Ziel nur eigene Website
+    assert.deepEqual(Object.fromEntries(k.sitelinks.slice(3).map(l => [l.text, l.url])),
+      Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://a.l8street.com/a/${kuerzel}/`])));
+    assert.ok(k.sitelinks.every(l => l.text.length <= 25), stadt);
+    assert.deepEqual(k.maps, []);
+    assert.equal(k.preisMicros, '14000000');
+    assert.equal(k.preisText, 'Pro Person, ab 2 Personen');
   }
+  assert.deepEqual(STAEDTE.Pforzheim.preise.map(p => p.header), ['Hohenzollernstraße 35', 'Belremstraße 62', 'Calwer Straße 112']);
+  for (const stadt of ['Karlsruhe', 'Heidelberg', 'Gera']) assert.deepEqual(STAEDTE[stadt].preise, [], stadt); // unter 3 Adressen kein Preis-Block
+});
+
+test('Alltagsfall Plan 07.12.: 4 Städte bekommen Adress-Links nur zur eigenen Stadt, Preise nur Pforzheim, keine Standort-Gruppe geraten', () => {
+  const pf = { ...GRUPPEN_07_12[0], ad: echteAd('792916672225', PF_TITEL, PF_TEXTE) }, ka = { ...GRUPPEN_07_12[1], ad: echteAd('833052975533', KA_TITEL, KA_TEXTE) };
+  const anzeigen = [...ANZEIGEN, pf, ka, ...GRUPPEN_07_12.slice(2)];
+  const da = GRUPPEN_07_12.flatMap(g => stadt_links_fuer('x', 'x').map(l => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: l.text.replace('x', g.gruppe.replace('Nähe ', '')) }))); // seit PR #46 live
+  const plan = stadt_baue_plan({ ...STAND, anzeigen, links: da, kontoLinks: KONTO_07_12 });
+  const assets = Object.fromEntries(plan.filter(o => o.assetOperation?.create).map(o => [o.assetOperation.create.resourceName, o.assetOperation.create]));
+  for (const g of GRUPPEN_07_12) {
+    const stadt = g.gruppe.replace('Nähe ', '');
+    const neu = plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes).map(o => ({ art: o.adGroupAssetOperation.create.fieldType, ...assets[o.adGroupAssetOperation.create.asset] }));
+    const links = neu.filter(n => n.art === 'SITELINK');
+    assert.deepEqual(links.map(l => l.sitelinkAsset.linkText), Object.keys(ADRESSEN_07_12[stadt]), g.gruppe);
+    assert.deepEqual(links.map(l => l.finalUrls[0]), Object.values(ADRESSEN_07_12[stadt]).map(k => `https://a.l8street.com/a/${k}/`), g.gruppe);
+    const andere = Object.keys(STADT_PFADE).filter(s => s !== stadt).concat(['Heilbronn', 'Mannheim', 'Kaiserslautern']);
+    assert.ok(!links.some(l => andere.some(s => l.sitelinkAsset.linkText.includes(s))), g.gruppe);
+    const preise = neu.filter(n => n.art === 'PRICE');
+    assert.equal(preise.length, stadt === 'Pforzheim' ? 1 : 0, g.gruppe);
+    preise.forEach(p => {
+      assert.deepEqual(p.priceAsset.priceOfferings.map(a => [a.header, a.finalUrl, a.price.amountMicros, a.description]),
+        Object.entries(ADRESSEN_07_12.Pforzheim).map(([h, k]) => [h, `https://a.l8street.com/a/${k}/`, '14000000', 'Pro Person, ab 2 Personen']));
+    });
+  }
+  assert.deepEqual(plan.filter(o => o.adOperation).map(o => o.adOperation.update.resourceName.split('/').pop()).sort(), ['792916672225', '833052975533', '833849338314', '833849339451']);
+  assert.equal(plan.filter(o => o.assetSetOperation).length, 1); // nur „L8 Heilbronn Standorte“
+  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), ANZEIGEN.map(a => a.gruppeRes).sort());
   assert.equal(plan.filter(o => o.customerAssetOperation).length, 3);
-  const ohne = stadt_baue_plan({ ...STAND, anzeigen: ANZEIGEN, kontoLinks: KONTO_07_12 });
-  assert.deepEqual(plan.filter(o => o.adOperation), ohne.filter(o => o.adOperation)); // Anzeigen der vier Städte bleiben unverändert
-  assert.equal(plan.filter(o => o.adGroupAssetOperation?.create?.fieldType === 'PRICE' && GRUPPEN_07_12.some(g => g.gruppeRes === o.adGroupAssetOperation.create.adGroup)).length, 0);
-  const vorhanden = GRUPPEN_07_12.flatMap(g => plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes)
-    .map(o => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: assets[o.adGroupAssetOperation.create.asset].sitelinkAsset.linkText })));
-  const zweiter = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: vorhanden, kontoLinks: [] });
-  assert.equal(zweiter.filter(o => o.adGroupAssetOperation || o.customerAssetOperation).length, 0); // zweiter Lauf ändert nichts
+  // zweiter Lauf: Adress-Links und Preis schon da, Anzeigen schon umgestellt -> für die 4 Städte nichts mehr
+  const fertig = [pf, ka].map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE[a.gruppe]).adOperation.update.responsiveSearchAd } }));
+  const alle = GRUPPEN_07_12.flatMap(g => [...STAEDTE[g.gruppe.replace('Nähe ', '')].sitelinks.map(l => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: l.text })), { gruppe: g.gruppeRes, art: 'PRICE' }]);
+  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: [...fertig, ...GRUPPEN_07_12.slice(2)], links: alle, preisAssets: [], kontoLinks: [] }), []);
+});
+
+test('Preis-Block und Standort-Gruppe: unter 3 Adressen bzw. ohne belegte Maps-Einträge entsteht nichts', () => {
+  const gera = GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Gera'));
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: gera, links: [], preisAssets: [] });
+  assert.equal(plan.filter(o => o.assetOperation?.create?.priceAsset || o.assetSetOperation || o.adGroupAssetSetOperation).length, 0);
+  assert.equal(plan.filter(o => o.adGroupAssetOperation).length, 8); // je Gruppe 3 Stadt-Links + Gagarinstraße 123
+  const zwei = { ...STAEDTE.Pforzheim, preise: STAEDTE.Pforzheim.preise.slice(0, 2) }; // Grenze: 2 Adressen reichen Google nicht
+  const pfGruppe = GRUPPEN_07_12[0].gruppeRes;
+  const linksDa = STAEDTE.Pforzheim.sitelinks.map(l => ({ gruppe: pfGruppe, art: 'SITELINK', text: l.text }));
+  assert.equal(stadt_baue_plan({ ...STAND, anzeigen: [GRUPPEN_07_12[0]], links: linksDa, preisAssets: [] }).filter(o => o.assetOperation?.create?.priceAsset).length, 1);
+  assert.deepEqual(stadt_baue_preise(pfGruppe, zwei, [], { n: 0 }), []);
+  assert.equal(stadt_baue_preise(pfGruppe, STAEDTE.Pforzheim, [], { n: 0 }).length, 2);
 });
 
 // Vorschau Inhaber 07.12. inkognito („monteurzimmer heilbronn“): trotz eigener Heilbronn-Links erschienen Links der Kampagne „Search“
@@ -191,4 +275,59 @@ test('Alltagsfall 07.12.: Stadt-Links der Kampagne „Search“ werden gelöst, 
   assert.deepEqual(stadt_baue_kampagnen_links(undefined), []);
   const plan = stadt_baue_plan({ ...STAND, kampagnenLinks: SEARCH_LINKS_07_12 });
   assert.equal(plan.filter(o => o.campaignAssetOperation).length, 4);
+});
+
+// Copilot-Review #49: auch die übrigen sechs Gruppen mit ihren echten Anzeigen prüfen (Lauf „extras“ 07.12., Branch claude/ads-alle-staedte).
+// Heidelberg, Gera und „Nähe Pforzheim“ haben dieselben 15 Titel/3 Texte wie Heilbronn vor der Umstellung (nur der Ortsname anders),
+// „Nähe Karlsruhe“ die Karlsruhe-Titel plus „Ganze Wohnung für Monteure“.
+const wie = (stadt, liste) => liste.map(t => t.text.replace(/Heilbronn/g, stadt));
+const UEBRIGE_07_12 = [['Heidelberg', 'Search', '203600313778', '833588240573'], ['Heidelberg', 'Nähe Heidelberg', '204225553884', '833452555863'],
+  ['Gera', 'Search', '206189817801', '833588240111'], ['Gera', 'Nähe Gera', '206294108047', '833588241329'], ['Pforzheim', 'Nähe Pforzheim', '206189829081', '833452556298']]
+  .map(([stadt, kampagne, gruppe, id]) => ({ stadt, kampagne, gruppe: kampagne === 'Search' ? stadt : kampagne, gruppeRes: `${K}/adGroups/${gruppe}`,
+    ad: echteAd(id, wie(stadt, TITEL_07_12), wie(stadt, TEXTE_07_12)) }))
+  .concat([{ stadt: 'Karlsruhe', kampagne: 'Nähe Karlsruhe', gruppe: 'Nähe Karlsruhe', gruppeRes: `${K}/adGroups/206189826601`,
+    ad: echteAd('833452556070', [...KA_TITEL, 'Ganze Wohnung für Monteure'], KA_TEXTE) }]);
+
+test('Alltagsfall übrige sechs Gruppen 07.12.: Preis an 1, Stadt an 2, 14-€-Text, MwSt raus; zweiter Lauf ändert nichts', () => {
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: UEBRIGE_07_12, preisAssets: [] });
+  const neu = Object.fromEntries(plan.filter(o => o.adOperation).map(o => [o.adOperation.update.resourceName.split('/').pop(), o.adOperation.update.responsiveSearchAd]));
+  assert.deepEqual(Object.keys(neu).sort(), UEBRIGE_07_12.map(a => a.ad.id).sort());
+  for (const a of UEBRIGE_07_12) {
+    const rsa = neu[a.ad.id];
+    assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: `Monteurzimmer ${a.stadt}`, pinnedField: 'HEADLINE_2' }], a.gruppe);
+    assert.equal(rsa.headlines.length, 15, a.gruppe); // 15 + Preis − MwSt
+    assert.equal(rsa.headlines.filter(t => t.pinnedField).length, 2, a.gruppe);
+    assert.ok(rsa.headlines.every(t => t.text.length <= 30 && !/MwSt/.test(t.text)), a.gruppe);
+    const texte = rsa.descriptions.map(t => t.text);
+    assert.equal(texte.filter(t => t === `Ganze Wohnung in ${a.stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`).length, 1, a.gruppe);
+    assert.equal(texte.length, a.ad.responsiveSearchAd.descriptions.length, a.gruppe);
+    assert.ok(texte.every(t => t.length <= 90 && !/MwSt/.test(t)), a.gruppe);
+  }
+  const fertig = UEBRIGE_07_12.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: neu[a.ad.id] } }));
+  const links = fertig.flatMap(a => STAEDTE[a.stadt].sitelinks.map(l => ({ gruppe: a.gruppeRes, art: 'SITELINK', text: l.text })).concat([{ gruppe: a.gruppeRes, art: 'PRICE' }]));
+  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: fertig, links, preisAssets: [] }), []);
+});
+
+// Inhaber 08.12. („vorsichtig, damit wir nicht gesperrt werden“): Google-Mail „Richtlinienverstöße (2)“, Richtlinie „Abweichendes Ziel“.
+// Lauf „extras“ 08.12.: abgelehnt (DESTINATION_MISMATCH) sind die Zusatzlinks 446756163553 und 446756702281 „Anfrage per WhatsApp“ -> https://wa.me/4917684801295.
+const WA_08_12 = [['446756163553', '192140250216'], ['446756702281', '206189829081']]
+  .map(([id, gruppe]) => ({ gruppe: `${K}/adGroups/${gruppe}`, art: 'SITELINK', text: 'Anfrage per WhatsApp', id, resourceName: `${K}/adGroupAssets/${gruppe}~${id}~SITELINK` }));
+
+test('Alltagsfall 08.12.: abgelehnte WhatsApp-Zusatzlinks werden von den Gruppen gelöst, andere Links bleiben, kein neuer Link führt zu wa.me', () => {
+  assert.deepEqual(ABGELEHNTE_LINKS, ['446756163553', '446756702281']);
+  const andere = [{ gruppe: WA_08_12[0].gruppe, art: 'SITELINK', text: 'Angebot anfordern', id: '446756163550', resourceName: `${K}/adGroupAssets/192140250216~446756163550~SITELINK` },
+    { gruppe: WA_08_12[0].gruppe, art: 'PRICE', id: '446756163553', resourceName: `${K}/adGroupAssets/192140250216~446756163553~PRICE` }, // gleiche ID, andere Art: bleibt
+    { gruppe: WA_08_12[0].gruppe, art: 'SITELINK', text: 'Anfrage per WhatsApp', id: '446756163553' }]; // ohne Verknüpfungsnamen: nichts raten
+  assert.deepEqual(stadt_baue_abgelehnte_links([...WA_08_12, ...andere]), WA_08_12.map(l => ({ adGroupAssetOperation: { remove: l.resourceName } })));
+  assert.deepEqual(stadt_baue_abgelehnte_links(andere), []);
+  // Vorschau 08.12.: derselbe Link hängt mit anderer Asset-ID noch an 6 Gruppen (z. B. „Karlsruhe“ 199423026181) -> über das Ziel wa.me erkannt
+  const ka = { gruppe: `${K}/adGroups/199423026181`, art: 'SITELINK', text: 'Anfrage per WhatsApp', id: '446756163999', url: 'https://wa.me/4917684801295', resourceName: `${K}/adGroupAssets/199423026181~446756163999~SITELINK` };
+  const eigene = { ...ka, text: 'Angebot anfordern', id: '446756164000', url: 'https://a.l8street.com/karlsruhe/#angebot', resourceName: `${K}/adGroupAssets/199423026181~446756164000~SITELINK` };
+  assert.deepEqual(stadt_baue_abgelehnte_links([ka, eigene, { ...ka, art: 'PRICE' }, { ...eigene, url: 'https://a.l8street.com/?von=https://wa.me/1' }]), [{ adGroupAssetOperation: { remove: ka.resourceName } }]);
+  assert.deepEqual(stadt_baue_abgelehnte_links(undefined), []);
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: WA_08_12, preisAssets: [] });
+  assert.deepEqual(plan.filter(o => o.adGroupAssetOperation?.remove).map(o => o.adGroupAssetOperation.remove), WA_08_12.map(l => l.resourceName));
+  const neu = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
+  assert.ok(neu.length > 0 && neu.every(a => a.finalUrls[0].startsWith('https://a.l8street.com/') && !/whatsapp/i.test(a.sitelinkAsset.linkText)));
+  assert.equal(stadt_baue_plan({ ...STAND, anzeigen: [], links: [], preisAssets: [] }).filter(o => o.adGroupAssetOperation?.remove).length, 0); // zweiter Lauf: schon gelöst
 });

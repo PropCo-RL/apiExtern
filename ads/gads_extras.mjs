@@ -39,6 +39,11 @@ const ABFRAGEN = {
     WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`,
   'Anzeigen aller Städte': `SELECT campaign.name, ad_group.name, ad_group_ad.ad.id, ad_group_ad.status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines,
     ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
+  // Inhaber 08.12.: Mail „Richtlinienverstöße (2)“ (Abweichendes Ziel) – welche Assets sind abgelehnt?
+  'Abgelehnte Assets': `SELECT asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status,
+    asset.policy_summary.policy_topic_entries FROM asset WHERE asset.policy_summary.approval_status IN ('DISAPPROVED', 'APPROVED_LIMITED', 'AREA_OF_INTEREST_ONLY')`,
+  'Anzeigen-Freigabe': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.policy_topic_entries
+    FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`,
   'Preise an Anzeigengruppen': `SELECT ad_group.name, asset.id, asset.price_asset.price_offerings FROM ad_group_asset
     WHERE ad_group_asset.field_type = 'PRICE' AND ad_group_asset.status = 'ENABLED'`,
   'Standort-Gruppen an Anzeigengruppen': `SELECT ad_group.name, asset_set.name, asset_set.id FROM ad_group_asset_set WHERE ad_group_asset_set.status = 'ENABLED'`,

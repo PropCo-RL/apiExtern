@@ -1,6 +1,6 @@
 // =================================================================
 // ANFRAGE-FORMULAR „Angebot anfordern“ (Inhaber 07.12.: Ersatz für das Wix-Formular, nur 4 Felder)
-// Stadt (auf der Stadtseite vorausgewählt), Zeitraum von–bis oder „unbefristet“, Personen, Handy ODER E-Mail.
+// Ort frei eintippbar mit Vorschlägen (auf der Stadtseite vorausgefüllt), Zeitraum von–bis oder „unbefristet“, Personen, Handy ODER E-Mail.
 // Senden an den Dienst besuch-zaehler (/anfrage) -> BigQuery kommunikation.website_anfragen. Keine Buchung.
 // Klappt das Senden nicht, öffnet sich WhatsApp mit denselben Angaben – keine Anfrage geht verloren.
 // =================================================================
@@ -22,9 +22,10 @@ function anfrageFormularHtml(staedte, vorauswahl) {
 }
 
 function anfrageFelderHtml(staedte, vorauswahl) {
-  const optionen = staedte.map(s => `<option${s === vorauswahl ? ' selected' : ''}>${anfrageText(s)}</option>`).join('');
+  // Inhaber 07.12.: Ort frei eintippen wie bei Wix; unsere Städte nur als Vorschlag (07.2 Ortsabgleich sucht die nächsten Wohnungen)
+  const vorschlaege = staedte.map(s => `<option value="${anfrageText(s)}">`).join('');
   return `<div class="grid">
-      <div><label for="anfrage-stadt">Stadt</label><select id="anfrage-stadt" required><option value="">Bitte wählen</option>${optionen}</select></div>
+      <div><label for="anfrage-stadt">Wo suchen Sie?</label><input type="text" id="anfrage-stadt" list="anfrage-staedte" value="${anfrageText(vorauswahl || '')}" placeholder="Ort eintippen, z. B. Pforzheim" maxlength="60" autocomplete="off" required><datalist id="anfrage-staedte">${vorschlaege}</datalist></div>
       <div><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
     </div>
     <div class="grid">
@@ -58,7 +59,7 @@ function anfrageSkript() {
       seite: location.pathname, gclid: (typeof l8HoleGclid === 'function') ? l8HoleGclid() : '' };
   }
   function l8PruefeAnfrage(a) {
-    if (!a.stadt) return 'Bitte eine Stadt wählen.';
+    if (!a.stadt) return 'Bitte den Ort angeben, wo Sie suchen.';
     if (!a.von) return 'Bitte das Anreisedatum angeben.';
     if (!a.unbefristet && (!a.bis || a.bis <= a.von)) return 'Bitte ein Abreisedatum nach der Anreise angeben oder „unbefristet“ wählen.';
     if (!(a.personen >= 1 && a.personen <= 50)) return 'Bitte die Anzahl Personen angeben.';

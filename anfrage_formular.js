@@ -114,7 +114,16 @@ function anfrageSkript() {
       window.location.href = 'https://wa.me/${WHATSAPP_NR}?text=' + encodeURIComponent(l8AnfrageWhatsappText(a));
     }
     return false;
-  }`;
+  }
+  // Inhaber 07.12.: Von = heute, Bis = heute + 7 Tage vorbelegt (leere Datumsfelder wirkten unruhig); Eingaben bleiben
+  function l8BelegeDatumVor() {
+    const tag = plus => { const d = new Date(); d.setDate(d.getDate() + plus);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const von = document.getElementById('anfrage-von'), bis = document.getElementById('anfrage-bis');
+    if (von && !von.value) von.value = tag(0);
+    if (bis && !bis.value) bis.value = tag(7);
+  }
+  l8BelegeDatumVor();`;
 }
 
 module.exports = { anfrageFormularHtml, ANFRAGE_URL };

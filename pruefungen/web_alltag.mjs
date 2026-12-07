@@ -341,6 +341,9 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
     liste.push('Formular: Desktop-Raster fehlt (Ort halbe Breite, Knopf bündig unter Von/Bis).');
   if (!/\.l8-f-von, \.l8-f-bis\s*\{ grid-column: span 6; \}/.test(stadtseite) || !/\.l8-f-pers\s*\{ grid-column: span 4; \}/.test(stadtseite))
     liste.push('Formular: Handy-Raster fehlt (Von|Bis und Personen|Kontakt nebeneinander).');
+  // Inhaber 07.12.: Handy-Überschrift nur „Monteurwohnungen“ (3 Zeilen schoben das Formular nach unten), Desktop beides
+  if (!/<h1[^>]*><span class="l8-nur-breit">Monteurunterkünfte &amp; <\/span>Monteurwohnungen<\/h1>/.test(startseite) || !/@media \(max-width: 767px\)\s*\{\s*\.l8-nur-breit\s*\{ display: none; \}/.test(startseite))
+    liste.push('Startseite: Überschrift auf dem Handy nicht auf „Monteurwohnungen“ gekürzt.');
   if ((stadtseite.match(/placeholder="Handy oder E-Mail"/g) || []).length) liste.push('Formular: Kontaktfeld wiederholt die Beschriftung als Platzhalter.');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');

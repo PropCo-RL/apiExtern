@@ -434,7 +434,7 @@ async function buildSite() {
   ${HEADER_HTML}
   <main class="container">
     <div style="text-align: center; margin-top: 1rem; margin-bottom: 2rem;">
-      <h1 style="font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem;">Monteurunterkünfte & Monteurwohnungen</h1>
+      <h1 style="font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem;"><span class="l8-nur-breit">Monteurunterkünfte &amp; </span>Monteurwohnungen</h1>
       <p style="color: var(--pico-muted-color); font-size: 1.15rem;">Voll ausgestattete Apartments für Firmen, Handwerker & Teams direkt buchen.</p>
     </div>
 

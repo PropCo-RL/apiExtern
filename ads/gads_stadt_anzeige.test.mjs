@@ -320,6 +320,10 @@ test('Alltagsfall 08.12.: abgelehnte WhatsApp-Zusatzlinks werden von den Gruppen
     { gruppe: WA_08_12[0].gruppe, art: 'SITELINK', text: 'Anfrage per WhatsApp', id: '446756163553' }]; // ohne Verknüpfungsnamen: nichts raten
   assert.deepEqual(stadt_baue_abgelehnte_links([...WA_08_12, ...andere]), WA_08_12.map(l => ({ adGroupAssetOperation: { remove: l.resourceName } })));
   assert.deepEqual(stadt_baue_abgelehnte_links(andere), []);
+  // Vorschau 08.12.: derselbe Link hängt mit anderer Asset-ID noch an 6 Gruppen (z. B. „Karlsruhe“ 199423026181) -> über das Ziel wa.me erkannt
+  const ka = { gruppe: `${K}/adGroups/199423026181`, art: 'SITELINK', text: 'Anfrage per WhatsApp', id: '446756163999', url: 'https://wa.me/4917684801295', resourceName: `${K}/adGroupAssets/199423026181~446756163999~SITELINK` };
+  const eigene = { ...ka, text: 'Angebot anfordern', id: '446756164000', url: 'https://a.l8street.com/karlsruhe/#angebot', resourceName: `${K}/adGroupAssets/199423026181~446756164000~SITELINK` };
+  assert.deepEqual(stadt_baue_abgelehnte_links([ka, eigene, { ...ka, art: 'PRICE' }, { ...eigene, url: 'https://a.l8street.com/?von=https://wa.me/1' }]), [{ adGroupAssetOperation: { remove: ka.resourceName } }]);
   assert.deepEqual(stadt_baue_abgelehnte_links(undefined), []);
   const plan = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: WA_08_12, preisAssets: [] });
   assert.deepEqual(plan.filter(o => o.adGroupAssetOperation?.remove).map(o => o.adGroupAssetOperation.remove), WA_08_12.map(l => l.resourceName));

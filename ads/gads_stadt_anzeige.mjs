@@ -37,8 +37,10 @@ export function stadt_links_fuer(stadt, pfad) {
   return [{ text: `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
     { text: 'Alle Standorte', url: `${HB}/` }];
 }
-// Abgelehnte WhatsApp-Zusatzlinks (Lauf „extras“ 08.12., DESTINATION_MISMATCH): von den Anzeigengruppen lösen
+// Abgelehnte WhatsApp-Zusatzlinks (Lauf „extras“ 08.12., DESTINATION_MISMATCH): von den Anzeigengruppen lösen – ebenso jeden
+// weiteren Zusatzlink zu wa.me (Vorschau 08.12.: hängt noch an 6 Gruppen, von Google nur noch nicht geprüft)
 export const ABGELEHNTE_LINKS = ['446756163553', '446756702281'];
+const WHATSAPP_ZIEL = /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i;
 // Inhaber 07.12. abends („Heilbronn perfekt, gleich für Pforzheim und alle anderen – immer 14 €“): Anzeige wie Heilbronn.
 // Adressen von den Stadtseiten a.l8street.com/<stadt>/ am 07.12. Preise an der Gruppe nur ab 3 Adressen (Google-Minimum) –
 // daher nur Pforzheim. Heidelberg: Wohnungen der Stadtseite liegen in Ketsch/Ladenburg -> Ort steht im Link.
@@ -115,7 +117,7 @@ export async function stadt_lies_stand(token) {
   const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group.resource_name, ad_group_ad.ad.id,
     ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
     WHERE ad_group.name IN (${namen}) AND ad_group_ad.status != 'REMOVED' AND campaign.status != 'REMOVED'`);
-  const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ad_group_asset.field_type, asset.id, asset.sitelink_asset.link_text,
+  const links = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ad_group_asset.field_type, asset.id, asset.final_urls, asset.sitelink_asset.link_text,
     asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
     AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
   const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
@@ -134,7 +136,7 @@ export async function stadt_lies_stand(token) {
     kampagnenLinks: kampagne.map(r => ({ resourceName: r.campaignAsset?.resourceName, id: String(r.asset?.id) })),
     anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
     links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText,
-      resourceName: r.adGroupAsset?.resourceName, id: String(r.asset?.id) })),
+      resourceName: r.adGroupAsset?.resourceName, id: String(r.asset?.id), url: (r.asset?.finalUrls || [])[0] || '' })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
     syncId: stadt_sync_id(sets),
@@ -159,9 +161,9 @@ export function stadt_baue_plan(stand) {
   return [...ops, ...stadt_baue_abgelehnte_links(stand.links), ...stadt_baue_konto_links(stand.kontoLinks), ...stadt_baue_kampagnen_links(stand.kampagnenLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
 }
 
-// Von Google abgelehnte Zusatzlinks von den Anzeigengruppen lösen (nur die bekannten IDs, alles andere bleibt)
+// Von Google abgelehnte Zusatzlinks und alle WhatsApp-Ziele von den Anzeigengruppen lösen (alles andere bleibt)
 export function stadt_baue_abgelehnte_links(links) {
-  return (links || []).filter(l => l.resourceName && l.art === 'SITELINK' && ABGELEHNTE_LINKS.includes(l.id))
+  return (links || []).filter(l => l.resourceName && l.art === 'SITELINK' && (ABGELEHNTE_LINKS.includes(l.id) || WHATSAPP_ZIEL.test(l.url || '')))
     .map(l => ({ adGroupAssetOperation: { remove: l.resourceName } }));
 }
 

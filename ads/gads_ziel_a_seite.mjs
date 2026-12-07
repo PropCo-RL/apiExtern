@@ -38,7 +38,7 @@ function ziel_lies_preis(z) {
   return { kampagne: z.campaign?.resourceName, link: z.campaignAsset?.resourceName, priceAsset: z.asset?.priceAsset };
 }
 // Wix-Adressen ohne passende a-Seite: nicht raten, im Log melden (Manuell prüfen)
-function ziel_melde_unklare(sitelinks, preise) {
+export function ziel_melde_unklare(sitelinks, preise) {
   const urls = [...sitelinks.flatMap(s => s.urls), ...preise.flatMap(p => (p.priceAsset?.priceOfferings || []).map(o => o.finalUrl))];
   urls.filter(u => KONFIG.WIX.test(u || '') && !ziel_wandle_url(u))
     .forEach(u => console.log(`::warning::Google Ads a-Seite: ${u} hat keine passende a-Seite – Manuell prüfen.`));

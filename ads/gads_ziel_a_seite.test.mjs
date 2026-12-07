@@ -5,7 +5,7 @@
 // Regel (Inhaber 07.12.: „alle Google Ads auf a-Seite umstellen“): gleiche Seite auf a.l8street.com, Texte bleiben.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ziel_wandle_url, ziel_baue_sitelink_operationen, ziel_baue_preis_operationen } from './gads_ziel_a_seite.mjs';
+import { ziel_melde_unklare, ziel_wandle_url, ziel_baue_sitelink_operationen, ziel_baue_preis_operationen } from './gads_ziel_a_seite.mjs';
 
 const K = 'customers/4086957872', SEARCH = `${K}/campaigns/23468824534`;
 const sitelink = (id, linkText, url) => ({ kampagne: SEARCH, link: `${SEARCH.replace('campaigns', 'campaignAssets')}~${id}~SITELINK`,
@@ -70,4 +70,15 @@ test('Preis-Asset mit einem Angebot ohne passende a-Seite: nicht anfassen (Manue
   const gemischt = { ...PREIS_07_12, priceAsset: { ...PREIS_07_12.priceAsset,
     priceOfferings: [...PREIS_07_12.priceAsset.priceOfferings, angebot('Sonstiges', 20, 'https://www.l8street.com/agb')] } };
   assert.deepEqual(ziel_baue_preis_operationen([gemischt]), []);
+});
+
+test('Wix-Adresse ohne a-Seite (Sitelink oder Preis): Warnung „Manuell prüfen“; umstellbare und a-Adressen ohne Warnung', () => {
+  const log = [], alt = console.log;
+  const agb = { ...sitelink(9, 'AGB', 'https://www.l8street.com/agb') };
+  const preis = { ...PREIS_07_12, priceAsset: { ...PREIS_07_12.priceAsset, priceOfferings: [angebot('Sonstiges', 20, 'https://l8street.com/kontakt')] } };
+  console.log = t => log.push(String(t));
+  try { ziel_melde_unklare([...SITELINKS_07_12, agb], [PREIS_07_12, preis]); } finally { console.log = alt; }
+  assert.deepEqual(log, [
+    '::warning::Google Ads a-Seite: https://www.l8street.com/agb hat keine passende a-Seite – Manuell prüfen.',
+    '::warning::Google Ads a-Seite: https://l8street.com/kontakt hat keine passende a-Seite – Manuell prüfen.']);
 });

@@ -22,7 +22,7 @@ const ORTE = ['-6549469746701656281', '395575086086628346', '33684312793750643',
 const PREIS_07_12 = { resourceName: `${K}/assets/419640558240`, type: 'LOCATIONS', priceOfferings: [
   { header: '4-Zimmer, 8 Betten', description: 'Min. 3 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '12500000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/kf6' },
   { header: '2-Zimmer, 4 Betten', description: 'Min. 2 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '15000000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/cs3' }] };
-const STAND = { anzeigen: ANZEIGEN, links: [], orte: ORTE, sets: {}, setLinks: [], preisAssets: [PREIS_07_12] };
+const STAND = { anzeigen: ANZEIGEN, links: [], orte: ORTE, sets: {}, setLinks: [], preisAssets: [PREIS_07_12], syncId: '9107385396' }; // location_sync des Kontos
 
 test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 2, „Rechnung mit MwSt.“ raus, höchstens 15', () => {
   const op = stadt_baue_texte(ANZEIGEN[0].ad, STAEDTE.Heilbronn).adOperation;
@@ -52,6 +52,7 @@ test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, P
   assert.ok(preis.priceOfferings.every(a => a.price.amountMicros === '14000000' && a.header.length <= 25 && a.description.length <= 25));
   const set = plan.find(o => o.assetSetOperation).assetSetOperation.create;
   assert.equal(set.type, 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP');
+  assert.equal(set.locationGroupParentAssetSetId, '9107385396');
   assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643']);
   assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), gruppen.sort());
 });
@@ -64,12 +65,14 @@ test('Zweiter Lauf: vorhandene Links, Preise, Standort-Gruppe ändern nichts meh
   const fertig = { ...STAND, anzeigen: fertigeAds, links, sets: { 'L8 Heilbronn Standorte': set }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${set}`), preisAssets: [] };
   assert.equal(stadt_baue_plan(fertig).length, 0);
   assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], orte: [] }).length, 0);
+  assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], syncId: null }).length, 0); // ohne Profil-Abgleich nichts raten
 });
 
 test('Preis-Asset „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“, Rest unverändert; schon 2 -> nichts', () => {
   const op = stadt_baue_personen_preis(PREIS_07_12).assetOperation;
   assert.deepEqual(op.update.priceAsset.priceOfferings.map(a => a.description), ['Min. 2 Personen, 6 Nächte', 'Min. 2 Personen, 6 Nächte']);
   assert.equal(op.update.priceAsset.priceOfferings[0].price.amountMicros, '12500000');
+  assert.equal(op.updateMask, 'price_asset.price_offerings');
   assert.equal(stadt_baue_personen_preis({ ...PREIS_07_12, priceOfferings: op.update.priceAsset.priceOfferings }), null);
 });
 

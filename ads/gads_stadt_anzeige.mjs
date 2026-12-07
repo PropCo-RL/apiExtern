@@ -74,7 +74,8 @@ async function stadt_lies_stand(token) {
     asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
     AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
   const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
-  const sets = await frage(`SELECT asset_set.resource_name, asset_set.name FROM asset_set WHERE asset_set.status = 'ENABLED'`);
+  const sets = await frage(`SELECT asset_set.id, asset_set.resource_name, asset_set.name, asset_set.type FROM asset_set
+    WHERE asset_set.status = 'ENABLED'`);
   const setLinks = await frage(`SELECT ad_group_asset_set.ad_group, ad_group_asset_set.asset_set FROM ad_group_asset_set
     WHERE ad_group_asset_set.status = 'ENABLED'`);
   const preis = await frage(`SELECT campaign.id, asset.resource_name, asset.price_asset.type, asset.price_asset.price_qualifier,
@@ -84,6 +85,7 @@ async function stadt_lies_stand(token) {
     links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
+    syncId: sets.find(r => r.assetSet?.type === 'LOCATION_SYNC')?.assetSet?.id || null, // Unternehmensprofil-Abgleich des Kontos
     setLinks: setLinks.map(r => `${r.adGroupAssetSet?.adGroup}|${r.adGroupAssetSet?.assetSet}`),
     preisAssets: preis.map(r => ({ resourceName: r.asset?.resourceName, ...r.asset?.priceAsset })) };
 }
@@ -148,11 +150,11 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
 // Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
 // an die Anzeigengruppen gehängt
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  if (gruppen.length === 0 || k.maps.some(id => !stand.orte.includes(id))) return []; // Eintrag fehlt im Konto -> nichts raten
+  if (gruppen.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
   const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
   const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',
-    businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
+    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
   return [...anlegen, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
     .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
 }
@@ -164,7 +166,7 @@ export function stadt_baue_personen_preis(preis) {
   return { assetOperation: { update: { resourceName: preis.resourceName, priceAsset: { type: preis.type,
     ...(preis.priceQualifier ? { priceQualifier: preis.priceQualifier } : {}), languageCode: preis.languageCode,
     priceOfferings: angebote.map(a => ({ ...a, description: a.description.replace('Min. 3 Personen', 'Min. 2 Personen') })) } },
-  updateMask: 'price_asset' } };
+  updateMask: 'price_asset.price_offerings' } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

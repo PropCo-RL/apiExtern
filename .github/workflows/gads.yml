@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       aktion:
-        description: 'bericht, sitelinks, titel, personen, texte, conversions, zielseite oder standorte'
+        description: 'bericht, sitelinks, titel, personen, texte, conversions, zielseite, standorte oder extras'
         required: false
         default: 'bericht'
 
@@ -42,4 +42,4 @@ jobs:
           AKTION: ${{ github.event_name == 'push' && 'standorte' || github.event.inputs.aktion || 'bericht' }}
           NUR_PRUEFEN: ${{ github.ref != 'refs/heads/main' && '1' || '0' }}
         run: |
-          if [ "$AKTION" = "standorte" ]; then node gads_standorte.mjs; else node gads_api.mjs "$AKTION"; fi
+          if [ "$AKTION" = "standorte" ]; then node gads_standorte.mjs; elif [ "$AKTION" = "extras" ]; then node gads_extras.mjs lesen; else node gads_api.mjs "$AKTION"; fi

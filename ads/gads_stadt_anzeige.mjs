@@ -33,7 +33,7 @@ const MWST = /mwst/i;
 
 // ---------- Orchestrator ----------
 export async function stadt_starte_lauf() {
-  if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen – nichts geändert.');
+  stadt_pruefe_secrets(process.env);
   const token = await gads_hole_token(), nurPruefen = process.env.NUR_PRUEFEN === '1';
   const alles = stadt_baue_plan(await stadt_lies_stand(token));
   if (alles.length === 0) return console.log('Google Ads Stadt-Anzeige: alles schon so – nichts zu tun.');
@@ -44,6 +44,11 @@ export async function stadt_starte_lauf() {
   console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
     `${zahl('adGroupAssetOperation')} Verknüpfung(en), ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
     `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
+}
+
+// Beide Secrets nötig, sonst Abbruch vor jeder Änderung (reine Logik, getestet)
+export function stadt_pruefe_secrets(env) {
+  if (!env.G_ADS_KEY || !env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen – nichts geändert.');
 }
 
 // Standort-Gruppen an Anzeigengruppen gibt es nur über den eigenen Dienst (nicht in googleAds:mutate):
@@ -85,9 +90,14 @@ async function stadt_lies_stand(token) {
     links: links.map(r => ({ gruppe: r.adGroupAsset?.adGroup, art: r.adGroupAsset?.fieldType, text: r.asset?.sitelinkAsset?.linkText })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
-    syncId: sets.find(r => r.assetSet?.type === 'LOCATION_SYNC')?.assetSet?.id || null, // Unternehmensprofil-Abgleich des Kontos
+    syncId: stadt_sync_id(sets),
     setLinks: setLinks.map(r => `${r.adGroupAssetSet?.adGroup}|${r.adGroupAssetSet?.assetSet}`),
     preisAssets: preis.map(r => ({ resourceName: r.asset?.resourceName, ...r.asset?.priceAsset })) };
+}
+
+// Unternehmensprofil-Abgleich des Kontos (LOCATION_SYNC); fehlt er -> null, dann keine Standort-Gruppe
+export function stadt_sync_id(sets) {
+  return (sets || []).find(r => r.assetSet?.type === 'LOCATION_SYNC')?.assetSet?.id || null;
 }
 
 // ---------- Plan (reine Logik, getestet) ----------
@@ -115,7 +125,12 @@ export function stadt_baue_texte(ad, k) {
   const pin = (t) => (t.text === k.preisTitel ? 'HEADLINE_1' : t.text === k.stadtTitel ? 'HEADLINE_2'
     : ['HEADLINE_1', 'HEADLINE_2'].includes(t.pinnedField) ? undefined : t.pinnedField); // andere Pins bleiben
   const titel = [{ text: k.preisTitel }, ...(rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel)]
-    .slice(0, 15).map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
+    .map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
+  while (titel.length > 15) { // zu viele: letzten Titel ohne Pin streichen, nie einen festen
+    const weg = titel.findLastIndex(t => !t.pinnedField);
+    if (weg < 0) return null;
+    titel.splice(weg, 1);
+  }
   const texte = (rsa.descriptions || []).map(t => ({ text: k.ersetze[t.text] || t.text, ...(t.pinnedField ? { pinnedField: t.pinnedField } : {}) }))
     .filter(t => !MWST.test(t.text));
   const form = (h, d) => JSON.stringify([h, d].map(l => (l || []).map(t => [t.text, t.pinnedField || null])));

@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen } from './gads_stadt_anzeige.mjs';
+import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -94,4 +94,44 @@ test('Echter Name der neuen Standort-Gruppe kommt aus der Antwort an derselben S
   const antwort = { mutateOperationResponses: plan.map((o, j) => (j === i ? { assetSetResult: { resourceName: `${K}/assetSets/555` } } : {})) };
   assert.deepEqual(stadt_echte_namen(plan, antwort), { [plan[i].assetSetOperation.create.resourceName]: `${K}/assetSets/555` });
   assert.deepEqual(stadt_echte_namen(plan, {}), {});
+});
+
+test('Schon 15 Titel ohne MwSt: festen Titel nie streichen, sondern den letzten ohne Pin', () => {
+  // Variante von TITEL_07_12: „Rechnung mit MwSt.“ durch einen echten Titel ersetzt, letzter Titel fest an 3
+  const titel = TITEL_07_12.map(x => (x.text === 'Rechnung mit MwSt.' ? { text: 'Monteurwohnungen Heilbronn' } :
+    x.text === 'Ab 2 Personen' ? { ...x, pinnedField: 'HEADLINE_3' } : x));
+  const t = stadt_baue_texte({ id: '4', responsiveSearchAd: { headlines: titel, descriptions: TEXTE_07_12 } }, STAEDTE.Heilbronn)
+    .adOperation.update.responsiveSearchAd.headlines;
+  assert.equal(t.length, 15);
+  assert.equal(t.find(x => x.text === 'Ab 2 Personen').pinnedField, 'HEADLINE_3');
+  assert.ok(!t.some(x => x.text === 'Eigene Küche & Bad')); // letzter ohne Pin fällt weg
+  const alleFest = titel.map((x, i) => ({ text: x.text, pinnedField: "HEADLINE_3" })); // Pins an 1/2 gibt das Skript frei, daher alle an 3
+  assert.equal(stadt_baue_texte({ id: '5', responsiveSearchAd: { headlines: alleFest, descriptions: TEXTE_07_12 } }, STAEDTE.Heilbronn), null);
+});
+
+test('Titel stimmen, nur Pins fehlen -> trotzdem ändern; ohne ID oder ohne Anzeige -> nichts', () => {
+  const ziel = stadt_baue_texte(ANZEIGEN[0].ad, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd;
+  const ohnePins = { headlines: ziel.headlines.map(x => ({ text: x.text })), descriptions: ziel.descriptions };
+  assert.ok(stadt_baue_texte({ id: '6', responsiveSearchAd: ohnePins }, STAEDTE.Heilbronn));
+  assert.equal(stadt_baue_texte({ id: '7' }, STAEDTE.Heilbronn), null);
+  assert.equal(stadt_baue_texte({ responsiveSearchAd: ohnePins }, STAEDTE.Heilbronn), null);
+});
+
+test('Links und Preise anderer Gruppen zählen nicht für Heilbronn', () => {
+  const fremd = `${K}/adGroups/111`;
+  const links = [...STAEDTE.Heilbronn.sitelinks.map(s => ({ gruppe: fremd, art: 'SITELINK', text: s.text })), { gruppe: fremd, art: 'PRICE' }];
+  const plan = stadt_baue_plan({ ...STAND, links }).filter(o => o.adGroupAssetOperation).map(o => o.adGroupAssetOperation.create);
+  for (const a of ANZEIGEN) {
+    assert.equal(plan.filter(l => l.adGroup === a.gruppeRes && l.fieldType === 'SITELINK').length, 4);
+    assert.equal(plan.filter(l => l.adGroup === a.gruppeRes && l.fieldType === 'PRICE').length, 1);
+  }
+});
+
+test('Secrets: beide nötig, sonst Abbruch; Profil-Abgleich fehlt -> null', () => {
+  assert.throws(() => stadt_pruefe_secrets({ G_ADS_KEY: 'x' }));
+  assert.throws(() => stadt_pruefe_secrets({ GCP_SA_KEY: 'x' }));
+  assert.doesNotThrow(() => stadt_pruefe_secrets({ G_ADS_KEY: 'x', GCP_SA_KEY: 'y' }));
+  assert.equal(stadt_sync_id([{ assetSet: { type: 'LOCATION_SYNC', id: '9107385396' } }]), '9107385396'); // Lauf „extras“ 07.12.
+  assert.equal(stadt_sync_id([{ assetSet: { type: 'PAGE_FEED', id: '1' } }]), null);
+  assert.equal(stadt_sync_id(undefined), null);
 });

@@ -5,11 +5,11 @@ on:
     - cron: '41 4 * * *'
   push: # Standorte (Inhaber 01.12.): auf Arbeits-Branches nur von Google prüfen lassen, nach dem Merge anlegen
     branches: [main, 'claude/**']
-    paths: ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/bilder/**']
+    paths: ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/gads_ziel_a_seite.mjs', 'ads/bilder/**']
   workflow_dispatch:
     inputs:
       aktion:
-        description: 'bericht, sitelinks, titel, personen, texte, conversions, zielseite, standorte, bilder, stadt oder extras (nur lesen)'
+        description: 'bericht, sitelinks, titel, personen, texte, conversions, zielseite, standorte, bilder, stadt, a_seite oder extras (nur lesen)'
         required: false
         default: 'bericht'
 
@@ -42,7 +42,8 @@ jobs:
           AKTION: ${{ github.event_name == 'push' && 'push' || github.event.inputs.aktion || 'bericht' }}
           NUR_PRUEFEN: ${{ github.ref != 'refs/heads/main' && '1' || '0' }}
         run: |
-          if [ "$AKTION" = "push" ]; then node gads_standorte.mjs && node gads_extras.mjs bilder && node gads_stadt_anzeige.mjs;
+          if [ "$AKTION" = "push" ]; then node gads_standorte.mjs && node gads_extras.mjs bilder && node gads_stadt_anzeige.mjs && node gads_ziel_a_seite.mjs;
           elif [ "$AKTION" = "standorte" ]; then node gads_standorte.mjs;
           elif [ "$AKTION" = "stadt" ]; then node gads_stadt_anzeige.mjs;
+          elif [ "$AKTION" = "a_seite" ]; then node gads_ziel_a_seite.mjs;
           elif [ "$AKTION" = "extras" ] || [ "$AKTION" = "bilder" ]; then node gads_extras.mjs "${AKTION/extras/lesen}"; else node gads_api.mjs "$AKTION"; fi

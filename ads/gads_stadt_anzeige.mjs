@@ -116,9 +116,10 @@ export function stadt_baue_texte(ad, k) {
     : ['HEADLINE_1', 'HEADLINE_2'].includes(t.pinnedField) ? undefined : t.pinnedField); // andere Pins bleiben
   const titel = [{ text: k.preisTitel }, ...(rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel)]
     .slice(0, 15).map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
-  const texte = (rsa.descriptions || []).map(t => ({ text: k.ersetze[t.text] || t.text })).filter(t => !MWST.test(t.text));
-  const alt = JSON.stringify([(rsa.headlines || []).map(t => [t.text, t.pinnedField || null]), (rsa.descriptions || []).map(t => t.text)]);
-  if (alt === JSON.stringify([titel.map(t => [t.text, t.pinnedField || null]), texte.map(t => t.text)]) || texte.length < 2) return null;
+  const texte = (rsa.descriptions || []).map(t => ({ text: k.ersetze[t.text] || t.text, ...(t.pinnedField ? { pinnedField: t.pinnedField } : {}) }))
+    .filter(t => !MWST.test(t.text));
+  const form = (h, d) => JSON.stringify([h, d].map(l => (l || []).map(t => [t.text, t.pinnedField || null])));
+  if (form(rsa.headlines, rsa.descriptions) === form(titel, texte) || texte.length < 2) return null;
   return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${ad.id}`, responsiveSearchAd: { headlines: titel, descriptions: texte } },
     updateMask: 'responsive_search_ad.headlines,responsive_search_ad.descriptions' } };
 }

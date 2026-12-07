@@ -39,6 +39,8 @@ test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 
   const t2 = stadt_baue_texte(mitPin, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd.headlines;
   assert.equal(t2.find(x => x.text === 'Eigene Küche & Bad').pinnedField, 'HEADLINE_3'); // fremder Pin an 3 bleibt
   assert.equal(t2.find(x => x.text === 'Ab 2 Personen').pinnedField, undefined); // Stelle 1 gehört dem Preis
+  const mitTextPin = { id: '3', responsiveSearchAd: { headlines: TITEL_07_12, descriptions: TEXTE_07_12.map((x, i) => (i === 0 ? { ...x, pinnedField: 'DESCRIPTION_1' } : x)) } };
+  assert.equal(stadt_baue_texte(mitTextPin, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd.descriptions[0].pinnedField, 'DESCRIPTION_1');
 });
 
 test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die 2 Heilbronner Maps-Einträge', () => {

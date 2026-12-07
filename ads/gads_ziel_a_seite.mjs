@@ -11,10 +11,10 @@ import { GADS, gads_hole_token, gads_rufe_auf, gads_url, gads_frage_ab } from '.
 const KONFIG = { A_SEITE: 'https://a.l8street.com', WIX: /^https?:\/\/(www\.)?l8street\.com(\/.*)?$/i };
 const ABFRAGE_SITELINKS = `SELECT campaign.resource_name, campaign_asset.resource_name, asset.sitelink_asset.link_text,
   asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.final_urls FROM campaign_asset
-  WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`;
+  WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`;
 const ABFRAGE_PREISE = `SELECT campaign.resource_name, campaign_asset.resource_name, asset.price_asset.type, asset.price_asset.price_qualifier,
   asset.price_asset.language_code, asset.price_asset.price_offerings FROM campaign_asset
-  WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`;
+  WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`;
 
 // ---------- Orchestrator ----------
 export async function ziel_starte_lauf() {

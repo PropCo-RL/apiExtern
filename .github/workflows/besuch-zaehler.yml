@@ -49,8 +49,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           bq --project_id "$PROJEKT" show google_ads.website_besuche >/dev/null 2>&1 || bq --project_id "$PROJEKT" mk --table \
-            --time_partitioning_field datum --time_partitioning_type DAY \
-            --description 'Seitenaufrufe a.l8street.com ohne Cookies und ohne Kennung (ads/besuch_zaehler, Inhaber 07.12.)' \
+            --time_partitioning_field datum --time_partitioning_type DAY --time_partitioning_expiration 36720000 \
+            --description 'Seitenaufrufe a.l8street.com ohne Cookies und ohne Kennung (ads/besuch_zaehler, Inhaber 07.12.), Löschung nach 14 Monaten' \
             google_ads.website_besuche \
             zeit:TIMESTAMP,datum:DATE,seite:STRING,stadt:STRING,aktion:STRING,anzeige:BOOLEAN,einstieg:BOOLEAN,herkunft:STRING,geraet:STRING
       - name: Dienst hochladen

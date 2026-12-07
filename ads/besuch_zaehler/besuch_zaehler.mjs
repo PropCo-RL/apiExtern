@@ -39,7 +39,7 @@ export function besuch_baue_zeile(daten, browser, jetzt) {
   const seite = besuch_pruefe_seite(daten?.seite);
   if (!seite) return null;
   return { zeit: jetzt.toISOString(), datum: jetzt.toISOString().slice(0, 10), seite, stadt: besuch_stadt_aus_seite(seite),
-    anzeige: daten.anzeige === true, einstieg: daten.einstieg === true,
+    aktion: besuch_pruefe_aktion(daten.aktion), anzeige: daten.anzeige === true, einstieg: daten.einstieg === true,
     herkunft: besuch_pruefe_herkunft(daten.herkunft), geraet: besuch_geraet(browser) };
 }
 
@@ -55,6 +55,11 @@ export function besuch_stadt_aus_seite(seite) {
   const treffer = /^\/([a-z\-]+)\/$/.exec(seite);
   if (!treffer || ['a', 'impressum', 'datenschutz', 'agb'].includes(treffer[1])) return null;
   return treffer[1];
+}
+
+// Aufruf einer Seite oder Anfrage (Knopf WhatsApp / Buchung abgeschickt); Unbekanntes zählt als Aufruf
+export function besuch_pruefe_aktion(aktion) {
+  return ['whatsapp', 'buchung'].includes(aktion) ? aktion : 'aufruf';
 }
 
 export function besuch_pruefe_herkunft(herkunft) {

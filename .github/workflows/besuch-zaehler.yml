@@ -1,7 +1,7 @@
 name: Besuch-Zähler (Cloud Run Dienst)
 
 # Inhaber 07.12.: Seitenaufrufe auf a.l8street.com ohne Cookies zählen (ads/besuch_zaehler/), zusätzlich zu GA4.
-# Branch: Tests + Vorabprüfung (nur lesen). Nach dem Merge: Tabelle google_ads.website_besuche anlegen (falls neu) und Dienst hochladen.
+# Branch: Tests + Vorabprüfung (nur lesen). Öffentlich erreichbar ohne IAM-Freigabe (--no-invoker-iam-check), das Konto darf keine IAM-Richtlinien setzen. Nach dem Merge: Tabelle google_ads.website_besuche anlegen (falls neu) und Dienst hochladen.
 on:
   workflow_dispatch:
   push:
@@ -52,12 +52,12 @@ jobs:
             --time_partitioning_field datum --time_partitioning_type DAY \
             --description 'Seitenaufrufe a.l8street.com ohne Cookies und ohne Kennung (ads/besuch_zaehler, Inhaber 07.12.)' \
             google_ads.website_besuche \
-            zeit:TIMESTAMP,datum:DATE,seite:STRING,stadt:STRING,anzeige:BOOLEAN,einstieg:BOOLEAN,herkunft:STRING,geraet:STRING
+            zeit:TIMESTAMP,datum:DATE,seite:STRING,stadt:STRING,aktion:STRING,anzeige:BOOLEAN,einstieg:BOOLEAN,herkunft:STRING,geraet:STRING
       - name: Dienst hochladen
         if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           gcloud run deploy "$DIENST" --project "$PROJEKT" --region "$REGION" --source ads/besuch_zaehler \
             --set-secrets GAPPSCRIPT_SA_CREDENTIALS_WRITE=kunden-kontext-zugang:latest \
-            --allow-unauthenticated --max-instances 2 --memory 256Mi --concurrency 80 --quiet
+            --no-invoker-iam-check --max-instances 2 --memory 256Mi --concurrency 80 --quiet
           gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)'

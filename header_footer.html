@@ -121,6 +121,19 @@
     l8StoppeAnalytics();
     document.getElementById('cookie-banner').style.display = 'block';
   }
+  // Besuch-Zähler ohne Cookies (Inhaber 07.12., zusätzlich zu GA4, auch ohne Zustimmung): Seite, Einstieg, Anzeige ja/nein,
+  // Herkunft (nur Domain). Keine Kennung, keine Klick-ID, nichts auf dem Gerät gespeichert. Nur auf der echten Seite.
+  function l8ZaehleBesuch(aktion) {
+    try {
+      if (location.hostname !== 'a.l8street.com' || !navigator.sendBeacon) return;
+      var q = new URLSearchParams(location.search), herkunft = '';
+      try { herkunft = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+      navigator.sendBeacon('https://besuch-zaehler-478994595357.europe-west3.run.app/', JSON.stringify({ seite: location.pathname, aktion: aktion,
+        anzeige: q.has('gclid') || q.has('gbraid') || q.has('wbraid'), einstieg: herkunft !== location.hostname,
+        herkunft: herkunft === location.hostname ? '' : herkunft }));
+    } catch (e) {}
+  }
+  l8ZaehleBesuch('aufruf');
   // WhatsApp-Links (Kopf, Fuß, Kontakt) zählen auch als Anfrage; der Link öffnet ganz normal (Meldung per Beacon)
   document.addEventListener('click', function (e) {
     var link = e.target && e.target.closest ? e.target.closest('a[href^="https://wa.me/"]') : null;
@@ -129,6 +142,7 @@
   // Meldet eine Website-Anfrage an GA4 (nur nach Zustimmung)
   // danach (optional): wird aufgerufen, sobald GA4 die Meldung verschickt hat (spätestens nach 1 s bzw. sofort ohne Zustimmung)
   function l8MeldeAnfrage(details, danach) {
+    l8ZaehleBesuch((details && details.anfrage_art) || 'buchung'); // zusätzlich ohne Cookies zählen (ändert GA4 nicht)
     var daten = Object.assign({ currency: 'EUR', anfrage_art: 'buchung', transport_type: 'beacon' }, details || {});
     var fertig = false;
     var weiter = function () { if (!fertig) { fertig = true; if (danach) danach(); } };

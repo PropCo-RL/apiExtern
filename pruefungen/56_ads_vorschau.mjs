@@ -31,6 +31,7 @@ async function ads_vorschau_starte() {
   } catch (f) {
     return ads_vorschau_ende(`::error::Google Ads nicht lesbar: ${f.message}`, 2);
   }
+  if (!karten.length) return ads_vorschau_ende('::error::Ads-Vorschau: keine aktive Anzeige gelesen – Prüfung ausgefallen.', 2); // Claude-Review #46: leer ist nicht grün
   const fehler = vorschau_pruefe(karten);
   const bilder = await ads_vorschau_fotografiere(karten);
   let bericht = '';

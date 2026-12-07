@@ -97,6 +97,7 @@ export function vorschau_pruefe(karten) {
     if (k.stadt && fremd(k.ziel).length) fehler.push(`${wo}: Anzeige führt auf ${k.ziel} (andere Stadt)`);
     k.titel.filter(t => t.text.length > GRENZEN.titel).forEach(t => fehler.push(`${wo}: Titel „${t.text}“ länger als ${GRENZEN.titel} Zeichen`));
     k.texte.filter(t => t.length > GRENZEN.text).forEach(t => fehler.push(`${wo}: Text länger als ${GRENZEN.text} Zeichen`));
+    if (k.stadt && k.links.length < 2) fehler.push(`${wo}: nur ${k.links.length} Zusatzlink(s) – Google zeigt erst ab 2`);
     if (k.stadt && !k.titel.some(t => vorschau_enthaelt(t.text, k.stadt))) fehler.push(`${wo}: kein Titel mit „${k.stadt}“`);
   }
   return fehler;

@@ -51,13 +51,16 @@ test('Alltagsfall nach PR #46: Gruppen-Links dazu, Konto- und Stadt-Links der Ka
     { assetOperation: { create: { resourceName: `${K}/assets/-1`, finalUrls: ['https://a.l8street.com/pforzheim/'], sitelinkAsset: { linkText: 'Wohnungen in Pforzheim' } } } },
     { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
     { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
+    { assetOperation: { create: { resourceName: `${K}/assets/-2`, finalUrls: ['https://wa.me/4917684801295'], sitelinkAsset: { linkText: 'Anfrage per WhatsApp' } } } },
+    { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
+    { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
     ...STAND_07_12.kontoLinks.map(l => ({ customerAssetOperation: { remove: l.verknuepfung } })),
     ...STAND_07_12.kampagnenLinks.filter(l => l.text !== 'Angebot anfordern').map(l => ({ campaignAssetOperation: { remove: l.verknuepfung } }))];
   const nachher = vorschau_wende_plan_an(STAND_07_12, plan);
   assert.equal(nachher.kontoLinks.length, 0);
   assert.deepEqual(nachher.kampagnenLinks.map(l => l.text), ['Angebot anfordern']);
   const karten = vorschau_baue_karten(nachher);
-  assert.deepEqual(karten[0].links.map(l => [l.text, l.herkunft]), [['Wohnungen in Pforzheim', 'Anzeigengruppe'], ['Angebot anfordern', 'Kampagne']]);
+  assert.deepEqual(karten[0].links.map(l => [l.text, l.herkunft]), [['Wohnungen in Pforzheim', 'Anzeigengruppe'], ['Anfrage per WhatsApp', 'Anzeigengruppe'], ['Angebot anfordern', 'Kampagne']]);
   assert.deepEqual(vorschau_pruefe(karten), []);
   assert.equal(STAND_07_12.kontoLinks.length, 3); // Stand selbst bleibt unverändert
 });
@@ -66,16 +69,17 @@ test('Neue Anzeigentexte aus dem Plan erscheinen in der Vorschau; zu lange Texte
   const plan = [{ adOperation: { update: { resourceName: `${K}/ads/833849339451`, responsiveSearchAd: {
     headlines: [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Heilbronn', pinnedField: 'HEADLINE_2' }],
     descriptions: [{ text: 'Ganze Wohnung in Heilbronn direkt vom Eigentümer – ab 14 € pro Person und Nacht.' }] } } } }];
-  const karte = { ...vorschau_baue_karten(vorschau_wende_plan_an(STAND_07_12, plan))[2], links: [] };
+  const alle = vorschau_baue_karten(vorschau_wende_plan_an(STAND_07_12, plan))[2];
+  const karte = { ...alle, links: alle.links.slice(0, 2) }; // nur die 2 eigenen Heilbronn-Links
   assert.deepEqual(karte.titel[0], { text: 'Ab 14 € pro Person/Nacht', pin: 'HEADLINE_1' });
   assert.deepEqual(vorschau_pruefe([karte]), []);
   const schlecht = { ...karte, titel: [{ text: 'Ganze Wohnungen für Monteure und Bautrupps' }], texte: ['x'.repeat(91)],
     links: [{ text: 'Freie Wohnungen in Heilbronn jetzt', url: 'https://a.l8street.com/heilbronn/', beschreibung: '', herkunft: 'Anzeigengruppe' }] };
   const f = vorschau_pruefe([schlecht]);
-  assert.equal(f.length, 4, f.join('\n'));
+  assert.equal(f.length, 5, f.join('\n')); // + nur 1 Zusatzlink
   assert.ok(f.some(x => x.includes('länger als 30')) && f.some(x => x.includes('länger als 90')) && f.some(x => x.includes('länger als 25')) && f.some(x => x.includes('kein Titel mit „Heilbronn“')));
   assert.deepEqual(vorschau_pruefe([{ ...karte, titel: [{ text: 'x'.repeat(30) }, { text: 'Heilbronn' }], texte: ['y'.repeat(90)],
-    links: [{ text: 'z'.repeat(25), url: 'https://wa.me/4917684801295', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
+    links: [{ text: 'z'.repeat(25), url: 'https://wa.me/4917684801295', beschreibung: '' }, { text: 'Zweiter Link', url: 'https://a.l8street.com/', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
 });
 
 test('Ziel der Anzeige: Wix-Seite oder andere Stadt -> rot; Gruppe ohne bekannte Stadt prüft keine Fremd-Orte', () => {
@@ -96,4 +100,13 @@ test('Hilfen: Stadt aus Gruppennamen, Wix-Adressen erkennen, Göppingen auch als
   const karte = { kampagne: 'Search', gruppe: 'Heilbronn', stadt: 'Heilbronn', ziel: 'https://a.l8street.com/heilbronn/', titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: [],
     links: [{ text: 'Weitere Wohnungen', url: 'https://a.l8street.com/goeppingen/', beschreibung: '' }], herkunft: 'Anzeigengruppe' };
   assert.ok(vorschau_pruefe([karte]).some(f => f.includes('Göppingen')));
+});
+
+// Claude-Review #46: nach dem Lösen der Kampagnen-Links darf keine Stadt-Gruppe ohne eigene Zusatzlinks dastehen (Google zeigt erst ab 2)
+test('Stadt-Gruppe mit weniger als 2 Zusatzlinks -> rot; Gruppe ohne Stadt darf ohne Links sein', () => {
+  const karte = { ...vorschau_baue_karten(STAND_07_12)[2] };
+  assert.ok(vorschau_pruefe([{ ...karte, links: karte.links.slice(0, 1) }]).some(f => f.includes('nur 1 Zusatzlink')));
+  assert.ok(vorschau_pruefe([{ ...karte, links: [] }]).some(f => f.includes('nur 0 Zusatzlink')));
+  assert.ok(!vorschau_pruefe([{ ...karte, links: karte.links.slice(0, 2) }]).some(f => f.includes('Zusatzlink(s)')));
+  assert.deepEqual(vorschau_pruefe([{ ...karte, gruppe: 'Allgemein', stadt: '', links: [] }]), []);
 });

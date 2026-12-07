@@ -16,8 +16,8 @@ export const BILDER = {
   Heilbronn: ['aussen_quer', 'aussen_quadrat', 'kueche_quer', 'kueche_quadrat', 'zimmer_quer', 'zimmer_quadrat',
     'schlafzimmer_quer', 'schlafzimmer_quadrat'], // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
   // Inhaber 07.12. abends (alle Städte wie Heilbronn): Fotos der Wohnungsseiten a.l8street.com/a/<kürzel>/, zugeschnitten.
-  // Keine Außenfotos: auf den Wohnungsseiten gibt es nur Street-View-Bildschirmfotos (fremde Bilder).
-  Pforzheim: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // hz35 (Zimmer), cs1 (Küche)
+  // Inhaber 08.12.: nie Fotos mit Doppelbett (nur Einzelbetten zeigen). Keine Außenfotos: auf den Wohnungsseiten gibt es nur Street-View-Bildschirmfotos (fremde Bilder).
+  Pforzheim: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // cs1 (Calwer Straße 112)
   Karlsruhe: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // zs49, eb13 (Schlafzimmer)
   Gera: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // gera4
   Heidelberg: stadt_bilder(['zimmer', 'kueche']) // ketsch1 (Stadtseite Heidelberg zeigt die Wohnungen in Ketsch)

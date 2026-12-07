@@ -2,6 +2,7 @@
 // GADS STADT-ANZEIGE – Feinschliff je Stadt (Inhaber 07.12.2026, Vorschau Heilbronn)
 // - Titel: Preis-Titel an Stelle 1, „Monteurzimmer <Stadt>“ an Stelle 2 (häufigster Suchbegriff der letzten 30 Tage:
 //   „monteurzimmer <stadt>“; „parkplatz“, „preis“, „günstig“ kommen praktisch nicht vor). „Rechnung mit MwSt.“ raus.
+// - Seit 07.12. abends alle Städte wie Heilbronn (Inhaber: immer „Ab 14 €“): Pforzheim, Karlsruhe, Heidelberg, Gera.
 // - Zusatzlinks, Preise und Maps-Standorte an den Anzeigengruppen der Stadt – sie ersetzen dort die allgemeinen der
 //   Kampagne „Search“ (dort u. a. Pforzheim/Karlsruhe/Mannheim und Göppingen). Die Kampagne „Search“ bleibt eine.
 // - Preis-Asset der Kampagne „Search“: „Min. 3 Personen“ -> „Min. 2 Personen“ (Inhaber: allgemein ab 2 Personen).
@@ -29,13 +30,34 @@ export const STAEDTE = {
     maps: ['395575086086628346', '33684312793750643'] // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
   }
 };
-// Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte bekommen eigene Zusatzlinks an ihren
-// Anzeigengruppen (nur Links – Titel, Preise, Maps bleiben); keine einzelnen Wohnungen, weil die Belegung täglich wechselt
-export const NUR_LINKS = { Pforzheim: 'pforzheim', Karlsruhe: 'karlsruhe', Heidelberg: 'heidelberg', Gera: 'gera' };
+// Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben 4 eigene Zusatzlinks an ihren Anzeigengruppen
 export function stadt_links_fuer(stadt, pfad) {
   return [{ text: `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
     { text: 'Anfrage per WhatsApp', url: 'https://wa.me/4917684801295' }, { text: 'Alle Standorte', url: `${HB}/` }];
 }
+// Inhaber 07.12. abends („Heilbronn perfekt, gleich für Pforzheim und alle anderen – immer 14 €“): Anzeige wie Heilbronn.
+// Adressen von den Stadtseiten a.l8street.com/<stadt>/ am 07.12. Preise an der Gruppe nur ab 3 Adressen (Google-Minimum) –
+// daher nur Pforzheim. Heidelberg: Wohnungen der Stadtseite liegen in Ketsch/Ladenburg -> Ort steht im Link.
+// Maps-Einträge: Zuordnung der übrigen 13 Einträge zu den Städten ist nicht belegt -> keine Standort-Gruppe (nichts raten).
+export const STADT_PFADE = { Pforzheim: 'pforzheim', Karlsruhe: 'karlsruhe', Heidelberg: 'heidelberg', Gera: 'gera' };
+const ADRESSEN = {
+  Pforzheim: [['Hohenzollernstraße 35', 'hz35'], ['Belremstraße 62', 'bel1'], ['Calwer Straße 112', 'cs1']],
+  Karlsruhe: [['Zähringerstraße 49', 'zs49'], ['Elsa-Brändström-Str. 13A', 'eb13']],
+  Heidelberg: [['Arndtstraße 5, Ketsch', 'ketsch1'], ['An d. Beint 13, Ladenburg', 'ladenburg']],
+  Gera: [['Gagarinstraße 123', 'gera4']]
+};
+// Alte Texte mit eigenem Preis/MwSt. der Anzeigen 792916672225 (Pforzheim) und 833052975533/833452556070 (Karlsruhe), Lauf „extras“ 07.12.
+const ALTE_TEXTE = { Pforzheim: 'Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.',
+  Karlsruhe: 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.' };
+export function stadt_konfig_fuer(stadt) {
+  const pfad = STADT_PFADE[stadt], adressen = ADRESSEN[stadt].map(([text, kuerzel]) => ({ text, header: text, url: `${HB}/a/${kuerzel}/` }));
+  const neu = `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;
+  return { preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: `Monteurzimmer ${stadt}`, raus: [`${stadt} sofort ab €14 buchen`], // alter Preis-Titel doppelt
+    ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}) },
+    sitelinks: [...stadt_links_fuer(stadt, pfad), ...adressen], preise: adressen.length >= 3 ? adressen : [],
+    preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen', maps: [] };
+}
+Object.keys(STADT_PFADE).forEach(stadt => { STAEDTE[stadt] = stadt_konfig_fuer(stadt); });
 // Alte Zusatzlinks am ganzen Konto (Wix-Zeit: Mannheim L8 Q2 Nr. 16, Kaiserslautern L8 Eisenbahnstr. 51, www-Link Pforzheim):
 // erschienen bei allen Anzeigen ohne eigene Links -> vom Konto lösen (Asset selbst bleibt erhalten)
 export const ALTE_KONTO_LINKS = ['329532802151', '329532802154', '329532802157'];
@@ -84,7 +106,7 @@ export function stadt_echte_namen(plan, antwort) {
 }
 
 export async function stadt_lies_stand(token) {
-  const namen = [...Object.keys(STAEDTE), ...Object.keys(NUR_LINKS)].flatMap(s => [`'${s}'`, `'Nähe ${s}'`]).join(', ');
+  const namen = Object.keys(STAEDTE).flatMap(s => [`'${s}'`, `'Nähe ${s}'`]).join(', ');
   const frage = (gaql) => gads_frage_ab(token, gaql);
   const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group.resource_name, ad_group_ad.ad.id,
     ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
@@ -129,10 +151,6 @@ export function stadt_baue_plan(stand) {
     gruppen.forEach(g => ops.push(...stadt_baue_sitelinks(g, k, stand.links, zaehler), ...stadt_baue_preise(g, k, stand.links, zaehler)));
     ops.push(...stadt_baue_orte(stadt, gruppen, k, stand, zaehler));
   }
-  for (const [stadt, pfad] of Object.entries(NUR_LINKS)) {
-    const k = { sitelinks: stadt_links_fuer(stadt, pfad) };
-    stadt_gruppen(stand.anzeigen, stadt).forEach(g => ops.push(...stadt_baue_sitelinks(g, k, stand.links, zaehler)));
-  }
   return [...ops, ...stadt_baue_konto_links(stand.kontoLinks), ...stadt_baue_kampagnen_links(stand.kampagnenLinks), ...stand.preisAssets.map(stadt_baue_personen_preis).filter(Boolean)];
 }
 
@@ -154,13 +172,14 @@ export function stadt_gruppen(anzeigen, stadt) {
     (a.kampagne === `Nähe ${stadt}` && a.gruppe === `Nähe ${stadt}`)).map(a => a.gruppeRes))];
 }
 
-// Titel: MwSt raus, Preis-Titel fest an 1, Stadt-Titel fest an 2; Texte ersetzen; null wenn schon so
+// Titel: MwSt raus, Preis-Titel fest an 1, Stadt-Titel fest an 2 (fehlt er, kommt er dazu); Texte ersetzen; null wenn schon so
 export function stadt_baue_texte(ad, k) {
   const rsa = ad?.responsiveSearchAd;
   if (!ad?.id || !rsa) return null;
   const pin = (t) => (t.text === k.preisTitel ? 'HEADLINE_1' : t.text === k.stadtTitel ? 'HEADLINE_2'
     : ['HEADLINE_1', 'HEADLINE_2'].includes(t.pinnedField) ? undefined : t.pinnedField); // andere Pins bleiben
-  const titel = [{ text: k.preisTitel }, ...(rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel)]
+  const alt = (rsa.headlines || []).filter(t => !MWST.test(t.text) && t.text !== k.preisTitel && !(k.raus || []).includes(t.text));
+  const titel = [{ text: k.preisTitel }, ...(alt.some(t => t.text === k.stadtTitel) ? [] : [{ text: k.stadtTitel }]), ...alt]
     .map(t => (pin(t) ? { text: t.text, pinnedField: pin(t) } : { text: t.text }));
   while (titel.length > 15) { // zu viele: letzten Titel ohne Pin streichen, nie einen festen
     const weg = titel.findLastIndex(t => !t.pinnedField);
@@ -192,7 +211,7 @@ export function stadt_baue_sitelinks(gruppe, k, links, zaehler) {
 
 // Preise an der Anzeigengruppe (ein Preis-Asset mit den Wohnungen der Stadt), nur wenn noch keins dran ist
 export function stadt_baue_preise(gruppe, k, links, zaehler) {
-  if (links.some(l => l.gruppe === gruppe && l.art === 'PRICE')) return [];
+  if (k.preise.length < 3 || links.some(l => l.gruppe === gruppe && l.art === 'PRICE')) return []; // Google verlangt mindestens 3 Preise
   const asset = stadt_neu(zaehler);
   const angebote = k.preise.map(p => ({ header: p.header, description: k.preisText, finalUrl: p.url, unit: 'PER_NIGHT',
     price: { currencyCode: 'EUR', amountMicros: k.preisMicros } }));
@@ -203,7 +222,7 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
 // Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
 // an die Anzeigengruppen gehängt
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  if (gruppen.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
+  if (gruppen.length === 0 || k.maps.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
   const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
   const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',

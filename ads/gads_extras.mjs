@@ -2,7 +2,7 @@
 // GADS EXTRAS – Bilder je Stadt an die Anzeigengruppen (Inhaber 07.12.2026)
 // - „bilder“: echte Wohnungsfotos aus ads/bilder/<stadt>/ als Bild-Assets anlegen und an die Anzeigengruppen
 //   der Stadt hängen („Search“ → <Stadt>, „Nähe <Stadt>“). Bilder an der Anzeigengruppe ersetzen dort die
-//   allgemeinen Bilder der Kampagne „Search“. Legt nur an, was fehlt (Name des Assets) – ein zweiter Lauf ändert nichts.
+//   allgemeinen Bilder der Kampagne „Search“. Seit 07.12. abends alle Städte (Pforzheim, Karlsruhe, Gera, Heidelberg). Legt nur an, was fehlt (Name des Assets) – ein zweiter Lauf ändert nichts.
 // - „lesen“: zeigt nur, welche Maps-Standorte und Bilder mit welchen Kampagnen verknüpft sind (ändert nichts).
 //   Stand 07.12.: beide Heilbronner Maps-Einträge (Keilstraße 15, Großgartacher Str. 21) sind über die
 //   Standort-Sammlung am Konto mit allen Kampagnen verknüpft – dafür ist nichts zu tun.
@@ -14,8 +14,17 @@ import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url } from '.
 
 export const BILDER = {
   Heilbronn: ['aussen_quer', 'aussen_quadrat', 'kueche_quer', 'kueche_quadrat', 'zimmer_quer', 'zimmer_quadrat',
-    'schlafzimmer_quer', 'schlafzimmer_quadrat'] // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
+    'schlafzimmer_quer', 'schlafzimmer_quadrat'], // Fotos vom Inhaber 07.12. (Keilstraße 15), 1200×628 und 1200×1200
+  // Inhaber 07.12. abends (alle Städte wie Heilbronn): Fotos der Wohnungsseiten a.l8street.com/a/<kürzel>/, zugeschnitten.
+  // Keine Außenfotos: auf den Wohnungsseiten gibt es nur Street-View-Bildschirmfotos (fremde Bilder).
+  Pforzheim: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // hz35 (Zimmer), cs1 (Küche)
+  Karlsruhe: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // zs49, eb13 (Schlafzimmer)
+  Gera: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // gera4
+  Heidelberg: stadt_bilder(['zimmer', 'kueche']) // ketsch1 (Stadtseite Heidelberg zeigt die Wohnungen in Ketsch)
 };
+function stadt_bilder(motive) {
+  return motive.flatMap(m => [`${m}_quer`, `${m}_quadrat`]);
+}
 
 const ABFRAGEN = {
   'Maps-Standorte': `SELECT asset.id, asset.location_asset.place_id, asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`,

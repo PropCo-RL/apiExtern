@@ -102,7 +102,7 @@ export async function stadt_lies_stand(token) {
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`);
   const konto = await frage(`SELECT customer_asset.resource_name, asset.id FROM customer_asset
     WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
-  const kampagne = await frage(`SELECT campaign_asset.resource_name, asset.id FROM campaign_asset
+  const kampagne = await frage(`SELECT campaign.id, campaign_asset.resource_name, asset.id FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
   return { kontoLinks: konto.map(r => ({ resourceName: r.customerAsset?.resourceName, id: String(r.asset?.id) })),
     kampagnenLinks: kampagne.map(r => ({ resourceName: r.campaignAsset?.resourceName, id: String(r.asset?.id) })),

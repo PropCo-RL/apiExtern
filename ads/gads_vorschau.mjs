@@ -29,7 +29,7 @@ async function vorschau_lies_stand(token) {
   const link = (r) => ({ asset: r.asset?.resourceName, text: r.asset?.sitelinkAsset?.linkText || '', url: (r.asset?.finalUrls || [])[0] || '',
     beschreibung: [r.asset?.sitelinkAsset?.description1, r.asset?.sitelinkAsset?.description2].filter(Boolean).join(' ') });
   const felder = 'asset.resource_name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.final_urls';
-  const anzeigen = await frage(`SELECT campaign.resource_name, campaign.name, ad_group.resource_name, ad_group.name, ad_group_ad.ad.id,
+  const anzeigen = await frage(`SELECT campaign.resource_name, campaign.name, campaign.status, ad_group.resource_name, ad_group.name, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id,
     ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
     WHERE ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'`);
   const gruppe = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ${felder} FROM ad_group_asset WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`);

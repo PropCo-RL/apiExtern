@@ -94,7 +94,7 @@ export async function gads_rufe_auf(url, token, body, extraHeader = {}) {
     throw new Error(`Nicht erreichbar: ${url} (${fehler.message})`);
   }
   const text = await antwort.text();
-  if (!antwort.ok) throw new Error(`${url} antwortet ${antwort.status}: ${text.slice(0, 600)}`);
+  if (!antwort.ok) throw new Error(`${url} antwortet ${antwort.status}: ${text.replace(/\s+/g, " ").slice(0, 1500)}`);
   try {
     return JSON.parse(text);
   } catch (fehler) {

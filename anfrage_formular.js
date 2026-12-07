@@ -9,34 +9,46 @@ const WHATSAPP_NR = '4917684801295';
 
 // Orchestrator: Formular-Block für Start- oder Stadtseite
 function anfrageFormularHtml(staedte, vorauswahl) {
-  return `<section id="angebot" style="border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1.2rem; margin: 1.5rem 0; background: var(--pico-card-background-color);">
-  <h3 style="margin-bottom: 0.3rem;">Angebot anfordern</h3>
-  <p style="color: var(--pico-muted-color); margin-bottom: 1rem;">Unverbindlich – wir melden uns schnell mit freien Wohnungen und Preis.</p>
+  return `<section id="angebot" style="border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1rem 1.2rem; margin: 1.5rem 0; background: var(--pico-card-background-color);">
+  <style>${anfrageCss()}</style>
+  <h3 style="margin-bottom: 0.2rem;">Angebot anfordern</h3>
+  <p style="color: var(--pico-muted-color); margin-bottom: 0.8rem;">Unverbindlich – wir melden uns schnell mit freien Wohnungen und Preis.</p>
   <form id="l8-anfrage" onsubmit="return l8SendeAnfrage(event)" novalidate>
     ${anfrageFelderHtml(staedte, vorauswahl)}
-    <button type="submit" id="anfrage-knopf">Angebot anfordern</button>
-    <p id="anfrage-meldung" role="status" style="margin-top: 0.5rem;"></p>
+    <p id="anfrage-meldung" role="status" style="margin: 0.3rem 0 0;"></p>
   </form>
 </section>
 <script>${anfrageSkript()}</script>`;
 }
 
+// Inhaber 07.12.: auf dem Desktop kompakt wie bei Wix (Ort, Personen, Von, Bis in einer Zeile; Kontakt + Knopf daneben),
+// damit darunter schon die Bewertungen sichtbar sind. Handy: Felder untereinander.
+function anfrageCss() {
+  return `#angebot label { margin-bottom: 0.2rem; } #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0.6rem; }
+    .l8-anfrage-felder, .l8-anfrage-senden { display: grid; gap: 0 0.8rem; grid-template-columns: 1fr; }
+    .l8-anfrage-haken { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; margin-bottom: 0.6rem; }
+    @media (min-width: 768px) { .l8-anfrage-felder { grid-template-columns: 2fr 1fr 1.3fr 1.3fr; } .l8-anfrage-senden { grid-template-columns: 2fr 1fr; align-items: end; } }`;
+}
+
 function anfrageFelderHtml(staedte, vorauswahl) {
   // Inhaber 07.12.: Ort frei eintippen wie bei Wix; unsere Städte nur als Vorschlag (07.2 Ortsabgleich sucht die nächsten Wohnungen)
   const vorschlaege = staedte.map(s => `<option value="${anfrageText(s)}">`).join('');
-  return `<div class="grid">
+  return `<div class="l8-anfrage-felder">
       <div><label for="anfrage-stadt">Wo suchen Sie?</label><input type="text" id="anfrage-stadt" list="anfrage-staedte" value="${anfrageText(vorauswahl || '')}" placeholder="Ort eintippen, z. B. Pforzheim" maxlength="60" autocomplete="off" required><datalist id="anfrage-staedte">${vorschlaege}</datalist></div>
       <div><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
-    </div>
-    <div class="grid">
       <div><label for="anfrage-von">Von</label><input type="date" id="anfrage-von" required></div>
       <div><label for="anfrage-bis">Bis</label><input type="date" id="anfrage-bis"></div>
     </div>
-    <label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet / noch offen</label>
-    <label for="anfrage-kontakt" style="margin-top: 0.8rem;">Handy oder E-Mail</label>
-    <input type="text" id="anfrage-kontakt" placeholder="Handy oder E-Mail" autocomplete="tel" required>
+    <div class="l8-anfrage-senden">
+      <div><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="Handy oder E-Mail" autocomplete="tel" required></div>
+      <div><button type="submit" id="anfrage-knopf" style="width: 100%;">Angebot anfordern</button></div>
+    </div>
     <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
-    <small style="display:block; margin-bottom: 0.8rem;">Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben zur Beantwortung nutzen (siehe <a href="/datenschutz/">Datenschutz</a>).</small>`;
+    <div class="l8-anfrage-haken">
+      <label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet / noch offen</label>
+      <label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a></label>
+    </div>
+    <small style="display:block;">Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben zur Beantwortung nutzen (siehe <a href="/datenschutz/">Datenschutz</a>).</small>`;
 }
 
 function anfrageText(s) {
@@ -64,6 +76,7 @@ function anfrageSkript() {
     if (!a.unbefristet && (!a.bis || a.bis <= a.von)) return 'Bitte ein Abreisedatum nach der Anreise angeben oder „unbefristet“ wählen.';
     if (!(a.personen >= 1 && a.personen <= 50)) return 'Bitte die Anzahl Personen angeben.';
     if (!l8AnfrageKontaktArt(a.kontakt)) return 'Bitte eine Handynummer oder E-Mail-Adresse angeben.';
+    if (!document.getElementById('anfrage-agb').checked) return 'Bitte die AGB bestätigen.';
     return '';
   }
   function l8AnfrageWhatsappText(a) {

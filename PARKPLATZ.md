@@ -35,3 +35,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - Ads-Vorschau (PR #46): Der reine Lese-Job nutzt einen Google-Schlüssel, der auch schreiben darf – eigener Lese-Schlüssel wäre sauberer (Claude-Review #46).
 - Formular (PR #47): Auf dem Handy steht der AGB-Haken sichtbar vor dem Knopf, in der Tab-Reihenfolge aber danach (Copilot-Review #47). Nur für Tastatur-Nutzer spürbar.
 - Ads-Vorschau (Copilot-Review #46): simuliert nur den Stadt-Plan, nicht die Änderungen aus gads_standorte / gads_ziel_a_seite; Wohnungskürzel-Links (z. B. /a/kf6) werden keiner Stadt zugeordnet (alte Wix-Adressen sind ohnehin rot).
+- Ads (Copilot-Review #46): Der alte Hand-Befehl `aktion=sitelinks` (gads_api.mjs) würde die gelösten Stadt-Links „Wohnungen in Pforzheim/Karlsruhe“ wieder an die Kampagne hängen – abschalten oder auf Gruppen-Links umstellen. Bis dahin nicht von Hand starten.
+- Ads-Vorschau (Copilot-Review #46): Fremde Städte werden nur in Zusatzlinks und Ziel geprüft, nicht in allen Titeln/Texten; das Bild zeigt nur eine Titel-Kombination (Pinning ungenau).

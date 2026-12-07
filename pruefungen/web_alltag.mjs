@@ -331,7 +331,12 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (!/<input type="checkbox" id="anfrage-agb" required>[^<]*<a href="https:\/\/a\.l8street\.com\/agb"/.test(stadtseite)) liste.push('Formular: AGB-Haken mit Link auf a.l8street.com/agb fehlt.');
   const ohneAgb = await web_alltag_sende_formular(stadtseite, { agb: false }, 201);
   if (ohneAgb.gesendet.length || !/AGB/.test(ohneAgb.meldung)) liste.push('Formular: ohne AGB-Haken trotzdem gesendet.');
-  if (!/@media \(min-width: 768px\)[^}]*\.l8-anfrage-felder\s*\{[^}]*grid-template-columns: 2fr 1fr 1\.3fr 1\.3fr/.test(stadtseite)) liste.push('Formular: Desktop nicht kompakt (Ort, Personen, Von, Bis in einer Zeile).');
+  if (!/@media \(min-width: 768px\)[^}]*\.l8-anfrage-felder\s*\{[^}]*grid-template-columns: 2fr 0\.6fr 1fr 1fr auto/.test(stadtseite)) liste.push('Formular: Desktop nicht kompakt (Ort, schmale Personen, Von, Bis, unbefristet in einer Zeile).');
+  // Inhaber 07.12. (Screenshot): „unbefristet“ direkt hinter „Bis“ (ohne „noch offen“), Kontakt schmaler, AGB-Haken in der Knopf-Zeile
+  if (!/id="anfrage-bis"[^>]*><\/div>\s*<div class="l8-anfrage-offen"><label><input type="checkbox" id="anfrage-unbefristet"[^>]*> unbefristet<\/label>/.test(stadtseite) || /noch offen/.test(stadtseite))
+    liste.push('Formular: „unbefristet“ nicht direkt hinter „Bis“ oder noch mit „noch offen“.');
+  if (!/\.l8-anfrage-senden\s*\{\s*grid-template-columns: 1\.4fr 1fr auto/.test(stadtseite) || !/id="anfrage-knopf"[\s\S]{0,300}id="anfrage-agb"/.test(stadtseite))
+    liste.push('Formular: Kontakt nicht schmaler oder AGB-Haken nicht in der Knopf-Zeile.');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }

@@ -26,28 +26,30 @@ function anfrageFormularHtml(staedte, vorauswahl) {
 function anfrageCss() {
   return `#angebot label { margin-bottom: 0.2rem; } #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0.6rem; }
     .l8-anfrage-felder, .l8-anfrage-senden { display: grid; gap: 0 0.8rem; grid-template-columns: 1fr; }
-    .l8-anfrage-haken { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; margin-bottom: 0.6rem; }
-    @media (min-width: 768px) { .l8-anfrage-felder { grid-template-columns: 2fr 1fr 1.3fr 1.3fr; } .l8-anfrage-senden { grid-template-columns: 2fr 1fr; align-items: end; } }`;
+    .l8-anfrage-offen, .l8-anfrage-agb { margin-bottom: 0.6rem; } .l8-anfrage-offen label, .l8-anfrage-agb label { white-space: nowrap; }
+    .l8-anfrage-senden > div:nth-child(2) { order: 2; } /* Handy: AGB-Haken vor dem Knopf */
+    @media (min-width: 768px) { .l8-anfrage-felder { grid-template-columns: 2fr 0.6fr 1fr 1fr auto; align-items: end; }
+      .l8-anfrage-offen, .l8-anfrage-agb { align-self: center; margin-top: 1.4rem; }
+      .l8-anfrage-senden { grid-template-columns: 1.4fr 1fr auto; align-items: end; } .l8-anfrage-senden > div:nth-child(2) { order: 0; } }`;
 }
 
 function anfrageFelderHtml(staedte, vorauswahl) {
   // Inhaber 07.12.: Ort frei eintippen wie bei Wix; unsere Städte nur als Vorschlag (07.2 Ortsabgleich sucht die nächsten Wohnungen)
+  // Inhaber 07.12. (Screenshot): „unbefristet“ direkt hinter „Bis“, Personen schmal, Kontakt schmaler, AGB-Haken neben dem Knopf
   const vorschlaege = staedte.map(s => `<option value="${anfrageText(s)}">`).join('');
   return `<div class="l8-anfrage-felder">
       <div><label for="anfrage-stadt">Wo suchen Sie?</label><input type="text" id="anfrage-stadt" list="anfrage-staedte" value="${anfrageText(vorauswahl || '')}" placeholder="Ort eintippen, z. B. Pforzheim" maxlength="60" autocomplete="off" required><datalist id="anfrage-staedte">${vorschlaege}</datalist></div>
       <div><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
       <div><label for="anfrage-von">Von</label><input type="date" id="anfrage-von" required></div>
       <div><label for="anfrage-bis">Bis</label><input type="date" id="anfrage-bis"></div>
+      <div class="l8-anfrage-offen"><label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet</label></div>
     </div>
     <div class="l8-anfrage-senden">
       <div><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="Handy oder E-Mail" autocomplete="tel" required></div>
       <div><button type="submit" id="anfrage-knopf" style="width: 100%;">Angebot anfordern</button></div>
+      <div class="l8-anfrage-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a></label></div>
     </div>
     <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">
-    <div class="l8-anfrage-haken">
-      <label><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet / noch offen</label>
-      <label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a></label>
-    </div>
     <small style="display:block;">Mit dem Absenden stimmen Sie zu, dass wir Ihre Angaben zur Beantwortung nutzen (siehe <a href="/datenschutz/">Datenschutz</a>).</small>`;
 }
 

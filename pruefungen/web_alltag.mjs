@@ -342,8 +342,8 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (!/\.l8-f-von, \.l8-f-bis\s*\{ grid-column: span 6; \}/.test(stadtseite) || !/\.l8-f-pers\s*\{ grid-column: span 4; \}/.test(stadtseite))
     liste.push('Formular: Handy-Raster fehlt (Von|Bis und Personen|Kontakt nebeneinander).');
   // Inhaber 07.12.: Handy-Überschrift nur „Monteurwohnungen“ (3 Zeilen schoben das Formular nach unten), Desktop beides
-  // Screenshot-Prüfung #47: auf schmalen Handys (360 px) brach „Monteurwohnunge/n“ mitten im Wort um -> Schrift passt sich der Breite an
-  if (!/<h1 class="l8-titel"/.test(startseite) || !/@media \(max-width: 767px\)\s*\{[^@]*\.l8-titel\s*\{ font-size: min\(2\.2rem, 8\.5vw\) !important; \}/.test(startseite))
+  // Screenshot-Prüfung #47: auf schmalen Handys (360 px) brach „Monteurwohnunge/n“ mitten im Wort um (auch mit breiter Ersatzschrift bei 390 px) -> Schrift passt sich der Breite an
+  if (!/<h1 class="l8-titel"/.test(startseite) || !/@media \(max-width: 767px\)\s*\{[^@]*\.l8-titel\s*\{ font-size: min\(2\.2rem, 7\.4vw\) !important; \}/.test(startseite))
     liste.push('Startseite: Handy-Überschrift passt sich der Breite nicht an (Umbruch mitten im Wort).');
   if (!/<h1[^>]*><span class="l8-nur-breit">Monteurunterkünfte &amp; <\/span>Monteurwohnungen<\/h1>/.test(startseite) || !/@media \(max-width: 767px\)\s*\{\s*\.l8-nur-breit\s*\{ display: none; \}/.test(startseite))
     liste.push('Startseite: Überschrift auf dem Handy nicht auf „Monteurwohnungen“ gekürzt.');

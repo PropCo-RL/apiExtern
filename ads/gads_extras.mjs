@@ -32,7 +32,22 @@ const ABFRAGEN = {
     ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
     AND ad_group_ad.status != 'REMOVED'`,
   'Sitelinks Search': `SELECT campaign.id, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
-    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`,
+  // Inhaber 07.12.: „Nähe“-Kampagnen „MISCONFIGURED“ und Heilbronn-Anzeige mit Zusatzlinks anderer Städte
+  'Gebote je Kampagne': `SELECT campaign.name, campaign.id, campaign.status, campaign.bidding_strategy_type, campaign.bidding_strategy_system_status,
+    campaign.bidding_strategy, campaign.campaign_budget, campaign_budget.explicitly_shared, campaign_budget.amount_micros FROM campaign
+    WHERE campaign.status != 'REMOVED'`,
+  'Gebotsstrategien': `SELECT bidding_strategy.name, bidding_strategy.resource_name, bidding_strategy.type, bidding_strategy.status,
+    bidding_strategy.campaign_count, bidding_strategy.target_spend.cpc_bid_ceiling_micros FROM bidding_strategy`,
+  'Sitelinks aller Kampagnen': `SELECT campaign.name, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
+    WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`,
+  'Sitelinks am Konto': `SELECT asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM customer_asset
+    WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`,
+  'Sitelinks an Anzeigengruppen': `SELECT campaign.name, ad_group.name, asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM ad_group_asset
+    WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`,
+  'Anzeigengruppen': `SELECT campaign.name, ad_group.name, ad_group.id, ad_group.status FROM ad_group WHERE ad_group.status != 'REMOVED'`,
+  'Wohnungen (Sitelink-Ziele)': `SELECT asset.id, asset.name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.final_urls FROM asset
+    WHERE asset.type = 'SITELINK'`
 };
 
 // ---------- Orchestrator ----------

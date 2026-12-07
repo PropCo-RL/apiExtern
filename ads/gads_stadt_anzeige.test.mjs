@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAEDTE, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
+import { STAEDTE, NUR_LINKS, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -134,4 +134,61 @@ test('Secrets: beide nötig, sonst Abbruch; Profil-Abgleich fehlt -> null', () =
   assert.equal(stadt_sync_id([{ assetSet: { type: 'LOCATION_SYNC', id: '9107385396' } }]), '9107385396'); // Lauf „extras“ 07.12.
   assert.equal(stadt_sync_id([{ assetSet: { type: 'PAGE_FEED', id: '1' } }]), null);
   assert.equal(stadt_sync_id(undefined), null);
+});
+
+// Inhaber 07.12. (Vorschau „monteurzimmer heilbronn“): unter der Anzeige standen Zusatzlinks Mannheim (L8 Q2 Nr. 16),
+// Kaiserslautern (L8 Eisenbahnstr. 51) und alter Wix-Link „Monteurwohnung Pforzheim“ – die 3 hängen am ganzen Konto (Lauf „extras“ 07.12.)
+const KONTO_07_12 = [
+  { resourceName: `${K}/customerAssets/329532802151~SITELINK`, id: '329532802151' },
+  { resourceName: `${K}/customerAssets/329532802154~SITELINK`, id: '329532802154' },
+  { resourceName: `${K}/customerAssets/329532802157~SITELINK`, id: '329532802157' }];
+const GRUPPEN_07_12 = [['Search', 'Pforzheim', '192140250216'], ['Search', 'Karlsruhe', '199423026181'], ['Search', 'Heidelberg', '203600313778'],
+  ['Search', 'Gera', '206189817801'], ['Nähe Pforzheim', 'Nähe Pforzheim', '206189829081'], ['Nähe Karlsruhe', 'Nähe Karlsruhe', '206189826601'],
+  ['Nähe Heidelberg', 'Nähe Heidelberg', '204225553884'], ['Nähe Gera', 'Nähe Gera', '206294108047']]
+  .map(([kampagne, gruppe, id]) => ({ kampagne, gruppe, gruppeRes: `${K}/adGroups/${id}`, ad: null }));
+
+test('Alltagsfall 07.12.: alte Konto-Links Mannheim/Kaiserslautern/Wix-Pforzheim werden gelöst, andere Konto-Links bleiben', () => {
+  const ops = stadt_baue_konto_links([...KONTO_07_12, { resourceName: `${K}/customerAssets/999~SITELINK`, id: '999' }]);
+  assert.deepEqual(ops, KONTO_07_12.map(k => ({ customerAssetOperation: { remove: k.resourceName } })));
+  assert.deepEqual(ALTE_KONTO_LINKS, ['329532802151', '329532802154', '329532802157']);
+  assert.deepEqual(stadt_baue_konto_links([]), []); // zweiter Lauf: schon gelöst
+});
+
+test('Alltagsfall 07.12.: Pforzheim, Karlsruhe, Heidelberg, Gera bekommen je Gruppe 4 eigene Zusatzlinks nur zur eigenen Stadt', () => {
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: [...ANZEIGEN, ...GRUPPEN_07_12], kontoLinks: KONTO_07_12 });
+  const assets = Object.fromEntries(plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => [o.assetOperation.create.resourceName, o.assetOperation.create]));
+  for (const g of GRUPPEN_07_12) {
+    const stadt = g.gruppe.replace('Nähe ', ''), pfad = NUR_LINKS[stadt];
+    const links = plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes).map(o => assets[o.adGroupAssetOperation.create.asset]);
+    assert.equal(links.length, 4, g.gruppe);
+    assert.ok(links.every(l => l.sitelinkAsset.linkText.length <= 25), g.gruppe);
+    assert.equal(new Set(links.map(l => l.finalUrls[0])).size, 4, `${g.gruppe}: Ziele doppelt`);
+    assert.ok(links.some(l => l.sitelinkAsset.linkText === `Wohnungen in ${stadt}` && l.finalUrls[0] === `https://a.l8street.com/${pfad}/`));
+    const andere = Object.keys(NUR_LINKS).filter(s => s !== stadt).concat(['Heilbronn', 'Mannheim', 'Kaiserslautern']);
+    assert.ok(!links.some(l => andere.some(s => l.sitelinkAsset.linkText.includes(s) || l.finalUrls[0].toLowerCase().includes(s.toLowerCase()))), g.gruppe);
+  }
+  assert.equal(plan.filter(o => o.customerAssetOperation).length, 3);
+  const ohne = stadt_baue_plan({ ...STAND, anzeigen: ANZEIGEN, kontoLinks: KONTO_07_12 });
+  assert.deepEqual(plan.filter(o => o.adOperation), ohne.filter(o => o.adOperation)); // Anzeigen der vier Städte bleiben unverändert
+  assert.equal(plan.filter(o => o.adGroupAssetOperation?.create?.fieldType === 'PRICE' && GRUPPEN_07_12.some(g => g.gruppeRes === o.adGroupAssetOperation.create.adGroup)).length, 0);
+  const vorhanden = GRUPPEN_07_12.flatMap(g => plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes)
+    .map(o => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: assets[o.adGroupAssetOperation.create.asset].sitelinkAsset.linkText })));
+  const zweiter = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: vorhanden, kontoLinks: [] });
+  assert.equal(zweiter.filter(o => o.adGroupAssetOperation || o.customerAssetOperation).length, 0); // zweiter Lauf ändert nichts
+});
+
+// Vorschau Inhaber 07.12. inkognito („monteurzimmer heilbronn“): trotz eigener Heilbronn-Links erschienen Links der Kampagne „Search“
+// (2-Zimmer cs3 = Pforzheim). Stand der Kampagne laut Lauf „extras“ 07.12.: 5 Zusatzlinks.
+const SEARCH_LINKS_07_12 = [['443668737352', 'Wohnungen in Pforzheim'], ['443668737370', 'Wohnungen in Karlsruhe'], ['446731478296', 'Angebot anfordern'],
+  ['446802788787', '4-Zimmer Monteurwohnung'], ['446802848040', '2-Zimmer Monteurwohnung']]
+  .map(([id]) => ({ id, resourceName: `${K}/campaignAssets/23468824534~${id}~SITELINK` }));
+
+test('Alltagsfall 07.12.: Stadt-Links der Kampagne „Search“ werden gelöst, „Angebot anfordern“ bleibt; zweiter Lauf ändert nichts', () => {
+  const ops = stadt_baue_kampagnen_links(SEARCH_LINKS_07_12);
+  assert.deepEqual(ops.map(o => o.campaignAssetOperation.remove.split('~')[1]), ['443668737352', '443668737370', '446802788787', '446802848040']);
+  assert.deepEqual(ALTE_KAMPAGNEN_LINKS, ['443668737352', '443668737370', '446802788787', '446802848040']);
+  assert.deepEqual(stadt_baue_kampagnen_links(SEARCH_LINKS_07_12.filter(l => l.id === '446731478296')), []);
+  assert.deepEqual(stadt_baue_kampagnen_links(undefined), []);
+  const plan = stadt_baue_plan({ ...STAND, kampagnenLinks: SEARCH_LINKS_07_12 });
+  assert.equal(plan.filter(o => o.campaignAssetOperation).length, 4);
 });

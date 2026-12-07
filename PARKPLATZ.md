@@ -28,3 +28,12 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 07.12. Besuch-Zähler: Endpunkt ist öffentlich (Schutz nur über Origin), Zahlen können durch gezielte Fremd-Aufrufe verfälscht werden – bei Auffälligkeiten Ratenbegrenzung ergänzen (Claude-Prüfer #41).
 - 07.12. Formular a.l8street.com: Anfragen landen in BigQuery `kommunikation.website_anfragen` – für das Team sichtbar erst mit der neuen Quelle im 07.2-Tab „Anfragen“ (AppScripts_Write PR #734).
 - 07.12. Formular /anfrage (Claude-Prüfer #42): gefälschte Anfragen mit erfundener gclid könnten als Ads-Conversion „OK“ zählen; `website_anfragen` hält Kontakt im Klartext ohne Ablaufzeit – bei Auffälligkeiten Ratenbegrenzung und Löschfrist ergänzen.
+- 07.12. Formular: AGB-Haken wird nur im Browser geprüft, nicht mit an /anfrage gesendet/gespeichert (Claude-Prüfer #45).
+- 07.12. Screenshot-Prüfung #44/#45: Startseite Handy – Überschrift bricht mitten im Wort um; Karten-Karussell rechts abgeschnitten; Desktop – Standort-Karten schmal/linksbündig, letzte Feature-Kachel allein; Bewertungszeile Stadtseite zentriert zwischen linksbündigem Text.
+- 07.12. Ads „MISCONFIGURED“ (Nähe-Kampagnen) laut API nicht bestätigt: Status LEARNING_NEW, gemeinsame Strategie „Klicks maximieren“ korrekt – Google-Hinweis vermutlich veraltet; bei Wiederkehr `campaign.bidding_strategy_system_status` (Lauf „extras“) prüfen.
+
+- Ads-Vorschau (PR #46): Der reine Lese-Job nutzt einen Google-Schlüssel, der auch schreiben darf – eigener Lese-Schlüssel wäre sauberer (Claude-Review #46).
+- Formular (PR #47): Auf dem Handy steht der AGB-Haken sichtbar vor dem Knopf, in der Tab-Reihenfolge aber danach (Copilot-Review #47). Nur für Tastatur-Nutzer spürbar.
+- Ads-Vorschau (Copilot-Review #46): simuliert nur den Stadt-Plan, nicht die Änderungen aus gads_standorte / gads_ziel_a_seite; Wohnungskürzel-Links (z. B. /a/kf6) werden keiner Stadt zugeordnet (alte Wix-Adressen sind ohnehin rot).
+- Ads (Copilot-Review #46): Der alte Hand-Befehl `aktion=sitelinks` (gads_api.mjs) würde die gelösten Stadt-Links „Wohnungen in Pforzheim/Karlsruhe“ wieder an die Kampagne hängen – abschalten oder auf Gruppen-Links umstellen. Bis dahin nicht von Hand starten.
+- Ads-Vorschau (Copilot-Review #46): Fremde Städte werden nur in Zusatzlinks und Ziel geprüft, nicht in allen Titeln/Texten; das Bild zeigt nur eine Titel-Kombination (Pinning ungenau).

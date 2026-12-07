@@ -34,6 +34,8 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm test
+      - name: Tests Ads-Vorschau (Bild + Bericht)
+        run: node --test pruefungen/56_ads_vorschau.test.mjs
 
   geheimnisse:
     runs-on: ubuntu-latest

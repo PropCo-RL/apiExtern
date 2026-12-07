@@ -1,6 +1,7 @@
 name: Besuch-Zähler (Cloud Run Dienst)
 
-# Inhaber 07.12.: Seitenaufrufe auf a.l8street.com ohne Cookies zählen (ads/besuch_zaehler/), zusätzlich zu GA4.
+# Inhaber 07.12.: Seitenaufrufe auf a.l8street.com ohne Cookies zählen (ads/besuch_zaehler/), zusätzlich zu GA4;
+# Route /anfrage: Formular „Angebot anfordern“ -> kommunikation.website_anfragen.
 # Branch: Tests + Vorabprüfung (nur lesen). Öffentlich erreichbar ohne IAM-Freigabe (--no-invoker-iam-check), das Konto darf keine IAM-Richtlinien setzen. Nach dem Merge: Tabelle google_ads.website_besuche anlegen (falls neu) und Dienst hochladen.
 on:
   workflow_dispatch:
@@ -30,7 +31,7 @@ jobs:
         with:
           node-version: '22'
       - name: Tests (ohne Netz)
-        run: node --test ads/besuch_zaehler/besuch_zaehler.test.mjs
+        run: node --test ads/besuch_zaehler/besuch_zaehler.test.mjs ads/besuch_zaehler/website_anfrage.test.mjs
       - name: Bei Google anmelden
         uses: google-github-actions/auth@v2
         with:
@@ -53,6 +54,13 @@ jobs:
             --description 'Seitenaufrufe a.l8street.com ohne Cookies und ohne Kennung (ads/besuch_zaehler, Inhaber 07.12.), Löschung nach 14 Monaten' \
             google_ads.website_besuche \
             zeit:TIMESTAMP,datum:DATE,seite:STRING,stadt:STRING,aktion:STRING,anzeige:BOOLEAN,einstieg:BOOLEAN,herkunft:STRING,geraet:STRING
+      - name: Tabelle Website-Anfragen anlegen (falls neu)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          bq --project_id "$PROJEKT" show kommunikation.website_anfragen >/dev/null 2>&1 || bq --project_id "$PROJEKT" mk --table \
+            --description 'Formular „Angebot anfordern“ auf a.l8street.com (ads/besuch_zaehler/website_anfrage.mjs, Inhaber 07.12.)' \
+            kommunikation.website_anfragen \
+            anfrage_id:STRING,eingang:TIMESTAMP,stadt:STRING,seite:STRING,von:DATE,bis:DATE,unbefristet:BOOLEAN,personen:INTEGER,email:STRING,telefon:STRING,gclid:STRING
       - name: Dienst hochladen
         if: github.ref == 'refs/heads/main'
         run: |

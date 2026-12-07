@@ -8,6 +8,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { ANFRAGE_TABELLE, anfrage_baue_zeile } from './website_anfrage.mjs';
 
 export const KONFIG = {
   projekt: 'l8-datenspeicherung-langzeit', datensatz: 'google_ads', tabelle: 'website_besuche',
@@ -15,12 +16,15 @@ export const KONFIG = {
 };
 
 // ---------- Orchestrator ----------
-export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe) {
+// Pfad /anfrage = Formular „Angebot anfordern“ (kommunikation.website_anfragen), sonst Besuch (google_ads.website_besuche)
+export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe, pfad = '/') {
   if (methode === 'OPTIONS') return 204;
   if (methode !== 'POST' || kopf.origin !== KONFIG.herkunftErlaubt) return 403;
-  const zeile = besuch_baue_zeile(besuch_lies_json(text), kopf['user-agent'], jetzt);
+  const istAnfrage = String(pfad).split('?')[0] === '/anfrage';
+  const daten = besuch_lies_json(text);
+  const zeile = istAnfrage ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
   if (!zeile) return 400;
-  await schreibe(zeile);
+  await schreibe(zeile, istAnfrage ? ANFRAGE_TABELLE : { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle });
   return 204;
 }
 
@@ -57,9 +61,9 @@ export function besuch_stadt_aus_seite(seite) {
   return treffer[1];
 }
 
-// Aufruf einer Seite oder Anfrage (Knopf WhatsApp / Buchung abgeschickt); Unbekanntes zählt als Aufruf
+// Aufruf einer Seite oder Anfrage (Knopf WhatsApp / Buchung / Formular abgeschickt); Unbekanntes zählt als Aufruf
 export function besuch_pruefe_aktion(aktion) {
-  return ['whatsapp', 'buchung'].includes(aktion) ? aktion : 'aufruf';
+  return ['whatsapp', 'buchung', 'formular'].includes(aktion) ? aktion : 'aufruf';
 }
 
 export function besuch_pruefe_herkunft(herkunft) {
@@ -93,10 +97,10 @@ async function besuch_hole_token() {
   return SPEICHER.token;
 }
 
-async function besuch_schreibe_bigquery(zeile) {
-  const url = `https://bigquery.googleapis.com/bigquery/v2/projects/${KONFIG.projekt}/datasets/${KONFIG.datensatz}/tables/${KONFIG.tabelle}/insertAll`;
+async function besuch_schreibe_bigquery(zeile, ziel) {
+  const url = `https://bigquery.googleapis.com/bigquery/v2/projects/${KONFIG.projekt}/datasets/${ziel.datensatz}/tables/${ziel.tabelle}/insertAll`;
   const antwort = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${await besuch_hole_token()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rows: [{ json: zeile }] }) });
+    body: JSON.stringify({ rows: [{ insertId: zeile.anfrage_id, json: zeile }] }) });
   const daten = await antwort.json();
   if (!antwort.ok || daten.insertErrors) throw new Error(`BigQuery: ${antwort.status} ${JSON.stringify(daten.insertErrors || daten.error || '').slice(0, 300)}`);
 }
@@ -109,7 +113,7 @@ function besuch_starte_dienst() {
     anfrage.on('end', async () => {
       let status = 500;
       try {
-        status = await besuch_bearbeite_anfrage(anfrage.method, anfrage.headers, text, new Date(), besuch_schreibe_bigquery);
+        status = await besuch_bearbeite_anfrage(anfrage.method, anfrage.headers, text, new Date(), besuch_schreibe_bigquery, anfrage.url);
       } catch (fehler) {
         console.error(String(fehler.message || fehler).slice(0, 400));
       }

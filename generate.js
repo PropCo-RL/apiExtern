@@ -5,6 +5,7 @@ const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml } = require('./startseite_orte');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
+const { anfrageFormularHtml } = require('./anfrage_formular');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
@@ -365,6 +366,7 @@ async function buildSite() {
       return (aptA.ranking || 999) - (aptB.ranking || 999);
     });
 
+    const staedte = Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de'));
     let cardsHtml = '';
     regionData.list.forEach((item, index) => {
       cardsHtml += wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, regionData.name, index);
@@ -395,8 +397,10 @@ async function buildSite() {
         <div class="trust-item"><span>✓</span> <strong>Kostenloses WLAN & Waschmaschine</strong></div>
         <div class="trust-item"><span>✓</span> <strong>Rechnung mit ausgewiesener MwSt.</strong></div>
       </div>
+      <a href="#angebot" role="button" class="outline" style="margin-top: 0.8rem;">Angebot anfordern</a>
     </div>
     <div class="catalog-grid">${cardsHtml}</div>
+    ${anfrageFormularHtml(staedte, regionData.name)}
   </main>
   ${FOOTER_HTML}
 </body>
@@ -433,6 +437,8 @@ async function buildSite() {
       <h1 style="font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem;">Monteurunterkünfte & Monteurwohnungen</h1>
       <p style="color: var(--pico-muted-color); font-size: 1.15rem;">Voll ausgestattete Apartments für Firmen, Handwerker & Teams direkt buchen.</p>
     </div>
+
+    ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}
 
     ${FEATURE_GRID_HTML}
 

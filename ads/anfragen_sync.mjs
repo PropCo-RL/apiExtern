@@ -3,6 +3,7 @@
 // Quellen (nur lesen):
 //   - Wix-Sammlung 'AnfrageHomepageLanding' (Formular „Angebot anfordern“ auf www.l8street.com)
 //   - Tab 'sites' im Sheet „08.1_API GitHub Site - Extern“ (Buchungsformular auf a.l8street.com)
+//   - BigQuery kommunikation.website_anfragen (Formular „Angebot anfordern“ auf a.l8street.com, seit 07.12.)
 // Ziel: BigQuery l8-datenspeicherung-langzeit.kommunikation.google_ads_anfragen
 //   je Anfrage eine Zeile: Anfrage-ID (Bestell-ID gegen Doppelte), Zeit, E-Mail/Telefon als SHA-256, Status
 //   Status 'OK' (= wird an Google Ads gemeldet) nur bei Kontakt + ab 2 Personen + ab 6 Tagen (unbefristet/verlängerbar zählt);
@@ -63,7 +64,8 @@ export async function ads_sync_starte_lauf() {
   const jetzt = new Date().toISOString();
   const roh = [
     ...(await ads_sync_lies_wix(ab)).map(e => ads_sync_wandle_wix(e)),
-    ...(await ads_sync_lies_sites(token)).map(z => ads_sync_wandle_sites(z))
+    ...(await ads_sync_lies_sites(token)).map(z => ads_sync_wandle_sites(z)),
+    ...(await ads_sync_lies_website(token, ab)).map(z => ads_sync_wandle_website(z))
   ].filter(e => e && new Date(e.zeit) >= ab);
   const zeilen = ads_sync_entferne_doppelte(roh.map(e => ads_sync_baue_zeile(e, jetzt)));
   await ads_sync_schreibe_zeilen(token, zeilen);
@@ -162,6 +164,15 @@ export function ads_sync_wandle_sites(zeile) {
   return { id: `site:${payload.bookingId}`, quelle: 'a.l8street.com', zeit, email: zeile[6], telefon: zeile[7],
     personen: payload.guestsCount, dauer: ads_sync_tage_zwischen(payload.startDate, payload.endDate),
     gclid: String(payload.gclid || '').trim() };
+}
+
+// kommunikation.website_anfragen (Zeile als { feld: wert }); Zeitraum -> Tage, „unbefristet“ zählt als offen
+export function ads_sync_wandle_website(zeile) {
+  const zeit = ads_sync_lies_datum(zeile.eingang);
+  if (!zeile.anfrage_id || !zeit) return null;
+  return { id: zeile.anfrage_id, quelle: 'a.l8street.com formular', zeit, email: zeile.email, telefon: zeile.telefon, personen: zeile.personen,
+    dauer: zeile.unbefristet === true || zeile.unbefristet === 'true' ? 'unbefristet' : ads_sync_tage_zwischen(zeile.von, zeile.bis),
+    gclid: String(zeile.gclid || '').trim() };
 }
 
 export function ads_sync_baue_zeile(eintrag, jetzt) {
@@ -299,6 +310,25 @@ async function ads_sync_schreibe_zeilen(token, zeilen) {
     status, personen, aufenthalt_tage, gclid, geladen_am) VALUES (n.anfrage_id, n.quelle, n.conversion_zeit, n.email_sha256,
     n.telefon_sha256, n.conversion_name, n.status, n.personen, n.aufenthalt_tage, n.gclid, n.geladen_am)`;
   await ads_sync_frage(token, sql, [{ name: 'daten', parameterType: { type: 'STRING' }, parameterValue: { value: JSON.stringify(zeilen) } }]);
+}
+
+// Formular-Anfragen der letzten TAGE; Tabelle entsteht erst mit dem ersten Hochladen des Dienstes -> bis dahin leer
+async function ads_sync_lies_website(token, ab) {
+  const sql = `SELECT anfrage_id, FORMAT_TIMESTAMP('%FT%TZ', eingang) eingang, email, telefon, personen, CAST(von AS STRING) von,
+    CAST(bis AS STRING) bis, unbefristet, gclid FROM \`${KONFIG.PROJEKT}.${KONFIG.DATASET}.website_anfragen\` WHERE eingang >= @ab`;
+  try {
+    const daten = await ads_sync_frage(token, sql, [{ name: 'ab', parameterType: { type: 'TIMESTAMP' }, parameterValue: { value: ab.toISOString() } }]);
+    return ads_sync_bq_zeilen(daten);
+  } catch (fehler) {
+    if (/not found/i.test(fehler.message)) return [];
+    throw fehler;
+  }
+}
+
+// BigQuery-Antwort (schema + rows f/v) -> [{ feld: wert }]
+export function ads_sync_bq_zeilen(daten) {
+  const felder = (daten.schema?.fields || []).map(f => f.name);
+  return (daten.rows || []).map(r => Object.fromEntries(felder.map((n, i) => [n, r.f[i]?.v ?? null])));
 }
 
 function ads_sync_tabellen_name() {

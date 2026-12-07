@@ -275,3 +275,34 @@ test('Alltagsfall 07.12.: Stadt-Links der Kampagne „Search“ werden gelöst, 
   const plan = stadt_baue_plan({ ...STAND, kampagnenLinks: SEARCH_LINKS_07_12 });
   assert.equal(plan.filter(o => o.campaignAssetOperation).length, 4);
 });
+
+// Copilot-Review #49: auch die übrigen sechs Gruppen mit ihren echten Anzeigen prüfen (Lauf „extras“ 07.12., Branch claude/ads-alle-staedte).
+// Heidelberg, Gera und „Nähe Pforzheim“ haben dieselben 15 Titel/3 Texte wie Heilbronn vor der Umstellung (nur der Ortsname anders),
+// „Nähe Karlsruhe“ die Karlsruhe-Titel plus „Ganze Wohnung für Monteure“.
+const wie = (stadt, liste) => liste.map(t => t.text.replace(/Heilbronn/g, stadt));
+const UEBRIGE_07_12 = [['Heidelberg', 'Search', '203600313778', '833588240573'], ['Heidelberg', 'Nähe Heidelberg', '204225553884', '833452555863'],
+  ['Gera', 'Search', '206189817801', '833588240111'], ['Gera', 'Nähe Gera', '206294108047', '833588241329'], ['Pforzheim', 'Nähe Pforzheim', '206189829081', '833452556298']]
+  .map(([stadt, kampagne, gruppe, id]) => ({ stadt, kampagne, gruppe: kampagne === 'Search' ? stadt : kampagne, gruppeRes: `${K}/adGroups/${gruppe}`,
+    ad: echteAd(id, wie(stadt, TITEL_07_12), wie(stadt, TEXTE_07_12)) }))
+  .concat([{ stadt: 'Karlsruhe', kampagne: 'Nähe Karlsruhe', gruppe: 'Nähe Karlsruhe', gruppeRes: `${K}/adGroups/206189826601`,
+    ad: echteAd('833452556070', [...KA_TITEL, 'Ganze Wohnung für Monteure'], KA_TEXTE) }]);
+
+test('Alltagsfall übrige sechs Gruppen 07.12.: Preis an 1, Stadt an 2, 14-€-Text, MwSt raus; zweiter Lauf ändert nichts', () => {
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: UEBRIGE_07_12, preisAssets: [] });
+  const neu = Object.fromEntries(plan.filter(o => o.adOperation).map(o => [o.adOperation.update.resourceName.split('/').pop(), o.adOperation.update.responsiveSearchAd]));
+  assert.deepEqual(Object.keys(neu).sort(), UEBRIGE_07_12.map(a => a.ad.id).sort());
+  for (const a of UEBRIGE_07_12) {
+    const rsa = neu[a.ad.id];
+    assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: `Monteurzimmer ${a.stadt}`, pinnedField: 'HEADLINE_2' }], a.gruppe);
+    assert.equal(rsa.headlines.length, 15, a.gruppe); // 15 + Preis − MwSt
+    assert.equal(rsa.headlines.filter(t => t.pinnedField).length, 2, a.gruppe);
+    assert.ok(rsa.headlines.every(t => t.text.length <= 30 && !/MwSt/.test(t.text)), a.gruppe);
+    const texte = rsa.descriptions.map(t => t.text);
+    assert.equal(texte.filter(t => t === `Ganze Wohnung in ${a.stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`).length, 1, a.gruppe);
+    assert.equal(texte.length, a.ad.responsiveSearchAd.descriptions.length, a.gruppe);
+    assert.ok(texte.every(t => t.length <= 90 && !/MwSt/.test(t)), a.gruppe);
+  }
+  const fertig = UEBRIGE_07_12.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: neu[a.ad.id] } }));
+  const links = fertig.flatMap(a => STAEDTE[a.stadt].sitelinks.map(l => ({ gruppe: a.gruppeRes, art: 'SITELINK', text: l.text })).concat([{ gruppe: a.gruppeRes, art: 'PRICE' }]));
+  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: fertig, links, preisAssets: [] }), []);
+});

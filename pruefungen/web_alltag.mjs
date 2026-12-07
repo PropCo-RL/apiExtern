@@ -309,8 +309,12 @@ export async function web_alltag_sende_formular(html, werte, antwortStatus) {
 }
 
 export async function web_alltag_pruefe_formular(stadtseite, startseite, liste = fehler) {
-  if (!/<option selected>Pforzheim<\/option>/.test(stadtseite)) liste.push('Formular: Stadtseite Pforzheim hat Pforzheim nicht vorausgewählt.');
-  if (!startseite.includes('id="angebot"') || /<option selected>/.test(startseite)) liste.push('Formular: Startseite ohne Formular oder mit Vorauswahl.');
+  // Inhaber 07.12.: Ort frei eintippen wie bei Wix (Vorschläge = unsere Städte), auf der Stadtseite vorausgefüllt
+  if (!/<input type="text" id="anfrage-stadt" list="anfrage-staedte" value="Pforzheim"/.test(stadtseite)) liste.push('Formular: Stadtseite Pforzheim hat Pforzheim nicht als freien Ort vorausgefüllt.');
+  if (!startseite.includes('id="angebot"') || /id="anfrage-stadt"[^>]*value="[^"]/.test(startseite)) liste.push('Formular: Startseite ohne Formular oder mit Vorauswahl.');
+  if (/<select id="anfrage-stadt"/.test(stadtseite) || !/<datalist id="anfrage-staedte">[\s\S]*<option value="Pforzheim">/.test(stadtseite)) liste.push('Formular: Ort noch als Auswahlliste oder ohne Vorschläge.');
+  const frei = await web_alltag_sende_formular(stadtseite, { 'anfrage-stadt': '  St. Leon-Rot ' }, 201); // echte Test-Anfrage Inhaber 07.12. (Ort ohne eigene Stadtseite)
+  if (frei.gesendet[0]?.inhalt?.stadt !== 'St. Leon-Rot') liste.push(`Formular: frei getippter Ort nicht gesendet (${JSON.stringify(frei.gesendet)}).`);
   const felder = (stadtseite.match(/id="anfrage-(stadt|von|bis|personen|kontakt)"/g) || []).length;
   if (felder !== 5 || /anfrage-(name|firma|email)"/.test(stadtseite)) liste.push(`Formular: erwartet Stadt, Von, Bis, Personen, Kontakt – gefunden ${felder}.`);
   const gut = await web_alltag_sende_formular(stadtseite, {}, 201);

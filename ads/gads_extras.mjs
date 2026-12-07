@@ -23,7 +23,16 @@ const ABFRAGEN = {
   'Bilder an Kampagnen': `SELECT campaign.name, campaign_asset.asset, campaign_asset.status FROM campaign_asset
     WHERE campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`,
   'Bilder an Anzeigengruppen': `SELECT ad_group.name, ad_group_asset.asset, ad_group_asset.status FROM ad_group_asset
-    WHERE ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`
+    WHERE ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`,
+  'Suchbegriffe 90 Tage': `SELECT search_term_view.search_term, metrics.impressions, metrics.clicks, metrics.conversions FROM search_term_view
+    WHERE segments.date DURING LAST_90_DAYS AND metrics.impressions > 0 ORDER BY metrics.clicks DESC LIMIT 150`,
+  'Preis-Assets': `SELECT campaign.name, asset.id, asset.price_asset.type, asset.price_asset.price_offerings FROM campaign_asset
+    WHERE campaign_asset.field_type = 'PRICE' AND campaign_asset.status = 'ENABLED'`,
+  'Anzeigen Heilbronn': `SELECT ad_group.name, ad_group_ad.ad.id, ad_group_ad.ad.responsive_search_ad.headlines,
+    ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad WHERE ad_group.name IN ('Heilbronn', 'Nähe Heilbronn')
+    AND ad_group_ad.status != 'REMOVED'`,
+  'Sitelinks Search': `SELECT asset.id, asset.sitelink_asset.link_text, asset.final_urls FROM campaign_asset
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`
 };
 
 // ---------- Orchestrator ----------

@@ -168,7 +168,8 @@ test('Alltagsfall 07.12.: Pforzheim, Karlsruhe, Heidelberg, Gera bekommen je Gru
     assert.ok(!links.some(l => andere.some(s => l.sitelinkAsset.linkText.includes(s) || l.finalUrls[0].toLowerCase().includes(s.toLowerCase()))), g.gruppe);
   }
   assert.equal(plan.filter(o => o.customerAssetOperation).length, 3);
-  assert.ok(!plan.some(o => o.adOperation && GRUPPEN_07_12.some(g => o.adOperation.update.resourceName.includes(g.gruppeRes)))); // Anzeigen bleiben
+  const ohne = stadt_baue_plan({ ...STAND, anzeigen: ANZEIGEN, kontoLinks: KONTO_07_12 });
+  assert.deepEqual(plan.filter(o => o.adOperation), ohne.filter(o => o.adOperation)); // Anzeigen der vier Städte bleiben unverändert
   assert.equal(plan.filter(o => o.adGroupAssetOperation?.create?.fieldType === 'PRICE' && GRUPPEN_07_12.some(g => g.gruppeRes === o.adGroupAssetOperation.create.adGroup)).length, 0);
   const vorhanden = GRUPPEN_07_12.flatMap(g => plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes)
     .map(o => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: assets[o.adGroupAssetOperation.create.asset].sitelinkAsset.linkText })));

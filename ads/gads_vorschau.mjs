@@ -64,15 +64,17 @@ export function vorschau_wende_plan_an(stand, plan) {
     kontoLinks: stand.kontoLinks.filter(l => !weg.has(l.verknuepfung)) };
 }
 
-// Je Anzeigengruppe eine Karte (erste Anzeige); Zusatzlinks aller Ebenen, gleiche Texte nur einmal (die spezifischste Ebene)
+// Je aktiver Anzeige eine Karte (Google kann jede ausliefern – Copilot-Review #46); weitere Anzeigen der Gruppe heißen „… (Anzeige 2)“.
+// Zusatzlinks aller Ebenen, gleiche Texte nur einmal (die spezifischste Ebene)
 export function vorschau_baue_karten(stand) {
-  const gesehen = new Set();
-  return stand.anzeigen.filter(a => !gesehen.has(a.gruppeRes) && gesehen.add(a.gruppeRes)).map(a => {
+  const zahl = {};
+  return stand.anzeigen.map(a => {
+    const nr = zahl[a.gruppeRes] = (zahl[a.gruppeRes] || 0) + 1;
     const texte = new Set();
     const links = [[stand.gruppenLinks.filter(l => l.ebene === a.gruppeRes), 'Anzeigengruppe'], [stand.kampagnenLinks.filter(l => l.ebene === a.kampagneRes), 'Kampagne'],
       [stand.kontoLinks, 'Konto']].flatMap(([liste, herkunft]) => liste.map(l => ({ ...l, herkunft })))
       .filter(l => !texte.has(l.text) && texte.add(l.text));
-    return { kampagne: a.kampagne, gruppe: a.gruppe, stadt: vorschau_stadt(a.gruppe), ziel: a.ziel, titel: a.titel, texte: a.texte, links };
+    return { kampagne: a.kampagne, gruppe: nr > 1 ? `${a.gruppe} (Anzeige ${nr})` : a.gruppe, stadt: vorschau_stadt(a.gruppe), ziel: a.ziel, titel: a.titel, texte: a.texte, links };
   });
 }
 

@@ -119,3 +119,16 @@ test('Alltagsfall: „Geräumige Wohnung“ oder „gerade frei“ in Heilbronn 
   assert.equal(vorschau_enthaelt('https://a.l8street.com/goeppingen/', 'Göppingen'), true);
   assert.equal(vorschau_enthaelt('Wohnungen in Heilbronn', 'Heilbronn'), true);
 });
+
+test('Alltagsfall: zweite aktive Anzeige in der Heilbronn-Gruppe führt nach Pforzheim -> eigene Karte und rot', () => {
+  const a = (id, ziel) => ({ id, kampagne: 'Search', kampagneRes: 'c/1', gruppe: 'Heilbronn', gruppeRes: 'g/1', ziel,
+    titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: ['Ab 14 Tagen.'] });
+  const l = (text) => ({ text, beschreibung: '', url: 'https://a.l8street.com/heilbronn/', ebene: 'g/1' });
+  const karten = vorschau_baue_karten({ anzeigen: [a('1', 'https://a.l8street.com/heilbronn/'), a('2', 'https://a.l8street.com/pforzheim/')],
+    gruppenLinks: [l('Wohnungen in Heilbronn'), l('Angebot anfordern')], kampagnenLinks: [], kontoLinks: [] });
+  assert.deepEqual(karten.map(k => k.gruppe), ['Heilbronn', 'Heilbronn (Anzeige 2)']);
+  assert.equal(karten[1].stadt, 'Heilbronn');
+  const fehler = vorschau_pruefe(karten);
+  assert.equal(fehler.length, 1);
+  assert.match(fehler[0], /Anzeige 2\): Anzeige führt auf .*pforzheim/);
+});

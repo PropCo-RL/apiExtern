@@ -1,0 +1,61 @@
+name: Google-Ads-Vorschau (Pflicht vor Merge)
+
+# Inhaber 07.12.: vor jedem Merge mit Änderung in ads/ ein Bild je Anzeigengruppe wie in der Google-Suche
+# (echter Stand aus Google Ads + Plan, nur lesen). Rot bei Regel-Verstoß oder KI-Urteil KRITISCH.
+# Bilder als Artefakt "ads-vorschau", Bericht als PR-Kommentar.
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'ads/**'
+      - 'pruefungen/56_ads_vorschau.mjs'
+      - '.github/workflows/ads-vorschau.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ads-vorschau-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ads-vorschau-pflicht:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Abhängigkeiten
+        run: |
+          (cd ads && npm install --no-audit --no-fund)
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npx playwright install --with-deps chromium
+      - name: Vorschau + Regeln + KI-Bewertung
+        env:
+          G_ADS_KEY: ${{ secrets.G_ADS_KEY }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
+          OUT_FILE: ads-vorschau.md
+        run: node pruefungen/56_ads_vorschau.mjs
+      - name: Bilder als Artefakt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ads-vorschau
+          path: ads-vorschau/*.png
+      - name: Bericht als PR-Kommentar posten
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('ads-vorschau.md') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMMER: ${{ github.event.pull_request.number }}
+        run: node pruefungen/90_pr_kommentar.js ads-vorschau.md "<!-- ki-ads-vorschau -->"
+      - name: Bericht in Job-Zusammenfassung
+        if: ${{ !cancelled() && hashFiles('ads-vorschau.md') != '' }}
+        run: cat ads-vorschau.md >> "$GITHUB_STEP_SUMMARY"

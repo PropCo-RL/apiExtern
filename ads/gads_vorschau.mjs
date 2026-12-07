@@ -1,0 +1,109 @@
+// =================================================================
+// GADS VORSCHAU – Pflicht vor jedem Merge mit Änderung in ads/ (Inhaber 07.12.2026)
+// Anlass: Vorschau „monteurzimmer heilbronn“ zeigte Zusatzlinks zu Mannheim, Kaiserslautern, Pforzheim.
+// Liest den echten Stand aus Google Ads (nur lesen), wendet den Plan von gads_stadt_anzeige.mjs an (Stand NACH dem Merge)
+// und baut je Anzeigengruppe eine Karte wie in der Google-Suche: Titel, Text, Zusatzlinks, Preise.
+// Regeln (rot): Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Wix-Seite (www.l8street.com), Texte zu lang,
+// Stadt-Anzeige ohne Stadtnamen im Titel. Bilder + KI-Bewertung: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
+// Zusatzlinks wie bei Google: an der Anzeigengruppe vor Kampagne vor Konto (die erste Ebene mit Links gilt).
+// =================================================================
+import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
+import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
+
+// Orte, die in Zusatzlinks/Zielen einer anderen Stadt nichts zu suchen haben (eigene Städte + alte Wix-Orte)
+export const ORTE = ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Mannheim', 'Kaiserslautern', 'Göppingen', 'Stuttgart', 'Sindelfingen'];
+const GRENZEN = { titel: 30, text: 90, link: 25 };
+
+// ---------- Orchestrator ----------
+export async function vorschau_lies_karten() {
+  if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen.');
+  const token = await gads_hole_token();
+  const stand = await vorschau_lies_stand(token);
+  const plan = stadt_baue_plan(await stadt_lies_stand(token));
+  return vorschau_baue_karten(vorschau_wende_plan_an(stand, plan));
+}
+
+async function vorschau_lies_stand(token) {
+  const frage = (gaql) => gads_frage_ab(token, gaql);
+  const link = (r) => ({ asset: r.asset?.resourceName, text: r.asset?.sitelinkAsset?.linkText || '', url: (r.asset?.finalUrls || [])[0] || '',
+    beschreibung: [r.asset?.sitelinkAsset?.description1, r.asset?.sitelinkAsset?.description2].filter(Boolean).join(' ') });
+  const felder = 'asset.resource_name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.final_urls';
+  const anzeigen = await frage(`SELECT campaign.resource_name, campaign.name, ad_group.resource_name, ad_group.name, ad_group_ad.ad.id,
+    ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
+    WHERE ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'`);
+  const gruppe = await frage(`SELECT ad_group_asset.ad_group, ${felder} FROM ad_group_asset WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`);
+  const kampagne = await frage(`SELECT campaign_asset.campaign, ${felder} FROM campaign_asset WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
+  const konto = await frage(`SELECT customer_asset.resource_name, ${felder} FROM customer_asset WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
+  return {
+    anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, kampagneRes: r.campaign?.resourceName, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName,
+      id: String(r.adGroupAd?.ad?.id), ziel: (r.adGroupAd?.ad?.finalUrls || [])[0] || '',
+      titel: (r.adGroupAd?.ad?.responsiveSearchAd?.headlines || []).map(t => ({ text: t.text, pin: t.pinnedField })),
+      texte: (r.adGroupAd?.ad?.responsiveSearchAd?.descriptions || []).map(t => t.text) })),
+    gruppenLinks: gruppe.map(r => ({ ebene: r.adGroupAsset?.adGroup, ...link(r) })),
+    kampagnenLinks: kampagne.map(r => ({ ebene: r.campaignAsset?.campaign, ...link(r) })),
+    kontoLinks: konto.map(r => ({ ebene: r.customerAsset?.resourceName, ...link(r) }))
+  };
+}
+
+// ---------- Reine Logik (getestet) ----------
+// Plan von gads_stadt_anzeige anwenden: neue Zusatzlinks an Anzeigengruppen, gelöste Konto-Links, neue Anzeigentexte
+export function vorschau_wende_plan_an(stand, plan) {
+  const neu = Object.fromEntries((plan || []).filter(o => o.assetOperation?.create?.sitelinkAsset)
+    .map(o => [o.assetOperation.create.resourceName, o.assetOperation.create]));
+  const dazu = (plan || []).filter(o => o.adGroupAssetOperation?.create?.fieldType === 'SITELINK' && neu[o.adGroupAssetOperation.create.asset])
+    .map(o => { const a = neu[o.adGroupAssetOperation.create.asset];
+      return { ebene: o.adGroupAssetOperation.create.adGroup, asset: a.resourceName, text: a.sitelinkAsset.linkText, url: a.finalUrls[0], beschreibung: '' }; });
+  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove).filter(Boolean));
+  const texte = Object.fromEntries((plan || []).filter(o => o.adOperation?.update).map(o => [o.adOperation.update.resourceName.split('/').pop(), o.adOperation.update.responsiveSearchAd]));
+  return { ...stand,
+    anzeigen: stand.anzeigen.map(a => (texte[a.id] ? { ...a, titel: texte[a.id].headlines.map(t => ({ text: t.text, pin: t.pinnedField })),
+      texte: texte[a.id].descriptions.map(t => t.text) } : a)),
+    gruppenLinks: [...stand.gruppenLinks, ...dazu],
+    kontoLinks: stand.kontoLinks.filter(l => !weg.has(l.ebene)) };
+}
+
+// Je Anzeigengruppe eine Karte (erste Anzeige); Zusatzlinks der spezifischsten Ebene, höchstens 6 wie bei Google
+export function vorschau_baue_karten(stand) {
+  const gesehen = new Set();
+  return stand.anzeigen.filter(a => !gesehen.has(a.gruppeRes) && gesehen.add(a.gruppeRes)).map(a => {
+    const ebenen = [stand.gruppenLinks.filter(l => l.ebene === a.gruppeRes), stand.kampagnenLinks.filter(l => l.ebene === a.kampagneRes), stand.kontoLinks];
+    const [links, herkunft] = [[ebenen[0], 'Anzeigengruppe'], [ebenen[1], 'Kampagne'], [ebenen[2], 'Konto']].find(([l]) => l.length) || [[], 'keine'];
+    return { kampagne: a.kampagne, gruppe: a.gruppe, stadt: vorschau_stadt(a.gruppe), ziel: a.ziel, titel: a.titel, texte: a.texte,
+      links: links.slice(0, 6), herkunft };
+  });
+}
+
+// Stadt der Anzeigengruppe („Heilbronn“, „Nähe Heilbronn“) – nur bekannte Orte, sonst ''
+export function vorschau_stadt(gruppe) {
+  const name = String(gruppe || '').replace(/^Nähe\s+/, '').trim();
+  return ORTE.includes(name) ? name : '';
+}
+
+// Regeln je Karte -> Liste von Fehlern (leer = grün)
+export function vorschau_pruefe(karten) {
+  const fehler = [];
+  for (const k of karten) {
+    const wo = `${k.kampagne} › ${k.gruppe}`;
+    const fremd = (s) => ORTE.filter(o => o !== k.stadt && vorschau_enthaelt(s, o));
+    for (const l of k.links) {
+      if (k.stadt && fremd(`${l.text} ${l.beschreibung} ${l.url}`).length) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${k.herkunft}) gehört zu ${fremd(`${l.text} ${l.beschreibung} ${l.url}`).join(', ')}`);
+      if (vorschau_ist_wix(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${k.herkunft}) führt auf die alte Wix-Seite ${l.url}`);
+      if (l.text.length > GRENZEN.link) fehler.push(`${wo}: Zusatzlink „${l.text}“ länger als ${GRENZEN.link} Zeichen`);
+    }
+    if (vorschau_ist_wix(k.ziel)) fehler.push(`${wo}: Anzeige führt auf die alte Wix-Seite ${k.ziel}`);
+    if (k.stadt && fremd(k.ziel).length) fehler.push(`${wo}: Anzeige führt auf ${k.ziel} (andere Stadt)`);
+    k.titel.filter(t => t.text.length > GRENZEN.titel).forEach(t => fehler.push(`${wo}: Titel „${t.text}“ länger als ${GRENZEN.titel} Zeichen`));
+    k.texte.filter(t => t.length > GRENZEN.text).forEach(t => fehler.push(`${wo}: Text länger als ${GRENZEN.text} Zeichen`));
+    if (k.stadt && !k.titel.some(t => vorschau_enthaelt(t.text, k.stadt))) fehler.push(`${wo}: kein Titel mit „${k.stadt}“`);
+  }
+  return fehler;
+}
+
+export function vorschau_enthaelt(text, ort) {
+  const klein = (s) => String(s || '').toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue');
+  return klein(text).includes(klein(ort)) || String(text || '').toLowerCase().includes(ort.toLowerCase());
+}
+
+export function vorschau_ist_wix(url) {
+  return /^https?:\/\/(www\.)?l8street\.com(\/|$|#)/i.test(String(url || '').trim());
+}

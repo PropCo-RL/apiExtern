@@ -80,7 +80,7 @@ export function stadt_echte_namen(plan, antwort) {
     .filter(([tmp, echt]) => tmp && echt));
 }
 
-async function stadt_lies_stand(token) {
+export async function stadt_lies_stand(token) {
   const namen = [...Object.keys(STAEDTE), ...Object.keys(NUR_LINKS)].flatMap(s => [`'${s}'`, `'Nähe ${s}'`]).join(', ');
   const frage = (gaql) => gads_frage_ab(token, gaql);
   const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group.resource_name, ad_group_ad.ad.id,

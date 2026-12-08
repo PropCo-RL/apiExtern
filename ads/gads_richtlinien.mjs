@@ -25,11 +25,11 @@ async function richtlinien_lies_stand(token) {
   const frage = (gaql) => gads_frage_ab(token, gaql);
   const asset = 'asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status, asset.policy_summary.policy_topic_entries';
   const lebt = `ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`;
-  const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group_ad.resource_name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status,
+  const anzeigen = await frage(`SELECT campaign.name, campaign.status, ad_group.name, ad_group.status, ad_group_ad.resource_name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status,
     ad_group_ad.policy_summary.policy_topic_entries FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND ${lebt}`);
-  const gruppe = await frage(`SELECT campaign.name, ad_group.name, ad_group_asset.resource_name, ad_group_asset.field_type, ${asset} FROM ad_group_asset
+  const gruppe = await frage(`SELECT campaign.name, campaign.status, ad_group.name, ad_group.status, ad_group_asset.resource_name, ad_group_asset.field_type, ${asset} FROM ad_group_asset
     WHERE ad_group_asset.status = 'ENABLED' AND ${lebt}`);
-  const kampagne = await frage(`SELECT campaign.name, campaign_asset.resource_name, campaign_asset.field_type, ${asset} FROM campaign_asset
+  const kampagne = await frage(`SELECT campaign.name, campaign.status, campaign_asset.resource_name, campaign_asset.field_type, ${asset} FROM campaign_asset
     WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`);
   const konto = await frage(`SELECT customer_asset.resource_name, customer_asset.field_type, ${asset} FROM customer_asset WHERE customer_asset.status = 'ENABLED'`);
   const reste = await frage(`SELECT ${asset} FROM asset WHERE asset.policy_summary.approval_status = '${ABGELEHNT}'`);

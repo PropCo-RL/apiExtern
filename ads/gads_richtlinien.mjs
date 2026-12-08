@@ -2,12 +2,13 @@
 // GADS RICHTLINIEN – Teil der Pflicht-Prüfung vor jedem Merge mit Änderung in ads/ (Inhaber 08.12.2026)
 // Anlass: Google-Mails „Richtlinienverstöße“ 08.12. (Zusatzlinks „Anfrage per WhatsApp“ -> wa.me abgelehnt, „Abweichendes Ziel“);
 // Inhaber: „vorsichtig, damit wir nicht gesperrt werden“ und „in Pflicht-Kontrolle diese Richtlinienverstöße mit aufnehmen“.
-// Liest (nur lesen), was Google abgelehnt oder eingeschränkt hat: Anzeigen und alle Assets an Anzeigengruppe, Kampagne, Konto.
+// Liest (nur lesen), was Google abgelehnt oder eingeschränkt hat: Anzeigen und alle Assets an Anzeigengruppe, Kampagne, Konto –
+// auch Maps-Standorte, die über Standort-Gruppen (Asset-Sets) verknüpft sind.
 // Rot: Abgelehntes hängt noch an einer nicht entfernten Anzeigengruppe/Kampagne oder am Konto (und der Plan löst es nicht).
 // Hinweis: eingeschränkt freigegeben, oder abgelehnt ohne Verknüpfung (Rest im Konto, wird nicht ausgeliefert).
 // Aufruf: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
 // =================================================================
-import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
+import { GADS, gads_hole_token, gads_frage_ab } from './gads_api.mjs';
 import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
 
 const ABGELEHNT = 'DISAPPROVED', EINGESCHRAENKT = ['APPROVED_LIMITED', 'AREA_OF_INTEREST_ONLY'];
@@ -39,11 +40,24 @@ async function richtlinien_lies_stand(token) {
   const reste = await frage(`SELECT ${asset} FROM asset WHERE asset.policy_summary.approval_status = '${ABGELEHNT}'`);
   const a = (r, wo, v) => ({ wo, verknuepfung: v?.resourceName, id: String(r.asset?.id), was: richtlinien_name(r.asset, v?.fieldType),
     status: r.asset?.policySummary?.approvalStatus, themen: richtlinien_themen(r.asset?.policySummary) });
+  // Maps-Standorte hängen nicht direkt, sondern über Standort-Gruppen (Asset-Sets) an Konto, Kampagne, Anzeigengruppe (Copilot-Review #51)
+  const set = 'asset_set.resource_name, asset_set.name, asset_set.location_group_parent_asset_set_id';
+  const mitglieder = await frage(`SELECT asset_set.resource_name, asset_set_asset.status, ${asset} FROM asset_set_asset WHERE asset_set_asset.status = 'ENABLED'`);
+  const setGruppe = await frage(`SELECT campaign.name, campaign.status, ad_group.name, ad_group.status, ad_group_asset_set.resource_name, ad_group_asset_set.status, ${set}
+    FROM ad_group_asset_set WHERE ad_group_asset_set.status = 'ENABLED' AND ${lebt}`);
+  const setKampagne = await frage(`SELECT campaign.name, campaign.status, campaign_asset_set.resource_name, campaign_asset_set.status, ${set}
+    FROM campaign_asset_set WHERE campaign_asset_set.status = 'ENABLED' AND campaign.status != 'REMOVED'`);
+  const setKonto = await frage(`SELECT customer_asset_set.resource_name, customer_asset_set.status, ${set} FROM customer_asset_set WHERE customer_asset_set.status = 'ENABLED'`);
+  const eltern = (r) => (r.assetSet?.locationGroupParentAssetSetId ? `customers/${GADS.KUNDE}/assetSets/${r.assetSet.locationGroupParentAssetSetId}` : null);
+  const sl = (r, wo, v) => ({ wo, verknuepfung: v?.resourceName, set: r.assetSet?.resourceName, name: r.assetSet?.name || '', eltern: eltern(r) });
+  const ueberSets = richtlinien_set_eintraege(mitglieder.map(r => ({ set: r.assetSet?.resourceName, ...a(r, '', null) })),
+    [...setGruppe.map(r => sl(r, `${r.campaign?.name} › ${r.adGroup?.name}`, r.adGroupAssetSet)), ...setKampagne.map(r => sl(r, `Kampagne ${r.campaign?.name}`, r.campaignAssetSet)),
+      ...setKonto.map(r => sl(r, 'Konto', r.customerAssetSet))]);
   return {
     anzeigen: anzeigen.map(r => ({ wo: `${r.campaign?.name} › ${r.adGroup?.name}`, verknuepfung: r.adGroupAd?.resourceName, id: String(r.adGroupAd?.ad?.id),
       was: `Anzeige ${r.adGroupAd?.ad?.id}`, status: r.adGroupAd?.policySummary?.approvalStatus, themen: richtlinien_themen(r.adGroupAd?.policySummary) })),
     assets: [...gruppe.map(r => a(r, `${r.campaign?.name} › ${r.adGroup?.name}`, r.adGroupAsset)), ...kampagne.map(r => a(r, `Kampagne ${r.campaign?.name}`, r.campaignAsset)),
-      ...konto.map(r => a(r, 'Konto', r.customerAsset))],
+      ...konto.map(r => a(r, 'Konto', r.customerAsset)), ...ueberSets],
     reste: reste.map(r => a(r, '', null))
   };
 }
@@ -52,6 +66,13 @@ async function richtlinien_lies_stand(token) {
 // Löst der Merge den schreibenden Lauf aus? (gleiche Pfade wie gads.yml; unbekannt/leer -> nein, also streng prüfen)
 export function richtlinien_plan_laeuft(dateien) {
   return (dateien || []).some(d => PLAN_PFADE.includes(d) || d.startsWith('ads/bilder/'));
+}
+
+// Assets, die über eine Standort-Gruppe verknüpft sind: Mitglied der verknüpften Gruppe oder ihrer Eltern-Sammlung
+// (dynamische Gruppe „L8 <Stadt> Standorte“ filtert die Sammlung aus dem Unternehmensprofil – streng: ganze Sammlung zählt)
+export function richtlinien_set_eintraege(mitglieder, links) {
+  return (links || []).flatMap(l => (mitglieder || []).filter(m => m.set && (m.set === l.set || m.set === l.eltern))
+    .map(({ set, ...m }) => ({ ...m, wo: `${l.wo}${l.name ? ` (Standort-Gruppe „${l.name}“)` : ' (Standort-Sammlung)'}`, verknuepfung: l.verknuepfung })));
 }
 
 // Lesbarer Name eines Assets: „Zusatzlink „Text“ (Ziel)“, sonst Art + Name/ID

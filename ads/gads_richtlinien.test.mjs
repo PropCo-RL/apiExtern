@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { richtlinien_pruefe, richtlinien_name, richtlinien_themen, richtlinien_plan_laeuft } from './gads_richtlinien.mjs';
+import { richtlinien_pruefe, richtlinien_name, richtlinien_themen, richtlinien_plan_laeuft, richtlinien_set_eintraege } from './gads_richtlinien.mjs';
 import { stadt_baue_abgelehnte_links } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
@@ -92,4 +92,35 @@ test('Plan zählt nur, wenn der Merge den schreibenden Lauf auslöst (Pfade wie 
   const yml = readFileSync(new URL('../.github/workflows/gads.yml', import.meta.url), 'utf8').match(/paths: \[(.*)\]/)[1].split(',').map(p => p.trim().replace(/'/g, ''));
   for (const pfad of yml) assert.equal(richtlinien_plan_laeuft([pfad.replace('**', 'heilbronn/zimmer_quer.jpg')]), true, pfad); // bleibt mit gads.yml im Gleichschritt
   assert.equal(yml.length, 5);
+});
+
+// Copilot-Review #51: Maps-Standorte hängen über Standort-Gruppen (Asset-Sets), nicht direkt. Echte Daten aus dem Lauf „extras“ 08.12.:
+// Standort-Assets Heilbronn 318057898542 (Listing 395575086086628346) und 318057898560 (Listing 33684312793750643), Gruppe „L8 Heilbronn Standorte“
+// (9144669294) an „Heilbronn“ (205738582227) und „Nähe Heilbronn“ (202168760306), Sammlung 9107180930 am Konto. Am 08.12. war kein Standort abgelehnt –
+// die Ablehnung ist hier der angenommene Fall, den die Regel rot machen muss.
+test('Maps-Standort über Standort-Gruppe: abgelehnt an aktiver Gruppe oder Konto-Sammlung -> rot statt „hängt an nichts Aktivem“; freigegeben -> grün', () => {
+  const SET = `${K}/assetSets/9144669294`, SAMMLUNG = `${K}/assetSets/9107180930`;
+  const ort = (id, status) => ({ id, type: 'LOCATION', policySummary: { approvalStatus: status, policyTopicEntries: status === 'DISAPPROVED' ? [{ topic: 'DESTINATION_MISMATCH' }] : [] } });
+  const mitglied = (a, set) => ({ set, ...eintrag(a, '', undefined) });
+  const links = [{ wo: 'Search › Heilbronn', verknuepfung: `${K}/adGroupAssetSets/205738582227~9144669294`, set: SET, name: 'L8 Heilbronn Standorte', eltern: SAMMLUNG },
+    { wo: 'Nähe Heilbronn › Nähe Heilbronn', verknuepfung: `${K}/adGroupAssetSets/202168760306~9144669294`, set: SET, name: 'L8 Heilbronn Standorte', eltern: SAMMLUNG },
+    { wo: 'Konto', verknuepfung: `${K}/customerAssetSets/9107180930`, set: SAMMLUNG, name: '', eltern: null }];
+  // Stand 08.12.: beide Standorte freigegeben -> 6 Einträge (2 Standorte x 3 Verknüpfungen), nichts rot
+  const gut = richtlinien_set_eintraege([mitglied(ort('318057898542', 'APPROVED'), SAMMLUNG), mitglied(ort('318057898560', 'APPROVED'), SAMMLUNG)], links);
+  assert.equal(gut.length, 6);
+  assert.ok(gut.every(e => !('set' in e)));
+  assert.deepEqual(richtlinien_pruefe({ anzeigen: ANZEIGEN_08_12, assets: gut, reste: [] }, []), { fehler: [], hinweise: [] });
+  // ein Standort abgelehnt: liegt in der Sammlung (Eltern der Gruppe) -> an beiden Anzeigengruppen und am Konto rot, kein „hängt an nichts Aktivem“
+  const schlecht = ort('318057898542', 'DISAPPROVED');
+  const assets = richtlinien_set_eintraege([mitglied(schlecht, SAMMLUNG), mitglied(ort('318057898560', 'APPROVED'), SAMMLUNG)], links);
+  const { fehler, hinweise } = richtlinien_pruefe({ anzeigen: [], assets, reste: [eintrag(schlecht, '', undefined)] }, []);
+  assert.deepEqual(fehler, ['Search › Heilbronn (Standort-Gruppe „L8 Heilbronn Standorte“): Maps-Standort (ID 318057898542) von Google abgelehnt (Richtlinie: Abweichendes Ziel)',
+    'Nähe Heilbronn › Nähe Heilbronn (Standort-Gruppe „L8 Heilbronn Standorte“): Maps-Standort (ID 318057898542) von Google abgelehnt (Richtlinie: Abweichendes Ziel)',
+    'Konto (Standort-Sammlung): Maps-Standort (ID 318057898542) von Google abgelehnt (Richtlinie: Abweichendes Ziel)']);
+  assert.deepEqual(hinweise, []);
+  // Mitglied direkt in der verknüpften Gruppe zählt ebenso; fremde Gruppe ohne Verknüpfung zählt nicht
+  assert.equal(richtlinien_set_eintraege([mitglied(schlecht, SET)], links).length, 2);
+  assert.deepEqual(richtlinien_set_eintraege([mitglied(schlecht, `${K}/assetSets/9107385396`)], links), []);
+  assert.deepEqual(richtlinien_set_eintraege([{ ...mitglied(schlecht, SET), set: undefined }], [{ wo: 'Konto', verknuepfung: 'x', set: undefined, name: '', eltern: null }]), []);
+  assert.deepEqual(richtlinien_set_eintraege(undefined, undefined), []);
 });

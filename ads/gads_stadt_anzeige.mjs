@@ -27,10 +27,10 @@ export const STAEDTE = {
       { header: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
       { header: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen',
-    maps: ['395575086086628346', '33684312793750643'], // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
-    // Besigheim Friedrichstraße 9 (Inhaber 08.12.: „kann noch dazu“). Eigene Gruppe: Google lässt den Filter einer
-    // vorhandenen Standort-Gruppe nicht ändern (Prüfläufe 08.12.: REQUIRED business_name_filter / FIELD_HAS_SUBFIELDS)
-    mapsDazu: { 'L8 Besigheim Standorte': ['3195210641965441869'] }
+    // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.). Besigheim (3195210641965441869) bewusst nicht hier:
+    // Inhaber 08.12. „lieber als Ludwigsburg und dort Werbung starten“. Merke: Google lässt den Filter einer vorhandenen
+    // Standort-Gruppe nicht ändern (Prüfläufe 08.12.: REQUIRED business_name_filter / FIELD_HAS_SUBFIELDS) -> neue Einträge = neue Gruppe
+    maps: ['395575086086628346', '33684312793750643']
   }
 };
 // Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
@@ -238,13 +238,9 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
 }
 
 // Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
-// an die Anzeigengruppen gehängt. Weitere Einträge der Stadt (mapsDazu) bekommen je eine eigene Gruppe, vorhandene Gruppen bleiben unberührt.
+// an die Anzeigengruppen gehängt
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  return [[`L8 ${stadt} Standorte`, k.maps], ...Object.entries(k.mapsDazu || {})]
-    .flatMap(([name, ids]) => stadt_baue_ort_gruppe(name, ids, gruppen, stand, zaehler));
-}
-
-function stadt_baue_ort_gruppe(name, ids, gruppen, stand, zaehler) {
+  const name = `L8 ${stadt} Standorte`, ids = k.maps;
   if (gruppen.length === 0 || ids.length === 0 || !stand.syncId || ids.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
   const vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;

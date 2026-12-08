@@ -349,7 +349,7 @@ test('Maps 08.12.: Besigheim kommt in die vorhandene Heilbronn-Gruppe (nur Filte
   assert.equal(sets.length, 2);
   assert.deepEqual(sets[0].update, { resourceName: hbSet, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: {
     listingIdFilters: ['395575086086628346', '33684312793750643', '3195210641965441869'] } } });
-  assert.equal(sets[0].updateMask, 'business_profile_location_group.dynamic_business_profile_location_group_filter.listing_id_filters');
+  assert.equal(sets[0].updateMask, 'business_profile_location_group');
   assert.equal(sets[1].create.name, 'L8 Pforzheim Standorte');
   assert.deepEqual(sets[1].create.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['3152288481461488190', '-401911574759704045']);
   const neu = stadt_baue_plan(stand).filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create);

@@ -249,7 +249,7 @@ export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
   const ist = vorhanden && stand.setFilter?.[name]; // Filter nicht gelesen -> nichts ändern
   const aendern = ist && [...ist].sort().join() !== [...k.maps].sort().join() ? [{ assetSetOperation: { update: { resourceName: set,
     businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } },
-  updateMask: 'business_profile_location_group.dynamic_business_profile_location_group_filter.listing_id_filters' } }] : [];
+  updateMask: 'business_profile_location_group' } }] : [];
   return [...anlegen, ...aendern, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
     .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
 }

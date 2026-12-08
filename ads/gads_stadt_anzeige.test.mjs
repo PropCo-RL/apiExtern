@@ -18,7 +18,8 @@ const ad = (id) => ({ id, responsiveSearchAd: { headlines: TITEL_07_12, descript
 const ANZEIGEN = [
   { kampagne: 'Search', gruppe: 'Heilbronn', gruppeRes: `${K}/adGroups/205738582227`, ad: ad('833849338314') },
   { kampagne: 'Nähe Heilbronn', gruppe: 'Nähe Heilbronn', gruppeRes: `${K}/adGroups/202168760306`, ad: ad('833849339451') }];
-const ORTE = ['-6549469746701656281', '395575086086628346', '33684312793750643', '1887636473256275880']; // Auszug der 15 Listing-IDs 07.12.
+// Auszug der 15 Listing-IDs 07.12.; die letzten drei laut Maps-Links des Inhabers 08.12. (Besigheim, Pforzheim Kaiser-Friedrich-Str. 131, Birkenfeld)
+const ORTE = ['-6549469746701656281', '395575086086628346', '33684312793750643', '1887636473256275880', '3195210641965441869', '3152288481461488190', '-401911574759704045'];
 const PREIS_07_12 = { resourceName: `${K}/assets/419640558240`, type: 'LOCATIONS', priceOfferings: [
   { header: '4-Zimmer, 8 Betten', description: 'Min. 3 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '12500000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/kf6' },
   { header: '2-Zimmer, 4 Betten', description: 'Min. 2 Personen, 6 Nächte', price: { currencyCode: 'EUR', amountMicros: '15000000' }, unit: 'PER_NIGHT', finalUrl: 'https://www.l8street.com/a/cs3' }] };
@@ -43,7 +44,7 @@ test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 
   assert.equal(stadt_baue_texte(mitTextPin, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd.descriptions[0].pinnedField, 'DESCRIPTION_1');
 });
 
-test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die 2 Heilbronner Maps-Einträge', () => {
+test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die Heilbronner Maps-Einträge (seit 08.12. mit Besigheim)', () => {
   const plan = stadt_baue_plan(STAND);
   const gruppen = ANZEIGEN.map(a => a.gruppeRes);
   const links = plan.filter(o => o.adGroupAssetOperation).map(o => o.adGroupAssetOperation.create);
@@ -60,7 +61,7 @@ test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, P
   const set = plan.find(o => o.assetSetOperation).assetSetOperation.create;
   assert.equal(set.type, 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP');
   assert.equal(set.locationGroupParentAssetSetId, '9107385396');
-  assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643']);
+  assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643', '3195210641965441869']);
   assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), gruppen.sort());
 });
 
@@ -209,7 +210,7 @@ test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohn
     assert.deepEqual(Object.fromEntries(k.sitelinks.slice(3).map(l => [l.text, l.url])),
       Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://a.l8street.com/a/${kuerzel}/`])));
     assert.ok(k.sitelinks.every(l => l.text.length <= 25), stadt);
-    assert.deepEqual(k.maps, []);
+    assert.deepEqual(k.maps, stadt === 'Pforzheim' ? ['3152288481461488190', '-401911574759704045'] : []); // nur vom Inhaber genannte Einträge
     assert.equal(k.preisMicros, '14000000');
     assert.equal(k.preisText, 'Pro Person, ab 2 Personen');
   }
@@ -239,13 +240,17 @@ test('Alltagsfall Plan 07.12.: 4 Städte bekommen Adress-Links nur zur eigenen S
     });
   }
   assert.deepEqual(plan.filter(o => o.adOperation).map(o => o.adOperation.update.resourceName.split('/').pop()).sort(), ['792916672225', '833052975533', '833849338314', '833849339451']);
-  assert.equal(plan.filter(o => o.assetSetOperation).length, 1); // nur „L8 Heilbronn Standorte“
-  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), ANZEIGEN.map(a => a.gruppeRes).sort());
+  assert.deepEqual(plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation.create.name), ['L8 Heilbronn Standorte', 'L8 Pforzheim Standorte']); // Karlsruhe/Heidelberg/Gera: nichts geraten
+  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(),
+    [...ANZEIGEN, ...GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'))].map(a => a.gruppeRes).sort());
   assert.equal(plan.filter(o => o.customerAssetOperation).length, 3);
   // zweiter Lauf: Adress-Links und Preis schon da, Anzeigen schon umgestellt -> für die 4 Städte nichts mehr
   const fertig = [pf, ka].map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE[a.gruppe]).adOperation.update.responsiveSearchAd } }));
   const alle = GRUPPEN_07_12.flatMap(g => [...STAEDTE[g.gruppe.replace('Nähe ', '')].sitelinks.map(l => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: l.text })), { gruppe: g.gruppeRes, art: 'PRICE' }]);
-  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: [...fertig, ...GRUPPEN_07_12.slice(2)], links: alle, preisAssets: [], kontoLinks: [] }), []);
+  const pfSet = `${K}/assetSets/88`, pfGruppen = GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'));
+  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: [...fertig, ...GRUPPEN_07_12.slice(2)], links: alle, preisAssets: [], kontoLinks: [],
+    sets: { 'L8 Pforzheim Standorte': pfSet }, setFilter: { 'L8 Pforzheim Standorte': ['-401911574759704045', '3152288481461488190'] },
+    setLinks: pfGruppen.map(g => `${g.gruppeRes}|${pfSet}`) }), []);
 });
 
 test('Preis-Block und Standort-Gruppe: unter 3 Adressen bzw. ohne belegte Maps-Einträge entsteht nichts', () => {
@@ -305,7 +310,9 @@ test('Alltagsfall übrige sechs Gruppen 07.12.: Preis an 1, Stadt an 2, 14-€-T
   }
   const fertig = UEBRIGE_07_12.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: neu[a.ad.id] } }));
   const links = fertig.flatMap(a => STAEDTE[a.stadt].sitelinks.map(l => ({ gruppe: a.gruppeRes, art: 'SITELINK', text: l.text })).concat([{ gruppe: a.gruppeRes, art: 'PRICE' }]));
-  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: fertig, links, preisAssets: [] }), []);
+  // nur noch die Maps-Gruppe der Gruppe „Nähe Pforzheim“ (seit 08.12.) ist offen, an Anzeigen/Links/Preisen nichts mehr
+  assert.ok(stadt_baue_plan({ ...STAND, anzeigen: fertig, links, preisAssets: [] }).every(o => o.assetSetOperation || o.adGroupAssetSetOperation));
+  assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: fertig, links, preisAssets: [], orte: [] }), []);
 });
 
 // Inhaber 08.12. („vorsichtig, damit wir nicht gesperrt werden“): Google-Mail „Richtlinienverstöße (2)“, Richtlinie „Abweichendes Ziel“.
@@ -330,4 +337,28 @@ test('Alltagsfall 08.12.: abgelehnte WhatsApp-Zusatzlinks werden von den Gruppen
   const neu = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
   assert.ok(neu.length > 0 && neu.every(a => a.finalUrls[0].startsWith('https://a.l8street.com/') && !/whatsapp/i.test(a.sitelinkAsset.linkText)));
   assert.equal(stadt_baue_plan({ ...STAND, anzeigen: [], links: [], preisAssets: [] }).filter(o => o.adGroupAssetOperation?.remove).length, 0); // zweiter Lauf: schon gelöst
+});
+
+// Lauf „extras“ 08.12.: „L8 Heilbronn Standorte“ = assetSets/9144669294 mit Keilstraße 15 + Großgartacher Str. 21, hängt an beiden Heilbronn-Gruppen.
+// Inhaber 08.12. (Maps-Links): Besigheim Friedrichstraße 9 dazu; Pforzheim = Kaiser-Friedrich-Straße 131 + Bahnhofstraße 64 Birkenfeld.
+test('Maps 08.12.: Besigheim kommt in die vorhandene Heilbronn-Gruppe (nur Filter ändern), Pforzheim bekommt eine eigene Gruppe mit 2 Einträgen', () => {
+  const hbSet = `${K}/assetSets/9144669294`, pf = GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'));
+  const stand = { ...STAND, anzeigen: [...ANZEIGEN, ...pf], sets: { 'L8 Heilbronn Standorte': hbSet },
+    setFilter: { 'L8 Heilbronn Standorte': ['395575086086628346', '33684312793750643'] }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${hbSet}`) };
+  const sets = stadt_baue_plan(stand).filter(o => o.assetSetOperation).map(o => o.assetSetOperation);
+  assert.equal(sets.length, 2);
+  assert.deepEqual(sets[0].update, { resourceName: hbSet, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: {
+    listingIdFilters: ['395575086086628346', '33684312793750643', '3195210641965441869'] } } });
+  assert.equal(sets[0].updateMask, 'business_profile_location_group.dynamic_business_profile_location_group_filter.listing_id_filters');
+  assert.equal(sets[1].create.name, 'L8 Pforzheim Standorte');
+  assert.deepEqual(sets[1].create.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['3152288481461488190', '-401911574759704045']);
+  const neu = stadt_baue_plan(stand).filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create);
+  assert.deepEqual(neu.map(o => o.adGroup).sort(), pf.map(g => g.gruppeRes).sort()); // Heilbronn hängt schon
+  assert.ok(neu.every(o => o.assetSet === sets[1].create.resourceName));
+  // Filter schon mit Besigheim (Reihenfolge egal) oder Filter nicht gelesen -> Heilbronn-Gruppe bleibt unberührt
+  const fertig = { ...stand, setFilter: { 'L8 Heilbronn Standorte': ['3195210641965441869', '33684312793750643', '395575086086628346'] } };
+  assert.ok(!stadt_baue_plan(fertig).some(o => o.assetSetOperation?.update));
+  assert.ok(!stadt_baue_plan({ ...stand, setFilter: undefined }).some(o => o.assetSetOperation?.update));
+  // Besigheim-Eintrag fehlt im Konto -> nichts raten, auch keine Filter-Änderung
+  assert.ok(!stadt_baue_plan({ ...stand, orte: ORTE.filter(id => id !== '3195210641965441869') }).some(o => o.assetSetOperation?.update));
 });

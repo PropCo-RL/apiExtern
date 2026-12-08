@@ -27,7 +27,10 @@ export const STAEDTE = {
       { header: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
       { header: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen',
-    maps: ['395575086086628346', '33684312793750643'] // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
+    // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.). Besigheim (3195210641965441869) bewusst nicht hier:
+    // Inhaber 08.12. „lieber als Ludwigsburg und dort Werbung starten“. Merke: Google lässt den Filter einer vorhandenen
+    // Standort-Gruppe nicht ändern (Prüfläufe 08.12.: REQUIRED business_name_filter / FIELD_HAS_SUBFIELDS) -> neue Einträge = neue Gruppe
+    maps: ['395575086086628346', '33684312793750643']
   }
 };
 // Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
@@ -44,7 +47,9 @@ const WHATSAPP_ZIEL = /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i;
 // Inhaber 07.12. abends („Heilbronn perfekt, gleich für Pforzheim und alle anderen – immer 14 €“): Anzeige wie Heilbronn.
 // Adressen von den Stadtseiten a.l8street.com/<stadt>/ am 07.12. Preise an der Gruppe nur ab 3 Adressen (Google-Minimum) –
 // daher nur Pforzheim. Heidelberg: Wohnungen der Stadtseite liegen in Ketsch/Ladenburg -> Ort steht im Link.
-// Maps-Einträge: Zuordnung der übrigen 13 Einträge zu den Städten ist nicht belegt -> keine Standort-Gruppe (nichts raten).
+// Maps-Einträge (Inhaber 08.12., Maps-Links je Stadt; Zuordnung über die Place-ID im Lauf „extras“ 08.12.):
+// Pforzheim = Kaiser-Friedrich-Straße 131 + Bahnhofstraße 64 Birkenfeld. Übrige Städte: kein Eintrag genannt -> keine Standort-Gruppe.
+export const MAPS = { Pforzheim: ['3152288481461488190', '-401911574759704045'] };
 export const STADT_PFADE = { Pforzheim: 'pforzheim', Karlsruhe: 'karlsruhe', Heidelberg: 'heidelberg', Gera: 'gera' };
 const ADRESSEN = {
   Pforzheim: [['Hohenzollernstraße 35', 'hz35'], ['Belremstraße 62', 'bel1'], ['Calwer Straße 112', 'cs1']],
@@ -61,7 +66,7 @@ export function stadt_konfig_fuer(stadt) {
   return { preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: `Monteurzimmer ${stadt}`, raus: [`${stadt} sofort ab €14 buchen`], // alter Preis-Titel doppelt
     ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}) },
     sitelinks: [...stadt_links_fuer(stadt, pfad), ...adressen], preise: adressen.length >= 3 ? adressen : [],
-    preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen', maps: [] };
+    preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen', maps: MAPS[stadt] || [] };
 }
 Object.keys(STADT_PFADE).forEach(stadt => { STAEDTE[stadt] = stadt_konfig_fuer(stadt); });
 // Alte Zusatzlinks am ganzen Konto (Wix-Zeit: Mannheim L8 Q2 Nr. 16, Kaiserslautern L8 Eisenbahnstr. 51, www-Link Pforzheim):
@@ -235,11 +240,12 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
 // Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
 // an die Anzeigengruppen gehängt
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  if (gruppen.length === 0 || k.maps.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
-  const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
+  const name = `L8 ${stadt} Standorte`, ids = k.maps;
+  if (gruppen.length === 0 || ids.length === 0 || !stand.syncId || ids.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
+  const vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
   const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',
-    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
+    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: ids } } } } }];
   return [...anlegen, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
     .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
 }

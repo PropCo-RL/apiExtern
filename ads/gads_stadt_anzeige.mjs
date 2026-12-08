@@ -27,8 +27,10 @@ export const STAEDTE = {
       { header: 'Großgartacher Str. 23', url: `${HB}/a/gg23f2l/` },
       { header: 'Sichererstraße 82/1', url: `${HB}/a/s82f1/` }],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen',
-    // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.) + Besigheim Friedrichstraße 9 (Inhaber 08.12.: „kann noch dazu“)
-    maps: ['395575086086628346', '33684312793750643', '3195210641965441869']
+    maps: ['395575086086628346', '33684312793750643'], // Listing-IDs Keilstraße 15, Großgartacher Str. 21 (Lauf „extras“ 07.12.)
+    // Besigheim Friedrichstraße 9 (Inhaber 08.12.: „kann noch dazu“). Eigene Gruppe: Google lässt den Filter einer
+    // vorhandenen Standort-Gruppe nicht ändern (Prüfläufe 08.12.: REQUIRED business_name_filter / FIELD_HAS_SUBFIELDS)
+    mapsDazu: { 'L8 Besigheim Standorte': ['3195210641965441869'] }
   }
 };
 // Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
@@ -124,8 +126,7 @@ export async function stadt_lies_stand(token) {
     asset.price_asset.price_offerings FROM ad_group_asset WHERE ad_group_asset.status = 'ENABLED'
     AND ad_group_asset.field_type IN ('SITELINK', 'PRICE')`);
   const orte = await frage(`SELECT asset.location_asset.business_profile_locations FROM asset WHERE asset.type = 'LOCATION'`);
-  const sets = await frage(`SELECT asset_set.id, asset_set.resource_name, asset_set.name, asset_set.type,
-    asset_set.business_profile_location_group.dynamic_business_profile_location_group_filter.listing_id_filters FROM asset_set
+  const sets = await frage(`SELECT asset_set.id, asset_set.resource_name, asset_set.name, asset_set.type FROM asset_set
     WHERE asset_set.status = 'ENABLED'`);
   const setLinks = await frage(`SELECT ad_group_asset_set.ad_group, ad_group_asset_set.asset_set FROM ad_group_asset_set
     WHERE ad_group_asset_set.status = 'ENABLED'`);
@@ -143,8 +144,6 @@ export async function stadt_lies_stand(token) {
       resourceName: r.adGroupAsset?.resourceName, id: String(r.asset?.id), url: (r.asset?.finalUrls || [])[0] || '' })),
     orte: orte.flatMap(r => (r.asset?.locationAsset?.businessProfileLocations || []).map(b => String(b.listingId))),
     sets: Object.fromEntries(sets.map(r => [r.assetSet?.name, r.assetSet?.resourceName])),
-    setFilter: Object.fromEntries(sets.map(r => [r.assetSet?.name,
-      (r.assetSet?.businessProfileLocationGroup?.dynamicBusinessProfileLocationGroupFilter?.listingIdFilters || []).map(String)])),
     syncId: stadt_sync_id(sets),
     setLinks: setLinks.map(r => `${r.adGroupAssetSet?.adGroup}|${r.adGroupAssetSet?.assetSet}`),
     preisAssets: preis.map(r => ({ resourceName: r.asset?.resourceName, ...r.asset?.priceAsset })) };
@@ -239,18 +238,19 @@ export function stadt_baue_preise(gruppe, k, links, zaehler) {
 }
 
 // Maps-Standorte: Gruppe „L8 <Stadt> Standorte“ (nur die Einträge der Stadt aus dem Unternehmensprofil, per Listing-ID),
-// an die Anzeigengruppen gehängt. Gibt es die Gruppe schon mit anderen Einträgen (neuer Eintrag dazu), wird nur ihr Filter angepasst.
+// an die Anzeigengruppen gehängt. Weitere Einträge der Stadt (mapsDazu) bekommen je eine eigene Gruppe, vorhandene Gruppen bleiben unberührt.
 export function stadt_baue_orte(stadt, gruppen, k, stand, zaehler) {
-  if (gruppen.length === 0 || k.maps.length === 0 || !stand.syncId || k.maps.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
-  const name = `L8 ${stadt} Standorte`, vorhanden = stand.sets[name];
+  return [[`L8 ${stadt} Standorte`, k.maps], ...Object.entries(k.mapsDazu || {})]
+    .flatMap(([name, ids]) => stadt_baue_ort_gruppe(name, ids, gruppen, stand, zaehler));
+}
+
+function stadt_baue_ort_gruppe(name, ids, gruppen, stand, zaehler) {
+  if (gruppen.length === 0 || ids.length === 0 || !stand.syncId || ids.some(id => !stand.orte.includes(id))) return []; // fehlt etwas -> nichts raten
+  const vorhanden = stand.sets[name];
   const set = vorhanden || `customers/${GADS.KUNDE}/assetSets/-${(zaehler.n += 1)}`;
   const anlegen = vorhanden ? [] : [{ assetSetOperation: { create: { resourceName: set, name, type: 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP',
-    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } } } }];
-  const ist = vorhanden && stand.setFilter?.[name]; // Filter nicht gelesen -> nichts ändern
-  const aendern = ist && [...ist].sort().join() !== [...k.maps].sort().join() ? [{ assetSetOperation: { update: { resourceName: set,
-    businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: k.maps } } },
-  updateMask: 'business_profile_location_group' } }] : [];
-  return [...anlegen, ...aendern, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
+    locationGroupParentAssetSetId: stand.syncId, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: { listingIdFilters: ids } } } } }];
+  return [...anlegen, ...gruppen.filter(g => !stand.setLinks.includes(`${g}|${set}`))
     .map(adGroup => ({ adGroupAssetSetOperation: { create: { adGroup, assetSet: set } } }))];
 }
 

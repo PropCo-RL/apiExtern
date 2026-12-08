@@ -44,7 +44,7 @@ test('Alltagsfall Titel: Preis fest an 1, „Monteurzimmer Heilbronn“ fest an 
   assert.equal(stadt_baue_texte(mitTextPin, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd.descriptions[0].pinnedField, 'DESCRIPTION_1');
 });
 
-test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die Heilbronner Maps-Einträge (seit 08.12. mit Besigheim)', () => {
+test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, Preise und nur die Heilbronner Maps-Einträge (seit 08.12. Besigheim als eigene Gruppe)', () => {
   const plan = stadt_baue_plan(STAND);
   const gruppen = ANZEIGEN.map(a => a.gruppeRes);
   const links = plan.filter(o => o.adGroupAssetOperation).map(o => o.adGroupAssetOperation.create);
@@ -61,8 +61,8 @@ test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, P
   const set = plan.find(o => o.assetSetOperation).assetSetOperation.create;
   assert.equal(set.type, 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP');
   assert.equal(set.locationGroupParentAssetSetId, '9107385396');
-  assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643', '3195210641965441869']);
-  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), gruppen.sort());
+  assert.deepEqual(set.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['395575086086628346', '33684312793750643']);
+  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), [...gruppen, ...gruppen].sort()); // je Gruppe Heilbronn + Besigheim
 });
 
 test('Zweiter Lauf: vorhandene Links, Preise, Standort-Gruppe ändern nichts mehr; fehlender Maps-Eintrag -> nichts raten', () => {
@@ -70,7 +70,9 @@ test('Zweiter Lauf: vorhandene Links, Preise, Standort-Gruppe ändern nichts meh
   const links = ANZEIGEN.flatMap(a => [...STAEDTE.Heilbronn.sitelinks.map(s => ({ gruppe: a.gruppeRes, art: 'SITELINK', text: s.text })),
     { gruppe: a.gruppeRes, art: 'PRICE' }]);
   const fertigeAds = ANZEIGEN.map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE.Heilbronn).adOperation.update.responsiveSearchAd } }));
-  const fertig = { ...STAND, anzeigen: fertigeAds, links, sets: { 'L8 Heilbronn Standorte': set }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${set}`), preisAssets: [] };
+  const bs = `${K}/assetSets/78`; // Besigheim-Gruppe seit 08.12.
+  const fertig = { ...STAND, anzeigen: fertigeAds, links, sets: { 'L8 Heilbronn Standorte': set, 'L8 Besigheim Standorte': bs },
+    setLinks: ANZEIGEN.flatMap(a => [`${a.gruppeRes}|${set}`, `${a.gruppeRes}|${bs}`]), preisAssets: [] };
   assert.equal(stadt_baue_plan(fertig).length, 0);
   assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], orte: [] }).length, 0);
   assert.equal(stadt_baue_plan({ ...fertig, sets: {}, setLinks: [], syncId: null }).length, 0); // ohne Profil-Abgleich nichts raten
@@ -240,16 +242,16 @@ test('Alltagsfall Plan 07.12.: 4 Städte bekommen Adress-Links nur zur eigenen S
     });
   }
   assert.deepEqual(plan.filter(o => o.adOperation).map(o => o.adOperation.update.resourceName.split('/').pop()).sort(), ['792916672225', '833052975533', '833849338314', '833849339451']);
-  assert.deepEqual(plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation.create.name), ['L8 Heilbronn Standorte', 'L8 Pforzheim Standorte']); // Karlsruhe/Heidelberg/Gera: nichts geraten
+  assert.deepEqual(plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation.create.name), ['L8 Heilbronn Standorte', 'L8 Besigheim Standorte', 'L8 Pforzheim Standorte']); // Karlsruhe/Heidelberg/Gera: nichts geraten
   assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(),
-    [...ANZEIGEN, ...GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'))].map(a => a.gruppeRes).sort());
+    [...ANZEIGEN, ...ANZEIGEN, ...GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'))].map(a => a.gruppeRes).sort());
   assert.equal(plan.filter(o => o.customerAssetOperation).length, 3);
   // zweiter Lauf: Adress-Links und Preis schon da, Anzeigen schon umgestellt -> für die 4 Städte nichts mehr
   const fertig = [pf, ka].map(a => ({ ...a, ad: { id: a.ad.id, responsiveSearchAd: stadt_baue_texte(a.ad, STAEDTE[a.gruppe]).adOperation.update.responsiveSearchAd } }));
   const alle = GRUPPEN_07_12.flatMap(g => [...STAEDTE[g.gruppe.replace('Nähe ', '')].sitelinks.map(l => ({ gruppe: g.gruppeRes, art: 'SITELINK', text: l.text })), { gruppe: g.gruppeRes, art: 'PRICE' }]);
   const pfSet = `${K}/assetSets/88`, pfGruppen = GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'));
   assert.deepEqual(stadt_baue_plan({ ...STAND, anzeigen: [...fertig, ...GRUPPEN_07_12.slice(2)], links: alle, preisAssets: [], kontoLinks: [],
-    sets: { 'L8 Pforzheim Standorte': pfSet }, setFilter: { 'L8 Pforzheim Standorte': ['-401911574759704045', '3152288481461488190'] },
+    sets: { 'L8 Pforzheim Standorte': pfSet },
     setLinks: pfGruppen.map(g => `${g.gruppeRes}|${pfSet}`) }), []);
 });
 
@@ -341,24 +343,25 @@ test('Alltagsfall 08.12.: abgelehnte WhatsApp-Zusatzlinks werden von den Gruppen
 
 // Lauf „extras“ 08.12.: „L8 Heilbronn Standorte“ = assetSets/9144669294 mit Keilstraße 15 + Großgartacher Str. 21, hängt an beiden Heilbronn-Gruppen.
 // Inhaber 08.12. (Maps-Links): Besigheim Friedrichstraße 9 dazu; Pforzheim = Kaiser-Friedrich-Straße 131 + Bahnhofstraße 64 Birkenfeld.
-test('Maps 08.12.: Besigheim kommt in die vorhandene Heilbronn-Gruppe (nur Filter ändern), Pforzheim bekommt eine eigene Gruppe mit 2 Einträgen', () => {
+// Prüfläufe 08.12.: Google lehnt das Ändern des Filters einer vorhandenen Gruppe ab -> Besigheim als eigene Gruppe.
+test('Maps 08.12.: Besigheim wird eigene Gruppe an den Heilbronn-Anzeigen (vorhandene Gruppe unberührt), Pforzheim bekommt eine Gruppe mit 2 Einträgen', () => {
   const hbSet = `${K}/assetSets/9144669294`, pf = GRUPPEN_07_12.filter(g => g.gruppe.endsWith('Pforzheim'));
-  const stand = { ...STAND, anzeigen: [...ANZEIGEN, ...pf], sets: { 'L8 Heilbronn Standorte': hbSet },
-    setFilter: { 'L8 Heilbronn Standorte': ['395575086086628346', '33684312793750643'] }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${hbSet}`) };
-  const sets = stadt_baue_plan(stand).filter(o => o.assetSetOperation).map(o => o.assetSetOperation);
-  assert.equal(sets.length, 2);
-  assert.deepEqual(sets[0].update, { resourceName: hbSet, businessProfileLocationGroup: { dynamicBusinessProfileLocationGroupFilter: {
-    listingIdFilters: ['395575086086628346', '33684312793750643', '3195210641965441869'] } } });
-  assert.equal(sets[0].updateMask, 'business_profile_location_group');
-  assert.equal(sets[1].create.name, 'L8 Pforzheim Standorte');
-  assert.deepEqual(sets[1].create.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters, ['3152288481461488190', '-401911574759704045']);
-  const neu = stadt_baue_plan(stand).filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create);
-  assert.deepEqual(neu.map(o => o.adGroup).sort(), pf.map(g => g.gruppeRes).sort()); // Heilbronn hängt schon
-  assert.ok(neu.every(o => o.assetSet === sets[1].create.resourceName));
-  // Filter schon mit Besigheim (Reihenfolge egal) oder Filter nicht gelesen -> Heilbronn-Gruppe bleibt unberührt
-  const fertig = { ...stand, setFilter: { 'L8 Heilbronn Standorte': ['3195210641965441869', '33684312793750643', '395575086086628346'] } };
-  assert.ok(!stadt_baue_plan(fertig).some(o => o.assetSetOperation?.update));
-  assert.ok(!stadt_baue_plan({ ...stand, setFilter: undefined }).some(o => o.assetSetOperation?.update));
-  // Besigheim-Eintrag fehlt im Konto -> nichts raten, auch keine Filter-Änderung
-  assert.ok(!stadt_baue_plan({ ...stand, orte: ORTE.filter(id => id !== '3195210641965441869') }).some(o => o.assetSetOperation?.update));
+  const stand = { ...STAND, anzeigen: [...ANZEIGEN, ...pf], sets: { 'L8 Heilbronn Standorte': hbSet }, setLinks: ANZEIGEN.map(a => `${a.gruppeRes}|${hbSet}`) };
+  const plan = stadt_baue_plan(stand), sets = plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation);
+  assert.ok(sets.every(o => o.create && !o.update && o.create.type === 'BUSINESS_PROFILE_DYNAMIC_LOCATION_GROUP' && o.create.locationGroupParentAssetSetId === '9107385396'));
+  assert.deepEqual(sets.map(o => [o.create.name, o.create.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters]),
+    [['L8 Besigheim Standorte', ['3195210641965441869']], ['L8 Pforzheim Standorte', ['3152288481461488190', '-401911574759704045']]]);
+  const neu = plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create);
+  assert.deepEqual(neu.filter(o => o.assetSet === sets[0].create.resourceName).map(o => o.adGroup).sort(), ANZEIGEN.map(a => a.gruppeRes).sort());
+  assert.deepEqual(neu.filter(o => o.assetSet === sets[1].create.resourceName).map(o => o.adGroup).sort(), pf.map(g => g.gruppeRes).sort());
+  assert.equal(neu.length, 4); // die vorhandene Heilbronn-Gruppe wird nicht neu verknüpft
+  assert.notEqual(sets[0].create.resourceName, sets[1].create.resourceName);
+  // zweiter Lauf: beide neuen Gruppen da und verknüpft -> keine Standort-Änderung mehr
+  const bs = `${K}/assetSets/91`, ps = `${K}/assetSets/92`;
+  const fertig = { ...stand, sets: { ...stand.sets, 'L8 Besigheim Standorte': bs, 'L8 Pforzheim Standorte': ps },
+    setLinks: [...stand.setLinks, ...ANZEIGEN.map(a => `${a.gruppeRes}|${bs}`), ...pf.map(g => `${g.gruppeRes}|${ps}`)] };
+  assert.ok(!stadt_baue_plan(fertig).some(o => o.assetSetOperation || o.adGroupAssetSetOperation));
+  // Besigheim-Eintrag fehlt im Konto -> nichts raten: keine Besigheim-Gruppe, Pforzheim trotzdem
+  assert.deepEqual(stadt_baue_plan({ ...stand, orte: ORTE.filter(id => id !== '3195210641965441869') }).filter(o => o.assetSetOperation)
+    .map(o => o.assetSetOperation.create.name), ['L8 Pforzheim Standorte']);
 });

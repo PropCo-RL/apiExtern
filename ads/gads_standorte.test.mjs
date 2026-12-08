@@ -63,7 +63,9 @@ test('Plan: nichts doppelt anlegen – vorhandene Gruppen/Kampagnen überspringe
   assert.equal(budget[0].campaignBudgetOperation.create.amountMicros, '50000000');
   const fertig = standorte_baue_plan({ kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Gera', 'Heidelberg', 'Heilbronn'],
     kampagnen: STANDORTE.map(s => `Nähe ${s.stadt}`) });
-  assert.equal(fertig.length, 0);
+  assert.deepEqual(fertig.filter(o => o.adGroupOperation).map(o => o.adGroupOperation.create.name), ['Ludwigsburg']); // seit 08.12. fehlt dann nur Ludwigsburg
+  assert.equal(standorte_baue_plan({ kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Gera', 'Heidelberg', 'Heilbronn', 'Ludwigsburg'],
+    kampagnen: STANDORTE.map(s => `Nähe ${s.stadt}`) }).length, 0);
   const ids = plan.map(o => JSON.stringify(o).match(/\/-\d+"/g) || []).flat();
   assert.ok(ids.length > 0);
   const nurGruppen = standorte_baue_plan({ kampagne: 'k', vorlage: VORLAGE, gruppen: [], kampagnen: STANDORTE.map(s => `Nähe ${s.stadt}`) });
@@ -77,8 +79,8 @@ const STAEDTE_03_12 = ['Gera', 'Heidelberg', 'Karlsruhe', 'Pforzheim']; // Stand
 const NAEHE_IST = STAEDTE_03_12.map((s, i) => ({ name: `Nähe ${s}`, resourceName: `customers/1/campaigns/${100 + i}`, biddingStrategy: '' }));
 const STAND_03_12 = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
   kampagnen: ['Search', ...NAEHE_IST.map(k => k.name)], naehe: NAEHE_IST, strategie: null };
-// Heilbronn (ab 06.12. in STANDORTE) als schon vorhanden markieren, damit der Fall nur den Stand vom 03.12. prüft
-const OHNE_HEILBRONN = (stand) => ({ ...stand, gruppen: [...stand.gruppen, 'Heilbronn'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn'] });
+// Heilbronn (ab 06.12. in STANDORTE) und Ludwigsburg (ab 08.12.) als schon vorhanden markieren, damit der Fall nur den Stand vom 03.12. prüft
+const OHNE_HEILBRONN = (stand) => ({ ...stand, gruppen: [...stand.gruppen, 'Heilbronn', 'Ludwigsburg'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn', 'Nähe Ludwigsburg'] });
 
 test('Echter Fall 03.12.: 4 „Nähe“-Kampagnen falsch konfiguriert -> eine gemeinsame Strategie (max. 12 €/Klick), alle 4 umgestellt', () => {
   const plan = standorte_baue_plan(OHNE_HEILBRONN(STAND_03_12));
@@ -111,7 +113,7 @@ test('Alltagsfall 06.12.: Heilbronn neu (Search + Nähe) im vorhandenen gemeinsa
   const s = 'customers/1/biddingStrategies/7', b = 'customers/1/campaignBudgets/9';
   const alt = STANDORTE.filter(x => x.stadt !== 'Heilbronn').map((x, i) => ({ name: `Nähe ${x.stadt}`, resourceName: `customers/1/campaigns/${100 + i}`,
     biddingStrategy: s, campaignBudget: b, budgetBetrag: '30000000' }));
-  const stand = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera'],
+  const stand = { kampagne: 'customers/1/campaigns/2', vorlage: VORLAGE, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Ludwigsburg'], // Ludwigsburg (08.12.) hier schon da
     kampagnen: ['Search', ...alt.map(k => k.name)], naehe: alt, strategie: s };
   const plan = standorte_baue_plan(stand);
   assert.deepEqual(plan.filter(o => o.adGroupOperation).map(o => o.adGroupOperation.create.name), ['Heilbronn', 'Nähe Heilbronn']);
@@ -130,4 +132,39 @@ test('Alltagsfall 06.12.: Heilbronn neu (Search + Nähe) im vorhandenen gemeinsa
   const fertig = { ...stand, gruppen: [...stand.gruppen, 'Heilbronn'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn'],
     naehe: alt.map(k => ({ ...k, budgetBetrag: '50000000' })) };
   assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt, Budget nicht erneut
+});
+
+// Alltagsfall Inhaber 08.12.2026: Maps-Eintrag Besigheim (Friedrichstraße 9) „lieber als Ludwigsburg und dort Werbung starten“.
+// Stand laut Lauf „extras“ 08.12.: 5 Städte in „Search“, 5 „Nähe“-Kampagnen im gemeinsamen Budget 16140182382 (50 €/Tag),
+// Strategie 12370099821; Vorlage = Karlsruhe-Anzeige 833052975533 wie sie am 08.12. bei Google steht.
+const VORLAGE_08_12 = { headlines: [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Karlsruhe', pinnedField: 'HEADLINE_2' }, { text: 'Monteurwohnung Karlsruhe' }, { text: 'Monteurunterkunft Karlsruhe' }, { text: 'Ganze Wohnungen ab 2 Pers.' }, { text: '4–8 Einzelbetten pro Wohnung' }, { text: 'Direkt vom Anbieter L8 Street' }, { text: 'Volle Küche, WLAN & Parkplatz' }, { text: 'Für Firmen & Bautrupps' }, { text: 'Schnelles Angebot für Teams' }, { text: 'Jetzt Angebot anfordern' }, { text: '4,4/5 aus über 600 Bewertungen' }, { text: 'Anfrage per WhatsApp' }, { text: 'Self-Check-in mit Türcode' }],
+  descriptions: [{ text: 'Komplette Monteurwohnungen in Karlsruhe für Firmen & Bautrupps. Jetzt Angebot anfordern!' }, { text: 'Ganze Wohnung in Karlsruhe direkt vom Eigentümer – ab 14 € pro Person und Nacht.' }, { text: 'Ganze Wohnung mit eigenem Bad, eigener Küche und Waschmaschine – ohne geteilte Bereiche.' }, { text: 'Self-Check-in mit Türcode, Parkplatz und WLAN. Ganze Wohnungen ab 2 Personen.' }] };
+test('Alltagsfall 08.12.: Ludwigsburg neu (Search + „Nähe Ludwigsburg“) im vorhandenen Budget, ohne Budget-Änderung, Texte ohne fremde Stadt', () => {
+  const b = 'customers/4086957872/campaignBudgets/16140182382', s = 'customers/4086957872/biddingStrategies/12370099821';
+  const alt = ['Heidelberg', 'Karlsruhe', 'Gera', 'Pforzheim', 'Heilbronn'].map((stadt, i) => ({ name: `Nähe ${stadt}`, resourceName: `customers/4086957872/campaigns/${24583156242 + i}`,
+    biddingStrategy: s, campaignBudget: b, budgetBetrag: '50000000' }));
+  const stand = { kampagne: 'customers/4086957872/campaigns/23468824534', vorlage: VORLAGE_08_12, gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera'],
+    kampagnen: ['Search', ...alt.map(k => k.name)], naehe: alt, strategie: s };
+  const plan = standorte_baue_plan(stand);
+  assert.deepEqual(plan.filter(o => o.adGroupOperation).map(o => [o.adGroupOperation.create.name, o.adGroupOperation.create.campaign === stand.kampagne]),
+    [['Ludwigsburg', true], ['Nähe Ludwigsburg', false]]);
+  const neu = plan.filter(o => o.campaignOperation?.create).map(o => o.campaignOperation.create);
+  assert.deepEqual(neu.map(k => [k.name, k.campaignBudget, k.biddingStrategy]), [['Nähe Ludwigsburg', b, s]]);
+  assert.equal(plan.filter(o => o.campaignBudgetOperation || o.biddingStrategyOperation || o.campaignOperation?.update).length, 0); // 50 €/Tag bleiben, kein zweites Budget
+  const umkreis = plan.map(o => o.campaignCriterionOperation?.create).find(c => c?.proximity); // 25 km um Ludwigsburg (48.8975, 9.1916) – Besigheim liegt darin
+  assert.deepEqual(umkreis.proximity, { radius: 25, radiusUnits: 'KILOMETERS', geoPoint: { latitudeInMicroDegrees: 48897500, longitudeInMicroDegrees: 9191600 } });
+  const begriffe = plan.filter(o => o.adGroupCriterionOperation).map(o => o.adGroupCriterionOperation.create.keyword.text);
+  assert.ok(begriffe.includes('monteurzimmer ludwigsburg') && begriffe.includes('monteurzimmer in der nähe'));
+  const anzeigen = plan.filter(o => o.adGroupAdOperation).map(o => o.adGroupAdOperation.create.ad);
+  assert.equal(anzeigen.length, 2);
+  for (const a of anzeigen) {
+    assert.deepEqual(a.finalUrls, ['https://a.l8street.com/ludwigsburg/']);
+    const titel = a.responsiveSearchAd.headlines.map(h => h.text), texte = a.responsiveSearchAd.descriptions.map(d => d.text);
+    assert.deepEqual(a.responsiveSearchAd.headlines[0], { text: 'Monteurzimmer Ludwigsburg', pinnedField: 'HEADLINE_2' });
+    assert.ok(titel.includes('Monteurwohnung Ludwigsburg') && titel.length <= 15 && titel.every(t => t.length <= 30));
+    assert.ok(texte.length >= 2 && texte.every(t => t.length <= 90));
+    assert.ok(![...titel, ...texte].some(t => /Karlsruhe|Heilbronn|Pforzheim|Gera|Heidelberg|Türcode|Parkplatz|€/.test(t))); // keine fremde Stadt, keine Objekt-Aussagen aus Karlsruhe
+  }
+  const fertig = { ...stand, gruppen: [...stand.gruppen, 'Ludwigsburg'], kampagnen: [...stand.kampagnen, 'Nähe Ludwigsburg'] };
+  assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt
 });

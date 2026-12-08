@@ -36,8 +36,10 @@ export const STAEDTE = {
 // Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
 // Kein WhatsApp-Link mehr: Google hat „Anfrage per WhatsApp“ (Ziel wa.me) am 08.12. abgelehnt („Abweichendes Ziel“ – Zusatzlinks
 // müssen auf die eigene Website führen). Inhaber 08.12.: vorsichtig sein, keine Sperre riskieren.
+// Ludwigsburg: keine Wohnung in der Stadt selbst (Besigheim, Vaihingen) -> „bei“ statt „in“ (Claude-Review #52)
+const LINK_TEXTE = { Ludwigsburg: 'Wohnungen bei Ludwigsburg' };
 export function stadt_links_fuer(stadt, pfad) {
-  return [{ text: `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
+  return [{ text: LINK_TEXTE[stadt] || `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
     { text: 'Alle Standorte', url: `${HB}/` }];
 }
 // Abgelehnte WhatsApp-Zusatzlinks (Lauf „extras“ 08.12., DESTINATION_MISMATCH): von den Anzeigengruppen lösen – ebenso jeden
@@ -49,22 +51,30 @@ const WHATSAPP_ZIEL = /^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i;
 // daher nur Pforzheim. Heidelberg: Wohnungen der Stadtseite liegen in Ketsch/Ladenburg -> Ort steht im Link.
 // Maps-Einträge (Inhaber 08.12., Maps-Links je Stadt; Zuordnung über die Place-ID im Lauf „extras“ 08.12.):
 // Pforzheim = Kaiser-Friedrich-Straße 131 + Bahnhofstraße 64 Birkenfeld. Übrige Städte: kein Eintrag genannt -> keine Standort-Gruppe.
-export const MAPS = { Pforzheim: ['3152288481461488190', '-401911574759704045'] };
-export const STADT_PFADE = { Pforzheim: 'pforzheim', Karlsruhe: 'karlsruhe', Heidelberg: 'heidelberg', Gera: 'gera' };
+// Ludwigsburg (Inhaber 08.12. „lieber als Ludwigsburg und dort Werbung starten“) = Besigheim Friedrichstraße 9.
+export const MAPS = { Pforzheim: ['3152288481461488190', '-401911574759704045'], Ludwigsburg: ['3195210641965441869'] };
+export const STADT_PFADE = { Pforzheim: 'pforzheim', Karlsruhe: 'karlsruhe', Heidelberg: 'heidelberg', Gera: 'gera', Ludwigsburg: 'ludwigsburg' };
 const ADRESSEN = {
   Pforzheim: [['Hohenzollernstraße 35', 'hz35'], ['Belremstraße 62', 'bel1'], ['Calwer Straße 112', 'cs1']],
   Karlsruhe: [['Zähringerstraße 49', 'zs49'], ['Elsa-Brändström-Str. 13A', 'eb13']],
   Heidelberg: [['Arndtstraße 5, Ketsch', 'ketsch1'], ['An d. Beint 13, Ladenburg', 'ladenburg']],
-  Gera: [['Gagarinstraße 123', 'gera4']]
+  Gera: [['Gagarinstraße 123', 'gera4']],
+  // Stadtseite a.l8street.com/ludwigsburg/ am 08.12.: keine Wohnung in Ludwigsburg selbst -> Ort steht im Link (wie Heidelberg)
+  Ludwigsburg: [['Friedrichstr. 9 Besigheim', 'besigheim0'], ['Stephanstr. 3, Vaihingen', 's3']]
 };
 // Alte Texte mit eigenem Preis/MwSt. der Anzeigen 792916672225 (Pforzheim) und 833052975533/833452556070 (Karlsruhe), Lauf „extras“ 07.12.
 const ALTE_TEXTE = { Pforzheim: 'Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.',
   Karlsruhe: 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.' };
+// Ludwigsburg: Wohnungen liegen in Besigheim/Vaihingen -> „im Raum“ statt „in“ (Inhaber 08.12.: vorsichtig, keine irreführenden Angaben)
+const NEUE_TEXTE = { Ludwigsburg: 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' };
+// Text aus der Karlsruhe-Vorlage (gads_standorte) sagt „in Ludwigsburg“ -> ebenfalls „im Raum“ (Claude-Review #52)
+const WEITERE_TEXTE = { Ludwigsburg: { 'Komplette Monteurwohnungen in Ludwigsburg für Firmen & Bautrupps. Jetzt Angebot anfordern!':
+  'Komplette Monteurwohnungen im Raum Ludwigsburg für Firmen & Bautrupps. Jetzt anfragen!' } };
 export function stadt_konfig_fuer(stadt) {
   const pfad = STADT_PFADE[stadt], adressen = ADRESSEN[stadt].map(([text, kuerzel]) => ({ text, header: text, url: `${HB}/a/${kuerzel}/` }));
-  const neu = `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;
+  const neu = NEUE_TEXTE[stadt] || `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;
   return { preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: `Monteurzimmer ${stadt}`, raus: [`${stadt} sofort ab €14 buchen`], // alter Preis-Titel doppelt
-    ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}) },
+    ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}), ...(WEITERE_TEXTE[stadt] || {}) },
     sitelinks: [...stadt_links_fuer(stadt, pfad), ...adressen], preise: adressen.length >= 3 ? adressen : [],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen', maps: MAPS[stadt] || [] };
 }

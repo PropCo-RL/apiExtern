@@ -20,7 +20,8 @@ export const BILDER = {
   Pforzheim: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // cs1 (Calwer Straße 112)
   Karlsruhe: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // zs49, eb13 (Schlafzimmer)
   Gera: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']), // gera4
-  Heidelberg: stadt_bilder(['zimmer', 'kueche']) // ketsch1 (Stadtseite Heidelberg zeigt die Wohnungen in Ketsch)
+  Heidelberg: stadt_bilder(['zimmer', 'kueche']), // ketsch1 (Stadtseite Heidelberg zeigt die Wohnungen in Ketsch)
+  Ludwigsburg: stadt_bilder(['zimmer', 'schlafzimmer', 'kueche']) // Inhaber 08.12.: besigheim0 (Zimmer), besigheim2 – nur Einzelbetten
 };
 function stadt_bilder(motive) {
   return motive.flatMap(m => [`${m}_quer`, `${m}_quadrat`]);

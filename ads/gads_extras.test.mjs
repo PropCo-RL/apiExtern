@@ -44,7 +44,9 @@ test('Zuordnung eindeutig: nur „Heilbronn“ in Search und „Nähe Heilbronn�
 // Inhaber 07.12. abends: „gleich für Pforzheim und alle anderen umsetzen“. Anzeigengruppen laut Lauf „extras“ 07.12. (Branch claude/ads-alle-staedte)
 const ALLE_07_12 = { Pforzheim: ['192140250216', '206189829081'], Karlsruhe: ['199423026181', '206189826601'], Gera: ['206189817801', '206294108047'],
   Heidelberg: ['203600313778', '204225553884'] };
-const MOTIVE = { Pforzheim: ['zimmer', 'schlafzimmer', 'kueche'], Karlsruhe: ['zimmer', 'schlafzimmer', 'kueche'], Gera: ['zimmer', 'schlafzimmer', 'kueche'], Heidelberg: ['zimmer', 'kueche'] };
+// Ludwigsburg (Inhaber 08.12.): Fotos aus Besigheim Friedrichstraße 9 (besigheim0, besigheim2), nur Einzelbetten; Anzeigengruppen entstehen erst beim Merge
+const MOTIVE = { Pforzheim: ['zimmer', 'schlafzimmer', 'kueche'], Karlsruhe: ['zimmer', 'schlafzimmer', 'kueche'], Gera: ['zimmer', 'schlafzimmer', 'kueche'], Heidelberg: ['zimmer', 'kueche'],
+  Ludwigsburg: ['zimmer', 'schlafzimmer', 'kueche'] };
 
 // JPEG-Maße aus dem SOF-Abschnitt lesen (ohne Fremd-Bibliothek)
 function jpeg_masse(datei) {
@@ -58,7 +60,7 @@ function jpeg_masse(datei) {
 }
 
 test('Alltagsfall alle Städte: je Motiv ein Quer- und ein Quadrat-Foto, Dateien liegen im Repo und haben Googles Maße', () => {
-  assert.deepEqual(Object.keys(BILDER), ['Heilbronn', 'Pforzheim', 'Karlsruhe', 'Gera', 'Heidelberg']);
+  assert.deepEqual(Object.keys(BILDER), ['Heilbronn', 'Pforzheim', 'Karlsruhe', 'Gera', 'Heidelberg', 'Ludwigsburg']);
   for (const [stadt, motive] of Object.entries(MOTIVE)) {
     assert.deepEqual(BILDER[stadt], motive.flatMap(m => [`${m}_quer`, `${m}_quadrat`]), stadt);
     assert.ok(!BILDER[stadt].some(d => d.startsWith('aussen')), stadt); // keine fremden Street-View-Bilder

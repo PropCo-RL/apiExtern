@@ -36,8 +36,10 @@ export const STAEDTE = {
 // Inhaber 07.12. (Vorschau Heilbronn mit Mannheim/Kaiserslautern-Links): übrige Städte haben eigene Zusatzlinks an ihren Anzeigengruppen.
 // Kein WhatsApp-Link mehr: Google hat „Anfrage per WhatsApp“ (Ziel wa.me) am 08.12. abgelehnt („Abweichendes Ziel“ – Zusatzlinks
 // müssen auf die eigene Website führen). Inhaber 08.12.: vorsichtig sein, keine Sperre riskieren.
+// Ludwigsburg: keine Wohnung in der Stadt selbst (Besigheim, Vaihingen) -> „bei“ statt „in“ (Claude-Review #52)
+const LINK_TEXTE = { Ludwigsburg: 'Wohnungen bei Ludwigsburg' };
 export function stadt_links_fuer(stadt, pfad) {
-  return [{ text: `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
+  return [{ text: LINK_TEXTE[stadt] || `Wohnungen in ${stadt}`, url: `${HB}/${pfad}/` }, { text: 'Angebot anfordern', url: `${HB}/${pfad}/#angebot` },
     { text: 'Alle Standorte', url: `${HB}/` }];
 }
 // Abgelehnte WhatsApp-Zusatzlinks (Lauf „extras“ 08.12., DESTINATION_MISMATCH): von den Anzeigengruppen lösen – ebenso jeden

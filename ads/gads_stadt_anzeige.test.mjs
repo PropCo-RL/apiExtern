@@ -210,6 +210,7 @@ test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohn
       ? 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' : `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`);
     assert.ok(Object.values(k.ersetze).every(t => t.length <= 90) && k.stadtTitel.length <= 30);
     assert.deepEqual(k.sitelinks.slice(0, 3), stadt_links_fuer(stadt, pfad));
+    assert.equal(k.sitelinks[0].text, stadt === 'Ludwigsburg' ? 'Wohnungen bei Ludwigsburg' : `Wohnungen in ${stadt}`);
     assert.ok(k.sitelinks.every(l => l.url.startsWith('https://a.l8street.com/')), stadt); // Google 08.12.: Ziel nur eigene Website
     assert.deepEqual(Object.fromEntries(k.sitelinks.slice(3).map(l => [l.text, l.url])),
       Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://a.l8street.com/a/${kuerzel}/`])));
@@ -384,7 +385,7 @@ test('Alltagsfall Ludwigsburg 08.12.: neue Anzeige bekommt Preis an 1, Stadt an 
     assert.ok(!rsa.descriptions.some(t => / in Ludwigsburg/.test(t.text)) && rsa.descriptions.every(t => t.text.length <= 90)); // keine Wohnung liegt in Ludwigsburg selbst
   }
   const links = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
-  assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen in Ludwigsburg -> https://a.l8street.com/ludwigsburg/',
+  assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen bei Ludwigsburg -> https://a.l8street.com/ludwigsburg/', // „bei“: keine Wohnung liegt in Ludwigsburg selbst
     'Angebot anfordern -> https://a.l8street.com/ludwigsburg/#angebot', 'Alle Standorte -> https://a.l8street.com/', 'Friedrichstr. 9 Besigheim -> https://a.l8street.com/a/besigheim0/',
     'Stephanstr. 3, Vaihingen -> https://a.l8street.com/a/s3/']);
   assert.equal(plan.filter(o => o.assetOperation?.create?.priceAsset).length, 0); // nur 2 Adressen -> kein Preis-Block

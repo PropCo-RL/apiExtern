@@ -30,7 +30,7 @@ async function ads_vorschau_starte() {
   let karten, richtlinien;
   try {
     karten = await vorschau_lies_karten();
-    richtlinien = await richtlinien_lies_befund();
+    richtlinien = await richtlinien_lies_befund((process.env.GEAENDERTE_DATEIEN || '').split('\n').map(d => d.trim()).filter(Boolean));
   } catch (f) {
     return ads_vorschau_ende(`::error::Google Ads nicht lesbar: ${f.message}`, 2);
   }
@@ -38,14 +38,14 @@ async function ads_vorschau_starte() {
   const fehler = [...vorschau_pruefe(karten), ...richtlinien.fehler], hinweise = richtlinien.hinweise;
   let bericht = '';
   // Bericht mit den Regel-Funden zuerst schreiben: fällt die KI aus, gehen sie nicht verloren (Claude-Review #46)
-  fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise));
+  fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise, richtlinien.fehler.length));
   if (fehler.length) console.log(`Regel-Verstöße:\n${fehler.join('\n')}`);
   const bilder = await ads_vorschau_fotografiere(karten);
   if (process.env.OHNE_KI !== '1') {
     if (!process.env.ANTHROPIC_API_KEY) return ads_vorschau_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 2);
     bericht = await ads_vorschau_bewerte(bilder);
     if (!bericht.trim() || bericht.startsWith('KI-Bewertung fehlgeschlagen')) return ads_vorschau_ende(`::error::${bericht.trim() || 'KI-Antwort leer – Prüfung ausgefallen.'}`, 2);
-    fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise));
+    fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise, richtlinien.fehler.length));
   }
   if (fehler.length) return ads_vorschau_ende(`::error::Ads-Vorschau: ${fehler.length} Regel-Verstoß/Verstöße.\n${fehler.join('\n')}`, 1);
   if (/^\s*\**URTEIL:\s*KRITISCH/im.test(bericht)) return ads_vorschau_ende('::error::Ads-Vorschau: KI sieht kritischen Fund.', 1);
@@ -58,11 +58,14 @@ function ads_vorschau_ende(text, code = 0) {
   process.exitCode = code;
 }
 
-export function ads_vorschau_bericht(karten, fehler, bericht, hinweise = []) {
+// abgelehnt = Zahl der Richtlinien-Fehler (stehen in fehler); dann keine grüne Entwarnung (Copilot-Review #51)
+export function ads_vorschau_bericht(karten, fehler, bericht, hinweise = [], abgelehnt = 0) {
+  const richtlinien = abgelehnt ? `### 🔴 Google-Richtlinien: ${abgelehnt} Ablehnung(en) an Aktivem – siehe Regeln oben`
+    : hinweise.length ? `### ℹ️ Google-Richtlinien: ${hinweise.length} Hinweis(e)` : '### 🟢 Google-Richtlinien: nichts Abgelehntes im Konto';
   const zeilen = karten.map(k => `| ${k.kampagne} › ${k.gruppe} | ${k.links.map(l => `${l.text} (${l.herkunft})`).join(', ') || '–'} |`);
   return ['<!-- ki-ads-vorschau -->', '## Google-Ads-Vorschau (Stand nach dem Merge)', '',
     fehler.length ? `### 🔴 Regeln: ${fehler.length} Verstoß/Verstöße\n${fehler.map(f => `- ${f}`).join('\n')}` : '### 🟢 Regeln: keine Verstöße', '',
-    ...(hinweise.length ? [`### ℹ️ Google-Richtlinien: ${hinweise.length} Hinweis(e)\n${hinweise.map(h => `- ${h}`).join('\n')}`, ''] : ['### 🟢 Google-Richtlinien: nichts Abgelehntes im Konto', '']),
+    [richtlinien, ...hinweise.map(h => `- ${h}`)].join('\n'), '',
     '| Anzeigengruppe | Zusatzlinks (Ebene) |', '|---|---|', ...zeilen, '', bericht || '_Ohne KI-Bewertung._', '',
     '_Bilder: Artefakt „ads-vorschau“ dieses Laufs._'].join('\n');
 }

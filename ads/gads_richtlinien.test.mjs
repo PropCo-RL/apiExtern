@@ -2,7 +2,8 @@
 // Testdaten: Lauf „extras“ vom 08.12. (Abschnitte „Abgelehnte Assets“ und „Anzeigen-Freigabe“) – echte Asset-IDs, Ziele, Richtlinien.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { richtlinien_pruefe, richtlinien_name, richtlinien_themen } from './gads_richtlinien.mjs';
+import { readFileSync } from 'node:fs';
+import { richtlinien_pruefe, richtlinien_name, richtlinien_themen, richtlinien_plan_laeuft } from './gads_richtlinien.mjs';
 import { stadt_baue_abgelehnte_links } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
@@ -77,4 +78,18 @@ test('Namen und Themen: Zusatzlink mit Text und Ziel, Bild ohne Ziel mit ID, unb
   assert.equal(richtlinien_name({ id: '9', type: 'STRUCTURED_SNIPPET' }), 'STRUCTURED_SNIPPET (ID 9)');
   assert.deepEqual(richtlinien_themen({ policyTopicEntries: [{ topic: 'DESTINATION_MISMATCH' }, { topic: 'DESTINATION_MISMATCH' }, { topic: 'TRADEMARKS' }, {}] }), ['Abweichendes Ziel', 'TRADEMARKS']);
   assert.deepEqual(richtlinien_themen(undefined), []);
+});
+
+// Copilot-Review #51: ein PR, der nur z. B. ads/gads_richtlinien.mjs ändert, startet nach dem Merge keinen schreibenden Lauf –
+// dann darf der Plan nicht als „löst das schon“ zählen. Pfade wie in .github/workflows/gads.yml (on.push.paths).
+test('Plan zählt nur, wenn der Merge den schreibenden Lauf auslöst (Pfade wie gads.yml); sonst gilt der Stand, wie er ist', () => {
+  assert.equal(richtlinien_plan_laeuft(['ads/gads_stadt_anzeige.mjs', 'ads/gads_stadt_anzeige.test.mjs']), true); // PR #49
+  assert.equal(richtlinien_plan_laeuft(['ads/bilder/ludwigsburg/zimmer_quer.jpg']), true);
+  assert.equal(richtlinien_plan_laeuft(['ads/gads_richtlinien.mjs', 'ads/gads_richtlinien.test.mjs', 'pruefungen/56_ads_vorschau.mjs', 'CLAUDE.md']), false); // dieser PR
+  assert.equal(richtlinien_plan_laeuft(['ads/gads_stadt_anzeige.test.mjs', 'xads/gads_extras.mjs']), false);
+  assert.equal(richtlinien_plan_laeuft([]), false);
+  assert.equal(richtlinien_plan_laeuft(undefined), false);
+  const yml = readFileSync(new URL('../.github/workflows/gads.yml', import.meta.url), 'utf8').match(/paths: \[(.*)\]/)[1].split(',').map(p => p.trim().replace(/'/g, ''));
+  for (const pfad of yml) assert.equal(richtlinien_plan_laeuft([pfad.replace('**', 'heilbronn/zimmer_quer.jpg')]), true, pfad); // bleibt mit gads.yml im Gleichschritt
+  assert.equal(yml.length, 5);
 });

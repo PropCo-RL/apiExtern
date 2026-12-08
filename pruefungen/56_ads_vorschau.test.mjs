@@ -33,4 +33,9 @@ test('Bericht: Richtlinien-Hinweise als eigene Liste, ohne Hinweise grüne Zeile
   assert.ok(ohne.includes('### 🟢 Google-Richtlinien: nichts Abgelehntes im Konto') && !ohne.includes('Hinweis(e)'));
   const rot = ads_vorschau_bericht([KARTE], ['Search › Pforzheim: Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295) von Google abgelehnt (Richtlinie: Abweichendes Ziel)'], '', []);
   assert.ok(rot.includes('🔴 Regeln: 1') && rot.includes('von Google abgelehnt (Richtlinie: Abweichendes Ziel)'));
+  // Copilot-Review #51: hängt Abgelehntes an Aktivem, gibt es keine grüne Entwarnung – auch ohne Hinweise
+  const abgelehnt = ads_vorschau_bericht([KARTE], ['Search › Heilbronn: Anzeige 833849338314 von Google abgelehnt (Richtlinie: ohne Angabe)'], '', [], 1);
+  assert.ok(abgelehnt.includes('### 🔴 Google-Richtlinien: 1 Ablehnung(en) an Aktivem') && !abgelehnt.includes('nichts Abgelehntes'));
+  const beides = ads_vorschau_bericht([KARTE], ['x'], '', [hinweis], 1);
+  assert.ok(beides.includes('### 🔴 Google-Richtlinien: 1 Ablehnung(en)') && beides.includes(`- ${hinweis}`) && !beides.includes('ℹ️'));
 });

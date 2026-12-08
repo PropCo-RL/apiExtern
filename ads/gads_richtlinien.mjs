@@ -14,11 +14,15 @@ const ABGELEHNT = 'DISAPPROVED', EINGESCHRAENKT = ['APPROVED_LIMITED', 'AREA_OF_
 // Googles Namen der Richtlinien, die bisher vorkamen (Lauf „extras“ 08.12.); unbekannte bleiben im Original stehen
 const THEMEN = { DESTINATION_MISMATCH: 'Abweichendes Ziel', PHONE_NUMBER_IN_AD_TEXT: 'Telefonnummer im Text' };
 
+// Dateien, bei denen gads.yml nach dem Merge schreibend läuft (dort: on.push.paths) – nur dann führt der Merge den Plan auch aus
+const PLAN_PFADE = ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/gads_ziel_a_seite.mjs'];
+
 // ---------- Orchestrator ----------
-export async function richtlinien_lies_befund() {
+// dateien: im PR geänderte Dateien. Der Plan zählt nur, wenn der Merge ihn auch ausführt (Copilot-Review #51) – sonst gilt der Stand, wie er ist.
+export async function richtlinien_lies_befund(dateien) {
   if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen.');
   const token = await gads_hole_token();
-  return richtlinien_pruefe(await richtlinien_lies_stand(token), stadt_baue_plan(await stadt_lies_stand(token)));
+  return richtlinien_pruefe(await richtlinien_lies_stand(token), richtlinien_plan_laeuft(dateien) ? stadt_baue_plan(await stadt_lies_stand(token)) : []);
 }
 
 async function richtlinien_lies_stand(token) {
@@ -45,6 +49,11 @@ async function richtlinien_lies_stand(token) {
 }
 
 // ---------- Reine Logik (getestet) ----------
+// Löst der Merge den schreibenden Lauf aus? (gleiche Pfade wie gads.yml; unbekannt/leer -> nein, also streng prüfen)
+export function richtlinien_plan_laeuft(dateien) {
+  return (dateien || []).some(d => PLAN_PFADE.includes(d) || d.startsWith('ads/bilder/'));
+}
+
 // Lesbarer Name eines Assets: „Zusatzlink „Text“ (Ziel)“, sonst Art + Name/ID
 export function richtlinien_name(asset, feld) {
   const art = { SITELINK: 'Zusatzlink', AD_IMAGE: 'Bild', IMAGE: 'Bild', PRICE: 'Preis-Block', CALLOUT: 'Zusatztext', LOCATION: 'Maps-Standort' }[feld || asset?.type] || feld || asset?.type || 'Asset';

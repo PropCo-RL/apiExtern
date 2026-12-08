@@ -379,7 +379,9 @@ test('Alltagsfall Ludwigsburg 08.12.: neue Anzeige bekommt Preis an 1, Stadt an 
   for (const rsa of ads) {
     assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Ludwigsburg', pinnedField: 'HEADLINE_2' }]);
     assert.ok(!rsa.headlines.some(t => /MwSt/.test(t.text)) && rsa.headlines.filter(t => t.text === 'Monteurzimmer Ludwigsburg').length === 1);
-    assert.deepEqual(rsa.descriptions.map(t => t.text), [texte[0], 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.', texte[2]]);
+    assert.deepEqual(rsa.descriptions.map(t => t.text), ['Komplette Monteurwohnungen im Raum Ludwigsburg für Firmen & Bautrupps. Jetzt anfragen!',
+      'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.', texte[2]]);
+    assert.ok(!rsa.descriptions.some(t => / in Ludwigsburg/.test(t.text)) && rsa.descriptions.every(t => t.text.length <= 90)); // keine Wohnung liegt in Ludwigsburg selbst
   }
   const links = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
   assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen in Ludwigsburg -> https://a.l8street.com/ludwigsburg/',

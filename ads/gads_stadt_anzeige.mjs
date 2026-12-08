@@ -65,11 +65,14 @@ const ALTE_TEXTE = { Pforzheim: 'Ab €14 pro Person/Nacht – ganze Wohnung dir
   Karlsruhe: 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.' };
 // Ludwigsburg: Wohnungen liegen in Besigheim/Vaihingen -> „im Raum“ statt „in“ (Inhaber 08.12.: vorsichtig, keine irreführenden Angaben)
 const NEUE_TEXTE = { Ludwigsburg: 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' };
+// Text aus der Karlsruhe-Vorlage (gads_standorte) sagt „in Ludwigsburg“ -> ebenfalls „im Raum“ (Claude-Review #52)
+const WEITERE_TEXTE = { Ludwigsburg: { 'Komplette Monteurwohnungen in Ludwigsburg für Firmen & Bautrupps. Jetzt Angebot anfordern!':
+  'Komplette Monteurwohnungen im Raum Ludwigsburg für Firmen & Bautrupps. Jetzt anfragen!' } };
 export function stadt_konfig_fuer(stadt) {
   const pfad = STADT_PFADE[stadt], adressen = ADRESSEN[stadt].map(([text, kuerzel]) => ({ text, header: text, url: `${HB}/a/${kuerzel}/` }));
   const neu = NEUE_TEXTE[stadt] || `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;
   return { preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: `Monteurzimmer ${stadt}`, raus: [`${stadt} sofort ab €14 buchen`], // alter Preis-Titel doppelt
-    ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}) },
+    ersetze: { [`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`]: neu, ...(ALTE_TEXTE[stadt] ? { [ALTE_TEXTE[stadt]]: neu } : {}), ...(WEITERE_TEXTE[stadt] || {}) },
     sitelinks: [...stadt_links_fuer(stadt, pfad), ...adressen], preise: adressen.length >= 3 ? adressen : [],
     preisMicros: '14000000', preisText: 'Pro Person, ab 2 Personen', maps: MAPS[stadt] || [] };
 }

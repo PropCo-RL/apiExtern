@@ -23,3 +23,19 @@ test('Bericht: Verstöße rot mit Liste, sonst grün; Tabelle je Anzeigengruppe;
   const gruen = ads_vorschau_bericht([{ ...KARTE, links: [] }], [], '');
   assert.ok(gruen.includes('🟢 Regeln: keine Verstöße') && gruen.includes('| Search › Heilbronn | – |') && gruen.includes('Ohne KI-Bewertung'));
 });
+
+// Inhaber 08.12.: Richtlinienverstöße in die Pflicht-Kontrolle. Hinweis-Text wie aus ads/gads_richtlinien.mjs für den echten Rest 446756702272.
+test('Bericht: Richtlinien-Hinweise als eigene Liste, ohne Hinweise grüne Zeile; abgelehnte Verknüpfung steht bei den roten Regeln', () => {
+  const hinweis = 'Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295), Asset 446756702272, ist abgelehnt (Richtlinie: Abweichendes Ziel), hängt aber an nichts Aktivem';
+  const mit = ads_vorschau_bericht([KARTE], [], 'URTEIL: OK', [hinweis]);
+  assert.ok(mit.includes('🟢 Regeln: keine Verstöße') && mit.includes(`### ℹ️ Google-Richtlinien: 1 Hinweis(e)\n- ${hinweis}`) && !mit.includes('nichts Abgelehntes'));
+  const ohne = ads_vorschau_bericht([KARTE], [], 'URTEIL: OK');
+  assert.ok(ohne.includes('### 🟢 Google-Richtlinien: nichts Abgelehntes im Konto') && !ohne.includes('Hinweis(e)'));
+  const rot = ads_vorschau_bericht([KARTE], ['Search › Pforzheim: Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295) von Google abgelehnt (Richtlinie: Abweichendes Ziel)'], '', []);
+  assert.ok(rot.includes('🔴 Regeln: 1') && rot.includes('von Google abgelehnt (Richtlinie: Abweichendes Ziel)'));
+  // Copilot-Review #51: hängt Abgelehntes an Aktivem, gibt es keine grüne Entwarnung – auch ohne Hinweise
+  const abgelehnt = ads_vorschau_bericht([KARTE], ['Search › Heilbronn: Anzeige 833849338314 von Google abgelehnt (Richtlinie: ohne Angabe)'], '', [], 1);
+  assert.ok(abgelehnt.includes('### 🔴 Google-Richtlinien: 1 Ablehnung(en) an Aktivem') && !abgelehnt.includes('nichts Abgelehntes'));
+  const beides = ads_vorschau_bericht([KARTE], ['x'], '', [hinweis], 1);
+  assert.ok(beides.includes('### 🔴 Google-Richtlinien: 1 Ablehnung(en)') && beides.includes(`- ${hinweis}`) && !beides.includes('ℹ️'));
+});

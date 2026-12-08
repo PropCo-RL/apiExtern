@@ -42,7 +42,15 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: ads-vorschau.md
-        run: node pruefungen/56_ads_vorschau.mjs
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMMER: ${{ github.event.pull_request.number }}
+        run: |
+          # Geänderte Dateien des PRs: nur wenn der Merge den schreibenden Lauf (gads.yml) auslöst, zählt dessen Plan als Abhilfe
+          if [ -n "$PR_NUMMER" ]; then
+            GEAENDERTE_DATEIEN="$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMMER/files" --paginate --jq '.[].filename')"
+            export GEAENDERTE_DATEIEN
+          fi
+          node pruefungen/56_ads_vorschau.mjs
       - name: Bilder als Artefakt
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

@@ -171,7 +171,9 @@ const KA_TEXTE = ['Komplette Monteurwohnungen in Karlsruhe für Firmen & Bautrup
 const echteAd = (id, titel, texte) => ({ id, responsiveSearchAd: { headlines: titel.map(text => ({ text })), descriptions: texte.map(text => ({ text })) } });
 const ADRESSEN_07_12 = { Pforzheim: { 'Hohenzollernstraße 35': 'hz35', 'Belremstraße 62': 'bel1', 'Calwer Straße 112': 'cs1' },
   Karlsruhe: { 'Zähringerstraße 49': 'zs49', 'Elsa-Brändström-Str. 13A': 'eb13' },
-  Heidelberg: { 'Arndtstraße 5, Ketsch': 'ketsch1', 'An d. Beint 13, Ladenburg': 'ladenburg' }, Gera: { 'Gagarinstraße 123': 'gera4' } };
+  Heidelberg: { 'Arndtstraße 5, Ketsch': 'ketsch1', 'An d. Beint 13, Ladenburg': 'ladenburg' }, Gera: { 'Gagarinstraße 123': 'gera4' },
+  // Stadtseite a.l8street.com/ludwigsburg/ am 08.12.: Besigheim Friedrichstraße 9 (besigheim0–2), Vaihingen an der Enz Stephanstraße 3 (s3)
+  Ludwigsburg: { 'Friedrichstr. 9 Besigheim': 'besigheim0', 'Stephanstr. 3, Vaihingen': 's3' } };
 
 test('Alltagsfall Pforzheim 07.12.: Preis-Titel fest an 1, „Monteurzimmer Pforzheim“ neu und fest an 2, alter „€14“-Titel und MwSt raus', () => {
   const rsa = stadt_baue_texte(echteAd('792916672225', PF_TITEL, PF_TEXTE), STAEDTE.Pforzheim).adOperation.update.responsiveSearchAd;
@@ -196,26 +198,28 @@ test('Alltagsfall Karlsruhe 07.12.: vorhandener Stadt-Titel wird nur angepinnt (
 });
 
 test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohne WhatsApp) + echte Adressen der Stadtseite, alles in Googles Längen', () => {
-  assert.deepEqual(Object.keys(STAEDTE), ['Heilbronn', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera']);
+  assert.deepEqual(Object.keys(STAEDTE), ['Heilbronn', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Ludwigsburg']);
   for (const [stadt, pfad] of Object.entries(STADT_PFADE)) {
     const k = STAEDTE[stadt];
     assert.deepEqual(k, stadt_konfig_fuer(stadt));
     assert.equal(k.preisTitel, 'Ab 14 € pro Person/Nacht');
     assert.equal(k.stadtTitel, `Monteurzimmer ${stadt}`);
     assert.deepEqual(k.raus, [`${stadt} sofort ab €14 buchen`]);
-    assert.equal(k.ersetze[`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`], `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`);
+    // Ludwigsburg: Wohnungen liegen in Besigheim/Vaihingen -> „im Raum Ludwigsburg (Besigheim)“, nicht „in Ludwigsburg“
+    assert.equal(k.ersetze[`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`], stadt === 'Ludwigsburg'
+      ? 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' : `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`);
     assert.ok(Object.values(k.ersetze).every(t => t.length <= 90) && k.stadtTitel.length <= 30);
     assert.deepEqual(k.sitelinks.slice(0, 3), stadt_links_fuer(stadt, pfad));
     assert.ok(k.sitelinks.every(l => l.url.startsWith('https://a.l8street.com/')), stadt); // Google 08.12.: Ziel nur eigene Website
     assert.deepEqual(Object.fromEntries(k.sitelinks.slice(3).map(l => [l.text, l.url])),
       Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://a.l8street.com/a/${kuerzel}/`])));
     assert.ok(k.sitelinks.every(l => l.text.length <= 25), stadt);
-    assert.deepEqual(k.maps, stadt === 'Pforzheim' ? ['3152288481461488190', '-401911574759704045'] : []); // nur vom Inhaber genannte Einträge
+    assert.deepEqual(k.maps, { Pforzheim: ['3152288481461488190', '-401911574759704045'], Ludwigsburg: ['3195210641965441869'] }[stadt] || []); // nur vom Inhaber genannte Einträge
     assert.equal(k.preisMicros, '14000000');
     assert.equal(k.preisText, 'Pro Person, ab 2 Personen');
   }
   assert.deepEqual(STAEDTE.Pforzheim.preise.map(p => p.header), ['Hohenzollernstraße 35', 'Belremstraße 62', 'Calwer Straße 112']);
-  for (const stadt of ['Karlsruhe', 'Heidelberg', 'Gera']) assert.deepEqual(STAEDTE[stadt].preise, [], stadt); // unter 3 Adressen kein Preis-Block
+  for (const stadt of ['Karlsruhe', 'Heidelberg', 'Gera', 'Ludwigsburg']) assert.deepEqual(STAEDTE[stadt].preise, [], stadt); // unter 3 Adressen kein Preis-Block
 });
 
 test('Alltagsfall Plan 07.12.: 4 Städte bekommen Adress-Links nur zur eigenen Stadt, Preise nur Pforzheim, keine Standort-Gruppe geraten', () => {
@@ -359,4 +363,32 @@ test('Maps 08.12.: Pforzheim bekommt eine Gruppe mit 2 Einträgen an beiden Pfor
   assert.ok(!stadt_baue_plan(fertig).some(o => o.assetSetOperation || o.adGroupAssetSetOperation));
   // ein Pforzheim-Eintrag fehlt im Konto -> nichts raten
   assert.ok(!stadt_baue_plan({ ...stand, orte: ORTE.filter(id => id !== '-401911574759704045') }).some(o => o.assetSetOperation));
+});
+
+// Inhaber 08.12.: Werbung Ludwigsburg mit Maps-Eintrag Besigheim. Die Anzeige legt gads_standorte aus der Karlsruhe-Vorlage an
+// (Texte wie im Test dort: „… Rechnung mit MwSt.“ als Grund-Text); dieser Lauf stellt sie direkt danach auf „Ab 14 €“ um.
+test('Alltagsfall Ludwigsburg 08.12.: neue Anzeige bekommt Preis an 1, Stadt an 2, „im Raum Ludwigsburg (Besigheim)“, Links Besigheim/Vaihingen, Maps Besigheim', () => {
+  const titel = ['Monteurzimmer Ludwigsburg', 'Monteurwohnung Ludwigsburg', 'Monteurunterkunft Ludwigsburg', 'Ganze Wohnungen ab 2 Pers.', 'Rechnung mit MwSt.', 'Ab 2 Personen'];
+  const texte = ['Komplette Monteurwohnungen in Ludwigsburg für Firmen & Bautrupps. Jetzt Angebot anfordern!', 'Ganze Wohnung in Ludwigsburg direkt vom Eigentümer – Rechnung mit MwSt.',
+    'Eigene Küche & Bad, ab 2 Personen. Freie Wohnungen ansehen und unverbindlich anfragen.'];
+  const lb = [{ kampagne: 'Search', gruppe: 'Ludwigsburg', gruppeRes: `${K}/adGroups/901`, ad: echteAd('9001', titel, texte) },
+    { kampagne: 'Nähe Ludwigsburg', gruppe: 'Nähe Ludwigsburg', gruppeRes: `${K}/adGroups/902`, ad: echteAd('9002', titel, texte) }];
+  const plan = stadt_baue_plan({ ...STAND, anzeigen: lb, preisAssets: [] });
+  const ads = plan.filter(o => o.adOperation).map(o => o.adOperation.update.responsiveSearchAd);
+  assert.equal(ads.length, 2);
+  for (const rsa of ads) {
+    assert.deepEqual(rsa.headlines.slice(0, 2), [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Ludwigsburg', pinnedField: 'HEADLINE_2' }]);
+    assert.ok(!rsa.headlines.some(t => /MwSt/.test(t.text)) && rsa.headlines.filter(t => t.text === 'Monteurzimmer Ludwigsburg').length === 1);
+    assert.deepEqual(rsa.descriptions.map(t => t.text), [texte[0], 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.', texte[2]]);
+  }
+  const links = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
+  assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen in Ludwigsburg -> https://a.l8street.com/ludwigsburg/',
+    'Angebot anfordern -> https://a.l8street.com/ludwigsburg/#angebot', 'Alle Standorte -> https://a.l8street.com/', 'Friedrichstr. 9 Besigheim -> https://a.l8street.com/a/besigheim0/',
+    'Stephanstr. 3, Vaihingen -> https://a.l8street.com/a/s3/']);
+  assert.equal(plan.filter(o => o.assetOperation?.create?.priceAsset).length, 0); // nur 2 Adressen -> kein Preis-Block
+  const set = plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation.create);
+  assert.deepEqual(set.map(c => [c.name, c.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters]), [['L8 Ludwigsburg Standorte', ['3195210641965441869']]]);
+  assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), lb.map(a => a.gruppeRes).sort());
+  // Besigheim-Eintrag hängt an keiner Heilbronn-Gruppe
+  assert.ok(!JSON.stringify(stadt_baue_plan({ ...STAND, preisAssets: [] })).includes('3195210641965441869'));
 });

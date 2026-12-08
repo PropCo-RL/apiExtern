@@ -12,7 +12,7 @@ import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
 import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
 
 // Orte, die in Zusatzlinks/Zielen einer anderen Stadt nichts zu suchen haben (eigene Städte + alte Wix-Orte)
-export const ORTE = ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Mannheim', 'Kaiserslautern', 'Göppingen', 'Stuttgart', 'Sindelfingen'];
+export const ORTE = ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Mannheim', 'Kaiserslautern', 'Göppingen', 'Stuttgart', 'Sindelfingen', 'Ludwigsburg'];
 const GRENZEN = { titel: 30, text: 90, link: 25 };
 
 // ---------- Orchestrator ----------

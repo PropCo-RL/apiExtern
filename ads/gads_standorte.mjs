@@ -18,7 +18,9 @@ export const STANDORTE = [
   { stadt: 'Heidelberg', url: 'https://a.l8street.com/heidelberg/', breite: 49.3988, laenge: 8.6724, neueGruppe: true },
   { stadt: 'Heilbronn', url: 'https://a.l8street.com/heilbronn/', breite: 49.1427, laenge: 9.2109, neueGruppe: true }, // Inhaber 06.12. (Leerstand)
   { stadt: 'Karlsruhe', url: 'https://a.l8street.com/karlsruhe/', breite: 49.0069, laenge: 8.4037, neueGruppe: false },
-  { stadt: 'Pforzheim', url: 'https://a.l8street.com/pforzheim/', breite: 48.8922, laenge: 8.6946, neueGruppe: false }
+  { stadt: 'Pforzheim', url: 'https://a.l8street.com/pforzheim/', breite: 48.8922, laenge: 8.6946, neueGruppe: false },
+  // Inhaber 08.12.: Besigheim (Friedrichstraße 9) „lieber als Ludwigsburg und dort Werbung starten“; Stadtseite /ludwigsburg/ zeigt Besigheim
+  { stadt: 'Ludwigsburg', url: 'https://a.l8street.com/ludwigsburg/', breite: 48.8975, laenge: 9.1916, neueGruppe: true }
 ];
 const KONFIG = {
   vorlageAnzeige: '833052975533', vorlageStadt: 'Karlsruhe',
@@ -28,7 +30,7 @@ const KONFIG = {
     'Ab 2 Personen', 'Anfrage per WhatsApp', 'Direkt vom Eigentümer'],
   grundTexte: ['Ganze Wohnung in {stadt} direkt vom Eigentümer – Rechnung mit MwSt.',
     'Eigene Küche & Bad, ab 2 Personen. Freie Wohnungen ansehen und unverbindlich anfragen.'],
-  fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Heilbronn'],
+  fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Heilbronn', 'Ludwigsburg'],
   strategieName: 'Nähe (gemeinsam) Klicks maximieren',
   budgetMicros: '50000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch; max. 12 € je Klick wie Kampagne „Search“ (GOOGLE_ADS.md)
   zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },

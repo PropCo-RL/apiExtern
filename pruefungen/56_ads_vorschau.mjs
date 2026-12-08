@@ -2,6 +2,7 @@
 // 56 ADS-VORSCHAU – Pflicht vor jedem Merge mit Änderung in ads/ (Inhaber 07.12.2026)
 // Baut aus dem echten Google-Ads-Stand (nach Plan, siehe ads/gads_vorschau.mjs) je Anzeigengruppe ein Bild wie in der
 // Google-Suche, prüft die Regeln (rot bei Fremd-Stadt, Wix-Link, zu langen Texten) und lässt Claude die Bilder bewerten.
+// Seit 08.12. (Inhaber): rot auch, wenn Google etwas abgelehnt hat, das noch an Aktivem hängt (ads/gads_richtlinien.mjs).
 // Echte Google-Suchergebnisse lassen sich aus GitHub nicht zuverlässig fotografieren (keine Anzeigen für Roboter).
 // Umgebung: G_ADS_KEY, GCP_SA_KEY, ANTHROPIC_API_KEY (fehlt -> Prüfung ausgefallen), OHNE_KI=1, AUSGABE (Standard ads-vorschau/),
 //   OUT_FILE (Standard ads-vorschau.md). Exit 1 = Regel verletzt oder KI KRITISCH, 2 = Prüfung selbst ausgefallen.
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { vorschau_lies_karten, vorschau_pruefe } from '../ads/gads_vorschau.mjs';
+import { richtlinien_lies_befund } from '../ads/gads_richtlinien.mjs';
 
 const MODEL = 'claude-sonnet-5-5';
 const AUSGABE = path.resolve(process.env.AUSGABE || 'ads-vorschau');
@@ -25,24 +27,25 @@ URTEIL: KRITISCH   (ein Kunde sieht falsche Stadt, falsche Wohnung oder irrefüh
 URTEIL: OK         (sonst, auch bei kleinen Schönheitsfehlern)`;
 
 async function ads_vorschau_starte() {
-  let karten;
+  let karten, richtlinien;
   try {
     karten = await vorschau_lies_karten();
+    richtlinien = await richtlinien_lies_befund();
   } catch (f) {
     return ads_vorschau_ende(`::error::Google Ads nicht lesbar: ${f.message}`, 2);
   }
   if (!karten.length) return ads_vorschau_ende('::error::Ads-Vorschau: keine aktive Anzeige gelesen – Prüfung ausgefallen.', 2); // Claude-Review #46: leer ist nicht grün
-  const fehler = vorschau_pruefe(karten);
+  const fehler = [...vorschau_pruefe(karten), ...richtlinien.fehler], hinweise = richtlinien.hinweise;
   let bericht = '';
   // Bericht mit den Regel-Funden zuerst schreiben: fällt die KI aus, gehen sie nicht verloren (Claude-Review #46)
-  fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht));
+  fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise));
   if (fehler.length) console.log(`Regel-Verstöße:\n${fehler.join('\n')}`);
   const bilder = await ads_vorschau_fotografiere(karten);
   if (process.env.OHNE_KI !== '1') {
     if (!process.env.ANTHROPIC_API_KEY) return ads_vorschau_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 2);
     bericht = await ads_vorschau_bewerte(bilder);
     if (!bericht.trim() || bericht.startsWith('KI-Bewertung fehlgeschlagen')) return ads_vorschau_ende(`::error::${bericht.trim() || 'KI-Antwort leer – Prüfung ausgefallen.'}`, 2);
-    fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht));
+    fs.writeFileSync(OUT_FILE, ads_vorschau_bericht(karten, fehler, bericht, hinweise));
   }
   if (fehler.length) return ads_vorschau_ende(`::error::Ads-Vorschau: ${fehler.length} Regel-Verstoß/Verstöße.\n${fehler.join('\n')}`, 1);
   if (/^\s*\**URTEIL:\s*KRITISCH/im.test(bericht)) return ads_vorschau_ende('::error::Ads-Vorschau: KI sieht kritischen Fund.', 1);
@@ -55,10 +58,11 @@ function ads_vorschau_ende(text, code = 0) {
   process.exitCode = code;
 }
 
-export function ads_vorschau_bericht(karten, fehler, bericht) {
+export function ads_vorschau_bericht(karten, fehler, bericht, hinweise = []) {
   const zeilen = karten.map(k => `| ${k.kampagne} › ${k.gruppe} | ${k.links.map(l => `${l.text} (${l.herkunft})`).join(', ') || '–'} |`);
   return ['<!-- ki-ads-vorschau -->', '## Google-Ads-Vorschau (Stand nach dem Merge)', '',
     fehler.length ? `### 🔴 Regeln: ${fehler.length} Verstoß/Verstöße\n${fehler.map(f => `- ${f}`).join('\n')}` : '### 🟢 Regeln: keine Verstöße', '',
+    ...(hinweise.length ? [`### ℹ️ Google-Richtlinien: ${hinweise.length} Hinweis(e)\n${hinweise.map(h => `- ${h}`).join('\n')}`, ''] : ['### 🟢 Google-Richtlinien: nichts Abgelehntes im Konto', '']),
     '| Anzeigengruppe | Zusatzlinks (Ebene) |', '|---|---|', ...zeilen, '', bericht || '_Ohne KI-Bewertung._', '',
     '_Bilder: Artefakt „ads-vorschau“ dieses Laufs._'].join('\n');
 }

@@ -1,0 +1,80 @@
+// Richtlinien-Prüfung in der Pflicht-Kontrolle (Inhaber 08.12.: Google-Mails „Richtlinienverstöße“, „vorsichtig, damit wir nicht gesperrt werden“).
+// Testdaten: Lauf „extras“ vom 08.12. (Abschnitte „Abgelehnte Assets“ und „Anzeigen-Freigabe“) – echte Asset-IDs, Ziele, Richtlinien.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { richtlinien_pruefe, richtlinien_name, richtlinien_themen } from './gads_richtlinien.mjs';
+import { stadt_baue_abgelehnte_links } from './gads_stadt_anzeige.mjs';
+
+const K = 'customers/4086957872';
+const ZIEL = { policyTopicEntries: [{ type: 'PROHIBITED', evidences: [{ destinationMismatch: { urlTypes: ['FINAL_MOBILE_URL'] } }], topic: 'DESTINATION_MISMATCH' }], approvalStatus: 'DISAPPROVED' };
+const TELEFON = { policyTopicEntries: [{ type: 'PROHIBITED', topic: 'PHONE_NUMBER_IN_AD_TEXT' }], approvalStatus: 'DISAPPROVED' };
+// die 5 abgelehnten Assets im Konto am 08.12. (alle alte WhatsApp-Zusatzlinks)
+const ASSETS_08_12 = [
+  { id: '329532802160', type: 'SITELINK', policySummary: TELEFON, finalUrls: ['https://www.l8street.com/#:~:text=Marl-,Kontaktiere%20uns%20per%20WhatsApp,-E%2DMail'], sitelinkAsset: { linkText: 'Schreibe uns per WhatsApp' } },
+  { id: '330753528926', type: 'SITELINK', policySummary: ZIEL, finalUrls: ['http://wa.me/17684801295'], sitelinkAsset: { linkText: 'WhatsApp' } },
+  { id: '446756163553', type: 'SITELINK', policySummary: ZIEL, finalUrls: ['https://wa.me/4917684801295'], sitelinkAsset: { linkText: 'Anfrage per WhatsApp' } },
+  { id: '446756702272', type: 'SITELINK', policySummary: ZIEL, finalUrls: ['https://wa.me/4917684801295'], sitelinkAsset: { linkText: 'Anfrage per WhatsApp' } },
+  { id: '446756702281', type: 'SITELINK', policySummary: ZIEL, finalUrls: ['https://wa.me/4917684801295'], sitelinkAsset: { linkText: 'Anfrage per WhatsApp' } }];
+const eintrag = (a, wo, verknuepfung) => ({ wo, verknuepfung, id: a.id, was: richtlinien_name(a, verknuepfung ? 'SITELINK' : undefined),
+  status: a.policySummary.approvalStatus, themen: richtlinien_themen(a.policySummary) });
+const RESTE = ASSETS_08_12.map(a => eintrag(a, '', undefined));
+// alle zehn Anzeigen waren am 08.12. freigegeben
+const ANZEIGEN_08_12 = [['Search › Pforzheim', '192140250216', '792916672225'], ['Search › Heilbronn', '205738582227', '833849338314'], ['Nähe Pforzheim › Nähe Pforzheim', '206189829081', '833452556298']]
+  .map(([wo, gruppe, id]) => ({ wo, verknuepfung: `${K}/adGroupAds/${gruppe}~${id}`, id, was: `Anzeige ${id}`, status: 'APPROVED', themen: [] }));
+// Stand vor PR #49 (Mail „Richtlinienverstöße (2)“): 446756163553 hing an „Pforzheim“, 446756702281 an „Nähe Pforzheim“
+const WA_PF = `${K}/adGroupAssets/192140250216~446756163553~SITELINK`, WA_NAEHE = `${K}/adGroupAssets/206189829081~446756702281~SITELINK`;
+const VOR_49 = { anzeigen: ANZEIGEN_08_12, reste: RESTE,
+  assets: [eintrag(ASSETS_08_12[2], 'Search › Pforzheim', WA_PF), eintrag(ASSETS_08_12[4], 'Nähe Pforzheim › Nähe Pforzheim', WA_NAEHE),
+    { wo: 'Search › Pforzheim', verknuepfung: `${K}/adGroupAssets/192140250216~446756163550~SITELINK`, id: '446756163550', was: 'Zusatzlink „Angebot anfordern“ (https://a.l8street.com/pforzheim/#angebot)', status: 'APPROVED', themen: [] }] };
+
+test('Alltagsfall 08.12. (Mail „Richtlinienverstöße (2)“): abgelehnter WhatsApp-Link an aktiver Anzeigengruppe -> rot, mit Ort, Link, Ziel und Richtlinie', () => {
+  const { fehler, hinweise } = richtlinien_pruefe(VOR_49, []);
+  assert.deepEqual(fehler, [
+    'Search › Pforzheim: Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295) von Google abgelehnt (Richtlinie: Abweichendes Ziel)',
+    'Nähe Pforzheim › Nähe Pforzheim: Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295) von Google abgelehnt (Richtlinie: Abweichendes Ziel)']);
+  // die übrigen 3 abgelehnten Assets hängen an nichts Aktivem -> nur Hinweis, die 2 verknüpften stehen nicht doppelt drin
+  assert.equal(hinweise.length, 3);
+  assert.ok(hinweise[0].includes('Schreibe uns per WhatsApp') && hinweise[0].includes('Telefonnummer im Text') && hinweise[0].includes('hängt aber an nichts Aktivem'));
+  assert.ok(!hinweise.some(h => h.includes('446756163553') || h.includes('446756702281')));
+  assert.ok(hinweise[2].includes('Asset 446756702272')); // gleicher Text und Ziel wie die verknüpften, aber eigenes Asset
+});
+
+test('Löst der Plan die abgelehnten Links (PR #49), ist die Prüfung grün; sie bleiben als Rest-Hinweis sichtbar', () => {
+  const plan = stadt_baue_abgelehnte_links([{ resourceName: WA_PF, art: 'SITELINK', id: '446756163553' }, { resourceName: WA_NAEHE, art: 'SITELINK', id: '446756702281' }]);
+  assert.equal(plan.length, 2);
+  const { fehler, hinweise } = richtlinien_pruefe(VOR_49, plan);
+  assert.deepEqual(fehler, []);
+  assert.equal(hinweise.length, 5);
+  // nur einer gelöst -> der andere bleibt rot
+  assert.equal(richtlinien_pruefe(VOR_49, plan.slice(0, 1)).fehler.length, 1);
+});
+
+test('Stand 08.12. nach PR #49/#50: nichts Abgelehntes hängt mehr an Aktivem -> grün, 5 Reste als Hinweis', () => {
+  const { fehler, hinweise } = richtlinien_pruefe({ anzeigen: ANZEIGEN_08_12, assets: [VOR_49.assets[2]], reste: RESTE }, []);
+  assert.deepEqual(fehler, []);
+  assert.equal(hinweise.length, 5);
+  assert.deepEqual(richtlinien_pruefe({ anzeigen: [], assets: [], reste: [] }, undefined), { fehler: [], hinweise: [] });
+  assert.deepEqual(richtlinien_pruefe(undefined, undefined), { fehler: [], hinweise: [] });
+});
+
+test('Abgelehnte Anzeige -> rot (auch an Kampagne/Konto verknüpfte Assets); eingeschränkt freigegeben -> nur Hinweis', () => {
+  const anzeige = { ...ANZEIGEN_08_12[1], status: 'DISAPPROVED', themen: richtlinien_themen(ZIEL) };
+  const kampagne = eintrag(ASSETS_08_12[1], 'Kampagne Search', `${K}/campaignAssets/23468824534~330753528926~SITELINK`);
+  const konto = { ...eintrag(ASSETS_08_12[0], 'Konto', `${K}/customerAssets/329532802160~SITELINK`), status: 'APPROVED_LIMITED' };
+  const { fehler, hinweise } = richtlinien_pruefe({ anzeigen: [ANZEIGEN_08_12[0], anzeige], assets: [kampagne, konto], reste: [] }, []);
+  assert.deepEqual(fehler, ['Search › Heilbronn: Anzeige 833849338314 von Google abgelehnt (Richtlinie: Abweichendes Ziel)',
+    'Kampagne Search: Zusatzlink „WhatsApp“ (http://wa.me/17684801295) von Google abgelehnt (Richtlinie: Abweichendes Ziel)']);
+  assert.deepEqual(hinweise, ['Konto: Zusatzlink „Schreibe uns per WhatsApp“ (https://www.l8street.com/#:~:text=Marl-,Kontaktiere%20uns%20per%20WhatsApp,-E%2DMail) nur eingeschränkt freigegeben (Richtlinie: Telefonnummer im Text)']);
+  // Plan löst Kampagnen-Link -> nur noch die Anzeige rot
+  assert.equal(richtlinien_pruefe({ anzeigen: [anzeige], assets: [kampagne], reste: [] }, [{ campaignAssetOperation: { remove: kampagne.verknuepfung } }]).fehler.length, 1);
+  assert.equal(richtlinien_pruefe({ anzeigen: [{ ...anzeige, themen: [] }], assets: [], reste: [] }, []).fehler[0], 'Search › Heilbronn: Anzeige 833849338314 von Google abgelehnt (Richtlinie: ohne Angabe)');
+});
+
+test('Namen und Themen: Zusatzlink mit Text und Ziel, Bild ohne Ziel mit ID, unbekannte Richtlinie im Original, keine Doppelten', () => {
+  assert.equal(richtlinien_name(ASSETS_08_12[2], 'SITELINK'), 'Zusatzlink „Anfrage per WhatsApp“ (https://wa.me/4917684801295)');
+  assert.equal(richtlinien_name({ id: '7', type: 'IMAGE', name: 'pforzheim_zimmer_quer' }, 'AD_IMAGE'), 'Bild „pforzheim_zimmer_quer“ (ID 7)');
+  assert.equal(richtlinien_name({ id: '8', type: 'PRICE' }), 'Preis-Block (ID 8)');
+  assert.equal(richtlinien_name({ id: '9', type: 'STRUCTURED_SNIPPET' }), 'STRUCTURED_SNIPPET (ID 9)');
+  assert.deepEqual(richtlinien_themen({ policyTopicEntries: [{ topic: 'DESTINATION_MISMATCH' }, { topic: 'DESTINATION_MISMATCH' }, { topic: 'TRADEMARKS' }, {}] }), ['Abweichendes Ziel', 'TRADEMARKS']);
+  assert.deepEqual(richtlinien_themen(undefined), []);
+});

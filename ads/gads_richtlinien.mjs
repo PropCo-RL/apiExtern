@@ -1,0 +1,70 @@
+// =================================================================
+// GADS RICHTLINIEN – Teil der Pflicht-Prüfung vor jedem Merge mit Änderung in ads/ (Inhaber 08.12.2026)
+// Anlass: Google-Mails „Richtlinienverstöße“ 08.12. (Zusatzlinks „Anfrage per WhatsApp“ -> wa.me abgelehnt, „Abweichendes Ziel“);
+// Inhaber: „vorsichtig, damit wir nicht gesperrt werden“ und „in Pflicht-Kontrolle diese Richtlinienverstöße mit aufnehmen“.
+// Liest (nur lesen), was Google abgelehnt oder eingeschränkt hat: Anzeigen und alle Assets an Anzeigengruppe, Kampagne, Konto.
+// Rot: Abgelehntes hängt noch an einer nicht entfernten Anzeigengruppe/Kampagne oder am Konto (und der Plan löst es nicht).
+// Hinweis: eingeschränkt freigegeben, oder abgelehnt ohne Verknüpfung (Rest im Konto, wird nicht ausgeliefert).
+// Aufruf: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
+// =================================================================
+import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
+import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
+
+const ABGELEHNT = 'DISAPPROVED', EINGESCHRAENKT = ['APPROVED_LIMITED', 'AREA_OF_INTEREST_ONLY'];
+// Googles Namen der Richtlinien, die bisher vorkamen (Lauf „extras“ 08.12.); unbekannte bleiben im Original stehen
+const THEMEN = { DESTINATION_MISMATCH: 'Abweichendes Ziel', PHONE_NUMBER_IN_AD_TEXT: 'Telefonnummer im Text' };
+
+// ---------- Orchestrator ----------
+export async function richtlinien_lies_befund() {
+  if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen.');
+  const token = await gads_hole_token();
+  return richtlinien_pruefe(await richtlinien_lies_stand(token), stadt_baue_plan(await stadt_lies_stand(token)));
+}
+
+async function richtlinien_lies_stand(token) {
+  const frage = (gaql) => gads_frage_ab(token, gaql);
+  const asset = 'asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status, asset.policy_summary.policy_topic_entries';
+  const lebt = `ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`;
+  const anzeigen = await frage(`SELECT campaign.name, ad_group.name, ad_group_ad.resource_name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status,
+    ad_group_ad.policy_summary.policy_topic_entries FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND ${lebt}`);
+  const gruppe = await frage(`SELECT campaign.name, ad_group.name, ad_group_asset.resource_name, ad_group_asset.field_type, ${asset} FROM ad_group_asset
+    WHERE ad_group_asset.status = 'ENABLED' AND ${lebt}`);
+  const kampagne = await frage(`SELECT campaign.name, campaign_asset.resource_name, campaign_asset.field_type, ${asset} FROM campaign_asset
+    WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`);
+  const konto = await frage(`SELECT customer_asset.resource_name, customer_asset.field_type, ${asset} FROM customer_asset WHERE customer_asset.status = 'ENABLED'`);
+  const reste = await frage(`SELECT ${asset} FROM asset WHERE asset.policy_summary.approval_status = '${ABGELEHNT}'`);
+  const a = (r, wo, v) => ({ wo, verknuepfung: v?.resourceName, id: String(r.asset?.id), was: richtlinien_name(r.asset, v?.fieldType),
+    status: r.asset?.policySummary?.approvalStatus, themen: richtlinien_themen(r.asset?.policySummary) });
+  return {
+    anzeigen: anzeigen.map(r => ({ wo: `${r.campaign?.name} › ${r.adGroup?.name}`, verknuepfung: r.adGroupAd?.resourceName, id: String(r.adGroupAd?.ad?.id),
+      was: `Anzeige ${r.adGroupAd?.ad?.id}`, status: r.adGroupAd?.policySummary?.approvalStatus, themen: richtlinien_themen(r.adGroupAd?.policySummary) })),
+    assets: [...gruppe.map(r => a(r, `${r.campaign?.name} › ${r.adGroup?.name}`, r.adGroupAsset)), ...kampagne.map(r => a(r, `Kampagne ${r.campaign?.name}`, r.campaignAsset)),
+      ...konto.map(r => a(r, 'Konto', r.customerAsset))],
+    reste: reste.map(r => a(r, '', null))
+  };
+}
+
+// ---------- Reine Logik (getestet) ----------
+// Lesbarer Name eines Assets: „Zusatzlink „Text“ (Ziel)“, sonst Art + Name/ID
+export function richtlinien_name(asset, feld) {
+  const art = { SITELINK: 'Zusatzlink', AD_IMAGE: 'Bild', IMAGE: 'Bild', PRICE: 'Preis-Block', CALLOUT: 'Zusatztext', LOCATION: 'Maps-Standort' }[feld || asset?.type] || feld || asset?.type || 'Asset';
+  const text = asset?.sitelinkAsset?.linkText || asset?.name || '', ziel = (asset?.finalUrls || [])[0];
+  return `${art}${text ? ` „${text}“` : ''} (${ziel || `ID ${asset?.id}`})`;
+}
+
+// Richtlinien-Themen aus Googles policy_summary, deutsch wo bekannt, ohne Doppelte
+export function richtlinien_themen(summary) {
+  return [...new Set((summary?.policyTopicEntries || []).map(e => THEMEN[e.topic] || e.topic).filter(Boolean))];
+}
+
+// Befund: { fehler: rot, hinweise: nur melden }. Was der Plan (gads_stadt_anzeige) ohnehin löst, zählt nicht mehr.
+export function richtlinien_pruefe(stand, plan) {
+  const weg = new Set((plan || []).map(o => o.customerAssetOperation?.remove || o.campaignAssetOperation?.remove || o.adGroupAssetOperation?.remove).filter(Boolean));
+  const bleibt = [...(stand?.anzeigen || []), ...(stand?.assets || [])].filter(e => !weg.has(e.verknuepfung));
+  const grund = (e) => (e.themen.length ? e.themen.join(', ') : 'ohne Angabe');
+  const fehler = bleibt.filter(e => e.status === ABGELEHNT).map(e => `${e.wo}: ${e.was} von Google abgelehnt (Richtlinie: ${grund(e)})`);
+  const haengt = new Set(bleibt.filter(e => e.status === ABGELEHNT).map(e => e.id));
+  const hinweise = [...bleibt.filter(e => EINGESCHRAENKT.includes(e.status)).map(e => `${e.wo}: ${e.was} nur eingeschränkt freigegeben (Richtlinie: ${grund(e)})`),
+    ...(stand?.reste || []).filter(e => !haengt.has(e.id)).map(e => `${e.was}, Asset ${e.id}, ist abgelehnt (Richtlinie: ${grund(e)}), hängt aber an nichts Aktivem`)];
+  return { fehler: [...new Set(fehler)], hinweise: [...new Set(hinweise)] };
+}

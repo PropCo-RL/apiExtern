@@ -123,6 +123,15 @@ function anfrageSkript() {
     if (von && !von.value) von.value = tag(0);
     if (bis && !bis.value) bis.value = tag(7);
   }
+  // Inhaber 09.12.: Link vom KI-Assistenten (?von=2026-12-15&bis=2026-12-20&personen=4) füllt Zeitraum und Personen vor; Kaputtes wird übergangen
+  function l8BelegeAusLink() {
+    const p = new URLSearchParams(location.search || ''), iso = /^\\d{4}-\\d{2}-\\d{2}$/;
+    const von = p.get('von') || '', bis = p.get('bis') || '', personen = Number(p.get('personen'));
+    if (iso.test(von)) document.getElementById('anfrage-von').value = von;
+    if (iso.test(von) && iso.test(bis) && bis > von) document.getElementById('anfrage-bis').value = bis;
+    if (Number.isInteger(personen) && personen >= 1 && personen <= 50) document.getElementById('anfrage-personen').value = String(personen);
+  }
+  l8BelegeAusLink();
   l8BelegeDatumVor();`;
 }
 

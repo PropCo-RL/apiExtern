@@ -170,7 +170,8 @@ export function ads_sync_wandle_sites(zeile) {
 export function ads_sync_wandle_website(zeile) {
   const zeit = ads_sync_lies_datum(zeile.eingang);
   if (!zeile.anfrage_id || !zeit) return null;
-  return { id: zeile.anfrage_id, quelle: 'a.l8street.com formular', zeit, email: zeile.email, telefon: zeile.telefon, personen: zeile.personen,
+  const quelle = String(zeile.anfrage_id).startsWith('ki:') ? 'a.l8street.com ki-assistent' : 'a.l8street.com formular'; // /ki-anfrage (Inhaber 09.12.)
+  return { id: zeile.anfrage_id, quelle, zeit, email: zeile.email, telefon: zeile.telefon, personen: zeile.personen,
     dauer: zeile.unbefristet === true || zeile.unbefristet === 'true' ? 'unbefristet' : ads_sync_tage_zwischen(zeile.von, zeile.bis),
     gclid: String(zeile.gclid || '').trim() };
 }

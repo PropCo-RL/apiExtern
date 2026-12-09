@@ -9,6 +9,10 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { ANFRAGE_TABELLE, anfrage_baue_zeile } from './website_anfrage.mjs';
+import { ki_anfrage_baue_zeile, ki_grenze_erreicht } from './ki_anfrage.mjs';
+import { mail_sende } from './anfrage_mail.mjs';
+
+const KI_ZEITEN = []; // Annahme-Zeitpunkte der KI-Anfragen (Schutz vor Flut, je laufendem Dienst)
 
 export const KONFIG = {
   projekt: 'l8-datenspeicherung-langzeit', datensatz: 'google_ads', tabelle: 'website_besuche',
@@ -16,16 +20,40 @@ export const KONFIG = {
 };
 
 // ---------- Orchestrator ----------
-// Pfad /anfrage = Formular „Angebot anfordern“ (kommunikation.website_anfragen), sonst Besuch (google_ads.website_besuche)
-export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe, pfad = '/') {
+// Pfad /anfrage = Formular „Angebot anfordern“, /ki-anfrage = KI-Assistent (beide kommunikation.website_anfragen, mit Mail an uns),
+// sonst Besuch (google_ads.website_besuche). /ki-anfrage kommt von fremden Servern (ohne Origin), dafür mit Grenze je Stunde.
+export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe, pfad = '/', melde = null, kiZeiten = KI_ZEITEN) {
   if (methode === 'OPTIONS') return 204;
-  if (methode !== 'POST' || kopf.origin !== KONFIG.herkunftErlaubt) return 403;
-  const istAnfrage = String(pfad).split('?')[0] === '/anfrage';
+  const route = String(pfad).split('?')[0];
+  const istKi = route === '/ki-anfrage', istFormular = route === '/anfrage';
+  if (methode !== 'POST' || (!istKi && kopf.origin !== KONFIG.herkunftErlaubt)) return 403;
+  if (istKi && ki_grenze_erreicht(kiZeiten, jetzt)) return 429;
   const daten = besuch_lies_json(text);
-  const zeile = istAnfrage ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
+  const zeile = istKi ? ki_anfrage_baue_zeile(daten, jetzt) : istFormular ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
   if (!zeile) return 400;
-  await schreibe(zeile, istAnfrage ? ANFRAGE_TABELLE : { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle });
-  return istAnfrage ? 201 : 204; // 201 = Anfrage gespeichert; nur dann zeigt das Formular „Danke“ (sonst WhatsApp)
+  if (!istKi && !istFormular) { await schreibe(zeile, { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle }); return 204; }
+  await schreibe(zeile, ANFRAGE_TABELLE);
+  if (istKi) kiZeiten.push(jetzt.getTime());
+  await besuch_melde_anfrage(zeile, melde);
+  return 201; // 201 = Anfrage gespeichert; nur dann zeigt das Formular „Danke“ (sonst WhatsApp)
+}
+
+// Mail an uns; ein Fehler darf die gespeicherte Anfrage nicht als gescheitert melden
+async function besuch_melde_anfrage(zeile, melde) {
+  if (!melde) return;
+  try {
+    await melde(zeile);
+  } catch (fehler) {
+    console.error(`Benachrichtigung ${zeile.anfrage_id}: ${String(fehler.message || fehler).slice(0, 300)}`);
+  }
+}
+
+// Antwort an den Assistenten (nur /ki-anfrage); Formular und Besuch bleiben ohne Inhalt
+export function besuch_ki_antwort(status) {
+  const hinweis = { 201: 'Anfrage eingegangen. Das ist keine Buchung – L8 Street meldet sich beim Kunden mit einem Angebot.',
+    400: 'Angaben unvollständig: stadt, von (JJJJ-MM-TT), bis oder unbefristet, personen (1–50), kontakt (Handy oder E-Mail), einverstanden = true.',
+    403: 'Nur POST mit JSON.', 429: 'Zu viele Anfragen – bitte später erneut oder per Telefon/WhatsApp +49 176 8480 1295.' }[status];
+  return JSON.stringify({ ok: status === 201, hinweis: hinweis || 'Fehler – bitte per Telefon/WhatsApp +49 176 8480 1295 anfragen.' });
 }
 
 // ---------- reine Logik (getestet) ----------
@@ -113,13 +141,13 @@ function besuch_starte_dienst() {
     anfrage.on('end', async () => {
       let status = 500;
       try {
-        status = await besuch_bearbeite_anfrage(anfrage.method, anfrage.headers, text, new Date(), besuch_schreibe_bigquery, anfrage.url);
+        status = await besuch_bearbeite_anfrage(anfrage.method, anfrage.headers, text, new Date(), besuch_schreibe_bigquery, anfrage.url, mail_sende);
       } catch (fehler) {
         console.error(String(fehler.message || fehler).slice(0, 400));
       }
       antwort.writeHead(status, { 'Access-Control-Allow-Origin': KONFIG.herkunftErlaubt, 'Access-Control-Allow-Methods': 'POST',
-        'Access-Control-Allow-Headers': 'Content-Type' });
-      antwort.end();
+        'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' });
+      antwort.end(String(anfrage.url).split('?')[0] === '/ki-anfrage' ? besuch_ki_antwort(status) : '');
     });
   }).listen(Number(process.env.PORT) || 8080);
 }

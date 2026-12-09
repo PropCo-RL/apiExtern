@@ -48,9 +48,9 @@ jobs:
             -d '{"permissions":["run.services.create","run.services.setIamPolicy","bigquery.tables.create","secretmanager.versions.access","iam.serviceAccounts.actAs","cloudbuild.builds.create"]}'
           gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
       - name: Mail-Zugang prüfen (Benachrichtigung bei neuer Anfrage, sendet nichts)
-        run: |
-          GAPPSCRIPT_SA_CREDENTIALS_WRITE="$(gcloud secrets versions access latest --secret kunden-kontext-zugang --project "$PROJEKT" 2>/dev/null || true)" \
-            node ads/besuch_zaehler/anfrage_mail.mjs --pruefe
+        env:
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+        run: node ads/besuch_zaehler/anfrage_mail.mjs --pruefe
       - name: Tabelle anlegen (falls neu)
         if: github.ref == 'refs/heads/main'
         run: |

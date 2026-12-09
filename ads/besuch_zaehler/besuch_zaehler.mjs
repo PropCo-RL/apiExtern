@@ -50,10 +50,13 @@ async function besuch_melde_anfrage(zeile, melde, mailZeiten, jetzt) {
   if (!melde) return;
   if (ki_grenze_erreicht(mailZeiten, jetzt)) return console.error(`Benachrichtigung ${zeile.anfrage_id}: Grenze je Stunde erreicht, keine Mail.`);
   mailZeiten.push(jetzt.getTime());
+  let wecker;
   try { // höchstens 8 Sekunden warten, damit das Formular nicht bei „Wird gesendet …“ hängt
-    await Promise.race([melde(zeile), new Promise((_, ab) => setTimeout(() => ab(new Error('keine Antwort nach 8 Sekunden')), KONFIG.mailWarteMs).unref?.())]);
+    await Promise.race([melde(zeile), new Promise((_, ab) => { wecker = setTimeout(() => ab(new Error('keine Antwort in der Wartezeit')), KONFIG.mailWarteMs); })]);
   } catch (fehler) {
     console.error(`Benachrichtigung ${zeile.anfrage_id}: ${String(fehler.message || fehler).slice(0, 300)}`);
+  } finally {
+    clearTimeout(wecker);
   }
 }
 

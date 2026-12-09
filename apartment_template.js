@@ -1,4 +1,5 @@
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
+const { AUSSTATTUNG } = require('./ki_lesbar');
 
 // Eigener Titel je Wohnung (Search Console 03.12.: gleiche Titel im selben Ort = „Duplikat“): Straße nur, wenn die Adresse
 // öffentlich ist (anonyme Wohnungen zeigen nur den Ort), dazu Zimmer und Betten
@@ -25,7 +26,9 @@ function renderApartmentHtml({
   FAVICON_HTML,
   BEWERTUNG_KLEIN_HTML,
   belegt,
-  pfad
+  pfad,
+  freiText,
+  anfragePfad
 }) {
   const cleanAddressText = fullAddress ? fullAddress.split('<br>')[0].replace(/<[^>]*>/g, '').trim() : title;
   const seitenTitel = wohnungSeitenTitel(title, cleanAddressText, bedrooms, beds);
@@ -65,13 +68,7 @@ function renderApartmentHtml({
           </div>
           <p style="margin-bottom: 0.5rem;"><strong>Ausstattung:</strong></p>
           <ul style="padding-left: 1.2rem; margin-bottom: 1.5rem;">
-            <li>2 Einzelbetten pro Schlafzimmer</li>
-            <li>Voll ausgestattete Küche</li>
-            <li>Eigenes Badezimmer</li>
-            <li>Smart TV (via WLAN)</li>
-            <li>WLAN (50mb/s) kostenfrei inklusive</li>
-            <li>Waschmaschine kostenfrei inklusive</li>
-            <li>Parkmöglichkeiten vorhanden</li>
+            ${AUSSTATTUNG.map(a => `<li>${a}</li>`).join('\n            ')}
           </ul>
           <p style="color: var(--pico-muted-color); font-size: 0.95rem;">${description}</p>
         </div>
@@ -81,6 +78,8 @@ function renderApartmentHtml({
             <h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">${price} € pro Nacht</h3>
             ${proPerson ? `<p style="font-weight: 600; margin-bottom: 0.2rem;">= ab ${proPerson} € pro Person/Nacht (bei ${beds} Personen)</p>` : ''}
             <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">gesamt für alle Personen<br><small>(unabhängig von Anzahl der Personen)</small></p>
+            ${freiText ? `<p style="font-weight: 600; margin-bottom: 0.3rem;">📅 ${freiText}</p>` : ''}
+            ${anfragePfad ? `<p style="font-size: 0.9rem; margin-bottom: 0;"><a href="${anfragePfad}">Unverbindlich anfragen</a> <small style="color: var(--pico-muted-color);">(ohne Buchung)</small></p>` : ''}
             <hr style="margin: 1rem 0;">
             <strong>Kontakt</strong><br>
             <small>E-Mail: support@L8Street.com</small><br>

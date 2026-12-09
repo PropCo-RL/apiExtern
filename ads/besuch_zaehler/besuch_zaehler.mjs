@@ -17,7 +17,7 @@ const MAIL_ZEITEN = []; // Versand-Zeitpunkte der Benachrichtigungen (Formular +
 
 export const KONFIG = {
   projekt: 'l8-datenspeicherung-langzeit', datensatz: 'google_ads', tabelle: 'website_besuche',
-  herkunftErlaubt: 'https://a.l8street.com', maxBytes: 1024, maxSeite: 200
+  herkunftErlaubt: 'https://a.l8street.com', maxBytes: 1024, maxSeite: 200, mailWarteMs: 8000
 };
 
 // ---------- Orchestrator ----------
@@ -33,8 +33,13 @@ export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schre
   const zeile = istKi ? ki_anfrage_baue_zeile(daten, jetzt) : istFormular ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
   if (!zeile) return 400;
   if (!istKi && !istFormular) { await schreibe(zeile, { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle }); return 204; }
-  await schreibe(zeile, ANFRAGE_TABELLE);
-  if (istKi) kiZeiten.push(jetzt.getTime());
+  if (istKi) kiZeiten.push(jetzt.getTime()); // Platz vor dem Schreiben belegen (gleichzeitige Anfragen), bei Fehler wieder freigeben
+  try {
+    await schreibe(zeile, ANFRAGE_TABELLE);
+  } catch (fehler) {
+    if (istKi) kiZeiten.splice(kiZeiten.lastIndexOf(jetzt.getTime()), 1);
+    throw fehler;
+  }
   await besuch_melde_anfrage(zeile, melde, mailZeiten, jetzt);
   return 201; // 201 = Anfrage gespeichert; nur dann zeigt das Formular „Danke“ (sonst WhatsApp)
 }
@@ -45,8 +50,8 @@ async function besuch_melde_anfrage(zeile, melde, mailZeiten, jetzt) {
   if (!melde) return;
   if (ki_grenze_erreicht(mailZeiten, jetzt)) return console.error(`Benachrichtigung ${zeile.anfrage_id}: Grenze je Stunde erreicht, keine Mail.`);
   mailZeiten.push(jetzt.getTime());
-  try {
-    await melde(zeile);
+  try { // höchstens 8 Sekunden warten, damit das Formular nicht bei „Wird gesendet …“ hängt
+    await Promise.race([melde(zeile), new Promise((_, ab) => setTimeout(() => ab(new Error('keine Antwort nach 8 Sekunden')), KONFIG.mailWarteMs).unref?.())]);
   } catch (fehler) {
     console.error(`Benachrichtigung ${zeile.anfrage_id}: ${String(fehler.message || fehler).slice(0, 300)}`);
   }

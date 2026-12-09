@@ -113,3 +113,19 @@ test('Schutz des Postfachs (Claude-Review #55): höchstens 30 Mails je Stunde, a
   assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(formular), spaeter, m.schreibe, '/anfrage', m.melde, [], mailZeiten), 201);
   assert.equal(m.mails.length, 31);
 });
+
+test('Copilot-Review #55: gleichzeitige Flut hält die Grenze; Schreibfehler gibt den Platz frei; 30.02. -> 400; hängende Mail blockiert nicht', async () => {
+  const { KONFIG } = await import('./besuch_zaehler.mjs');
+  const m = merker(), zeiten = [];
+  const alle = await Promise.all(Array.from({ length: 40 }, () => besuch_bearbeite_anfrage('POST', {}, JSON.stringify(KARLSRUHE_01_12), JETZT, m.schreibe, '/ki-anfrage', null, zeiten)));
+  assert.deepEqual([alle.filter(s => s === 201).length, alle.filter(s => s === 429).length, m.zeilen.length], [30, 10, 30]);
+  const frei = [];
+  await assert.rejects(besuch_bearbeite_anfrage('POST', {}, JSON.stringify(KARLSRUHE_01_12), JETZT, async () => { throw new Error('BigQuery 500'); }, '/ki-anfrage', m.melde, frei, []));
+  assert.equal(frei.length, 0);
+  assert.equal(await besuch_bearbeite_anfrage('POST', {}, JSON.stringify({ ...KARLSRUHE_01_12, von: '2026-02-30', bis: '2026-03-05' }), JETZT, m.schreibe, '/ki-anfrage', m.melde, [], []), 400);
+  assert.equal(await besuch_bearbeite_anfrage('POST', {}, JSON.stringify({ ...KARLSRUHE_01_12, bis: '2026-12-32' }), JETZT, m.schreibe, '/ki-anfrage', m.melde, [], []), 400);
+  const vorher = KONFIG.mailWarteMs; KONFIG.mailWarteMs = 20;
+  const haengt = () => new Promise(() => {});
+  assert.equal(await besuch_bearbeite_anfrage('POST', {}, JSON.stringify(KARLSRUHE_01_12), JETZT, m.schreibe, '/ki-anfrage', haengt, [], []), 201);
+  KONFIG.mailWarteMs = vorher;
+});

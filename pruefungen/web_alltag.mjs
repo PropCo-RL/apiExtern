@@ -433,6 +433,13 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   });
   if (!/ab 11,13 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
 
+  // Copilot-Review #55: fehlt der Nachtpreis im Sheet, darf kein abgeleiteter Preis pro Person erscheinen (Ersatzpreis 49 € wäre geraten)
+  const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-ki-'));
+  createRequire(import.meta.url)(path.join(WURZEL, 'ki_schnittstelle.js')).kiSchreibeWohnungenJson(probe,
+    [{ titel: 'Monteurwohnung Pforzheim', stadt: 'Pforzheim', stadtKey: 'pforzheim', pfad: 'a/kf6', preis: '', proPerson: '6,13', zimmer: 4, betten: 8, zeitraeume: [] }], '2026-11-20');
+  const ohnePreis = JSON.parse(fs.readFileSync(path.join(probe, 'api', 'wohnungen.json'), 'utf8')).wohnungen[0];
+  if ('preis_pro_person_eur' in ohnePreis || 'preis_pro_nacht_eur' in ohnePreis || ohnePreis.status !== 'belegt') liste.push(`wohnungen.json ohne Nachtpreis: geratener Preis oder falscher Status (${JSON.stringify(ohnePreis)}).`);
+
   // Link vom Assistenten: Zeitraum und Personen stehen schon im Formular, der Kunde ergänzt nur den Kontakt
   const stadtseite = lies('pforzheim/index.html');
   const vor = (await web_alltag_sende_formular(stadtseite, { 'anfrage-von': '', 'anfrage-bis': '', adresszusatz: '?von=2026-12-15&bis=2026-12-20&personen=4' }, 201)).gesendet[0]?.inhalt || {};

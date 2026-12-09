@@ -17,6 +17,13 @@ export function anfrage_kontakt_art(kontakt) {
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+// JJJJ-MM-TT und echter Kalendertag (30.02. gibt es nicht – BigQuery würde die Zeile sonst ablehnen)
+export function anfrage_ist_datum(wert) {
+  if (!ISO.test(String(wert || ''))) return false;
+  const tag = new Date(`${wert}T12:00:00Z`);
+  return !Number.isNaN(tag.getTime()) && tag.toISOString().slice(0, 10) === wert;
+}
+
 // Zeile oder null (ungültig oder Spam-Falle ausgefüllt)
 export function anfrage_baue_zeile(daten, jetzt, id = crypto.randomUUID()) {
   if (!daten || daten.falle) return null;
@@ -33,8 +40,8 @@ export function anfrage_baue_zeile(daten, jetzt, id = crypto.randomUUID()) {
 
 // Anreise Pflicht; Abreise nach Anreise oder „unbefristet“
 export function anfrage_pruefe_zeitraum(von, bis, unbefristet) {
-  if (!ISO.test(String(von || ''))) return null;
+  if (!anfrage_ist_datum(von)) return null;
   if (unbefristet) return { von, bis: null, unbefristet: true };
-  if (!ISO.test(String(bis || '')) || bis <= von) return null;
+  if (!anfrage_ist_datum(bis) || bis <= von) return null;
   return { von, bis, unbefristet: false };
 }

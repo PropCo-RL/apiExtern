@@ -25,7 +25,7 @@ function kiWohnung(e) {
   const zahl = (wert) => (Number(String(wert).replace(',', '.')) > 0 ? Number(String(wert).replace(',', '.')) : undefined);
   const status = e.zeitraeume === null ? 'auf_anfrage' : e.zeitraeume.length ? 'frei' : 'belegt';
   return { titel: e.titel, stadt: e.stadt, url: `${KI_API.BASIS}/${e.pfad}/`, zimmer: zahl(e.zimmer), betten: zahl(e.betten),
-    preis_pro_nacht_eur: zahl(e.preis), preis_pro_person_eur: zahl(e.proPerson), status,
+    preis_pro_nacht_eur: zahl(e.preis), preis_pro_person_eur: zahl(e.preis) ? zahl(e.proPerson) : undefined, // ohne echten Nachtpreis kein abgeleiteter Preis status,
     frei: (e.zeitraeume || []).map(([von, bis]) => ({ von, bis: bis || null })), anfrage_link: kiLinkMuster(e.stadtKey) };
 }
 

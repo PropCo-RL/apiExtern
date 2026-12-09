@@ -103,3 +103,13 @@ test('Antwort an den Assistenten: Erfolg nennt „keine Buchung“, Fehler nennt
   assert.match(JSON.parse(besuch_ki_antwort(429)).hinweis, /\+49 176 8480 1295/);
   assert.match(JSON.parse(besuch_ki_antwort(500)).hinweis, /\+49 176 8480 1295/);
 });
+
+test('Schutz des Postfachs (Claude-Review #55): höchstens 30 Mails je Stunde, auch über das Formular – Anfragen bleiben trotzdem gespeichert', async () => {
+  const m = merker(), mailZeiten = [];
+  const formular = { stadt: 'Karlsruhe', von: '2026-12-01', bis: '2026-12-17', unbefristet: false, personen: 2, kontakt: '+49 176 8480 1295', seite: '/karlsruhe/', gclid: '', falle: '' };
+  for (let i = 0; i < 32; i++) assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(formular), JETZT, m.schreibe, '/anfrage', m.melde, [], mailZeiten), 201);
+  assert.deepEqual([m.zeilen.length, m.mails.length], [32, 30]);
+  const spaeter = new Date(JETZT.getTime() + 3600001);
+  assert.equal(await besuch_bearbeite_anfrage('POST', { origin: 'https://a.l8street.com' }, JSON.stringify(formular), spaeter, m.schreibe, '/anfrage', m.melde, [], mailZeiten), 201);
+  assert.equal(m.mails.length, 31);
+});

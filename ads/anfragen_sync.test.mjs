@@ -128,10 +128,12 @@ test('Formular a.l8street.com: 2 Personen 16 Tage -> OK mit Klick-ID; unbefriste
 });
 
 // KI-Assistent (Inhaber 09.12., Route /ki-anfrage): gleiche Tabelle website_anfragen, anfrage_id „ki:…“ – Werte wie echte Buchung 01.12.2026
-// (BK-SITE-276409: 2 Personen, 01.–17.12.), Kontakt = eigene Nummer aus dem Impressum; Regel OK ab 2 Personen und 6 Tagen gilt genauso
-test('KI-Anfrage: eigene Quelle „a.l8street.com ki-assistent“, Status nach gleicher Regel; Formular bleibt „formular“', () => {
+// (BK-SITE-276409: 2 Personen, 01.–17.12.), Kontakt = eigene Nummer aus dem Impressum. Regel: Herkunft nicht prüfbar -> statt OK „Manuell prüfen“
+test('KI-Anfrage: eigene Quelle „a.l8street.com ki-assistent“, nie automatisch OK; zu klein bleibt „Nicht qualifiziert“; Formular unverändert', () => {
   const ki = { anfrage_id: 'ki:1', eingang: '2026-12-09T15:00:00Z', email: null, telefon: '+49 176 8480 1295', personen: 2, von: '2026-12-01', bis: '2026-12-17', unbefristet: false, gclid: null };
   const zeile = ads_sync_baue_zeile(ads_sync_wandle_website(ki), 'J');
-  assert.deepEqual([zeile.anfrage_id, zeile.quelle, zeile.status, zeile.personen, zeile.aufenthalt_tage], ['ki:1', 'a.l8street.com ki-assistent', 'OK', 2, 16]);
-  assert.equal(ads_sync_wandle_website({ ...ki, anfrage_id: 'web:1' }).quelle, 'a.l8street.com formular');
+  assert.deepEqual([zeile.anfrage_id, zeile.quelle, zeile.status, zeile.personen, zeile.aufenthalt_tage], ['ki:1', 'a.l8street.com ki-assistent', 'Manuell prüfen', 2, 16]);
+  assert.equal(ads_sync_baue_zeile(ads_sync_wandle_website({ ...ki, personen: 1 }), 'J').status, 'Nicht qualifiziert');
+  const formular = ads_sync_baue_zeile(ads_sync_wandle_website({ ...ki, anfrage_id: 'web:1' }), 'J');
+  assert.deepEqual([formular.quelle, formular.status], ['a.l8street.com formular', 'OK']);
 });

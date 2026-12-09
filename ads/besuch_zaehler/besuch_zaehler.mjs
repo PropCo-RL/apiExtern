@@ -13,6 +13,7 @@ import { ki_anfrage_baue_zeile, ki_grenze_erreicht } from './ki_anfrage.mjs';
 import { mail_sende } from './anfrage_mail.mjs';
 
 const KI_ZEITEN = []; // Annahme-Zeitpunkte der KI-Anfragen (Schutz vor Flut, je laufendem Dienst)
+const MAIL_ZEITEN = []; // Versand-Zeitpunkte der Benachrichtigungen (Formular + KI zusammen, gleiche Grenze je Stunde)
 
 export const KONFIG = {
   projekt: 'l8-datenspeicherung-langzeit', datensatz: 'google_ads', tabelle: 'website_besuche',
@@ -22,7 +23,7 @@ export const KONFIG = {
 // ---------- Orchestrator ----------
 // Pfad /anfrage = Formular „Angebot anfordern“, /ki-anfrage = KI-Assistent (beide kommunikation.website_anfragen, mit Mail an uns),
 // sonst Besuch (google_ads.website_besuche). /ki-anfrage kommt von fremden Servern (ohne Origin), dafür mit Grenze je Stunde.
-export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe, pfad = '/', melde = null, kiZeiten = KI_ZEITEN) {
+export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schreibe, pfad = '/', melde = null, kiZeiten = KI_ZEITEN, mailZeiten = MAIL_ZEITEN) {
   if (methode === 'OPTIONS') return 204;
   const route = String(pfad).split('?')[0];
   const istKi = route === '/ki-anfrage', istFormular = route === '/anfrage';
@@ -34,13 +35,16 @@ export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schre
   if (!istKi && !istFormular) { await schreibe(zeile, { datensatz: KONFIG.datensatz, tabelle: KONFIG.tabelle }); return 204; }
   await schreibe(zeile, ANFRAGE_TABELLE);
   if (istKi) kiZeiten.push(jetzt.getTime());
-  await besuch_melde_anfrage(zeile, melde);
+  await besuch_melde_anfrage(zeile, melde, mailZeiten, jetzt);
   return 201; // 201 = Anfrage gespeichert; nur dann zeigt das Formular „Danke“ (sonst WhatsApp)
 }
 
 // Mail an uns; ein Fehler darf die gespeicherte Anfrage nicht als gescheitert melden
-async function besuch_melde_anfrage(zeile, melde) {
+// Höchstens 30 Mails je Stunde (Schutz des Postfachs support@ bei Spam über das Formular); die Anfrage selbst bleibt gespeichert
+async function besuch_melde_anfrage(zeile, melde, mailZeiten, jetzt) {
   if (!melde) return;
+  if (ki_grenze_erreicht(mailZeiten, jetzt)) return console.error(`Benachrichtigung ${zeile.anfrage_id}: Grenze je Stunde erreicht, keine Mail.`);
+  mailZeiten.push(jetzt.getTime());
   try {
     await melde(zeile);
   } catch (fehler) {

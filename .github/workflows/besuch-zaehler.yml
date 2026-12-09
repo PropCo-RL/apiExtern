@@ -47,6 +47,7 @@ jobs:
             "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJEKT:testIamPermissions" \
             -d '{"permissions":["run.services.create","run.services.setIamPolicy","bigquery.tables.create","secretmanager.versions.access","iam.serviceAccounts.actAs","cloudbuild.builds.create"]}'
           gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
+      # Prüft das Dienstkonto aus den GitHub-Secrets; der Dienst nutzt kunden-kontext-zugang (hier nicht lesbar) – bei Abweichung zeigt es das Dienst-Protokoll
       - name: Mail-Zugang prüfen (Benachrichtigung bei neuer Anfrage, sendet nichts)
         env:
           GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}

@@ -1,7 +1,8 @@
 name: Besuch-Zähler (Cloud Run Dienst)
 
 # Inhaber 07.12.: Seitenaufrufe auf a.l8street.com ohne Cookies zählen (ads/besuch_zaehler/), zusätzlich zu GA4;
-# Route /anfrage: Formular „Angebot anfordern“ -> kommunikation.website_anfragen.
+# Route /anfrage: Formular „Angebot anfordern“ -> kommunikation.website_anfragen. Route /ki-anfrage (Inhaber 09.12.): Anfrage von KI-Assistenten, gleiche Tabelle.
+# Jede neue Anfrage meldet sich per Mail an benachrichtigung@l8street.com (anfrage_mail.mjs).
 # Branch: Tests + Vorabprüfung (nur lesen). Öffentlich erreichbar ohne IAM-Freigabe (--no-invoker-iam-check), das Konto darf keine IAM-Richtlinien setzen. Nach dem Merge: Tabelle google_ads.website_besuche anlegen (falls neu) und Dienst hochladen.
 on:
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
         with:
           node-version: '22'
       - name: Tests (ohne Netz)
-        run: node --test ads/besuch_zaehler/besuch_zaehler.test.mjs ads/besuch_zaehler/website_anfrage.test.mjs
+        run: node --test ads/besuch_zaehler/besuch_zaehler.test.mjs ads/besuch_zaehler/website_anfrage.test.mjs ads/besuch_zaehler/ki_anfrage.test.mjs
       - name: Bei Google anmelden
         uses: google-github-actions/auth@v2
         with:
@@ -46,6 +47,11 @@ jobs:
             "https://cloudresourcemanager.googleapis.com/v1/projects/$PROJEKT:testIamPermissions" \
             -d '{"permissions":["run.services.create","run.services.setIamPolicy","bigquery.tables.create","secretmanager.versions.access","iam.serviceAccounts.actAs","cloudbuild.builds.create"]}'
           gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
+      # Prüft das Dienstkonto aus den GitHub-Secrets; der Dienst nutzt kunden-kontext-zugang (hier nicht lesbar) – bei Abweichung zeigt es das Dienst-Protokoll
+      - name: Mail-Zugang prüfen (Benachrichtigung bei neuer Anfrage, sendet nichts)
+        env:
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+        run: node ads/besuch_zaehler/anfrage_mail.mjs --pruefe
       - name: Tabelle anlegen (falls neu)
         if: github.ref == 'refs/heads/main'
         run: |

@@ -25,6 +25,10 @@
 //     und einen Link „Unverbindlich anfragen“ zum Formular der Stadtseite; CS3 erst ab 30.11. frei (getAvailability).
 //     /llms.txt listet jede Wohnung mit Ort, Preis, Betten, freien Zeiten und Link – nie Straße; ohne Verfügbarkeit
 //     „Freie Zeiten auf Anfrage“ statt raten. robots.txt lässt KI-Crawler ausdrücklich zu, JSON-LD nennt die Ausstattung.
+// 12. KI-Schnittstelle (Inhaber 09.12., Stufe 2): Assistent fragt freie Zeiten ab (/api/wohnungen.json: KF6 frei 20.11.–01.12.
+//     und ab 17.12., nie Straße) und schickt eine Anfrage (keine Buchung) an /ki-anfrage – beschrieben in /openapi.json und llms.txt.
+//     Kann der Assistent nichts senden, gibt er dem Kunden einen Link mit Zeitraum und Personen (Kundentest 09.12.: Pforzheim,
+//     15.–20.12.2026, 4 Personen); das Formular ist dann vorausgefüllt, der Kunde trägt nur noch den Kontakt ein.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -75,6 +79,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ki(ziel);
+  await web_alltag_pruefe_ki_schnittstelle(ziel);
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -306,7 +311,7 @@ export async function web_alltag_sende_formular(html, werte, antwortStatus) {
     'anfrage-kontakt': '+49 176 8480 1295', 'anfrage-webseite': '', ...werte };
   const elemente = {}, gesendet = [];
   const element = (id) => (elemente[id] ||= { value: felder[id] ?? '', checked: id === 'anfrage-unbefristet' ? !!werte.unbefristet : id === 'anfrage-agb' ? werte.agb !== false : false, style: {}, innerText: '', innerHTML: '' });
-  const kontext = { document: { getElementById: element }, location: { pathname: '/pforzheim/', href: '' }, JSON, Number, Math, Date, encodeURIComponent,
+  const kontext = { document: { getElementById: element }, location: { pathname: '/pforzheim/', href: '', search: werte.adresszusatz || '' }, URLSearchParams, JSON, Number, Math, Date, encodeURIComponent,
     fetch: async (url, opt) => { gesendet.push({ url, inhalt: JSON.parse(opt.body) }); if (antwortStatus === null) throw new Error('offline'); return { ok: antwortStatus < 300, status: antwortStatus }; } };
   kontext.window = { location: kontext.location };
   vm.runInNewContext(`${skript}; this.sende = l8SendeAnfrage;`, kontext, { timeout: 2000 });
@@ -397,4 +402,48 @@ export function web_alltag_pruefe_ki(ziel, liste = fehler) {
   try { daten = treffer ? JSON.parse(treffer[1]) : null; } catch (e) { daten = null; }
   const ausstattung = (daten?.amenityFeature || []).map(a => a.name).join(', ');
   if (!/WLAN/.test(ausstattung) || !/Waschmaschine/.test(ausstattung)) liste.push(`JSON-LD KF6: Ausstattung (WLAN, Waschmaschine) fehlt: ${ausstattung || 'leer'}.`);
+}
+
+// -----------------------------------------------------------------
+// 12. KI-SCHNITTSTELLE (Inhaber 09.12., Stufe 2): freie Zeiten als Daten, Anfrage-Weg, vorausgefüllter Link
+// -----------------------------------------------------------------
+export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
+  const json = (d) => { try { return JSON.parse(lies(d)); } catch (e) { return null; } };
+  const daten = json('api/wohnungen.json');
+  if (!daten) return liste.push('/api/wohnungen.json fehlt oder ist kaputt.');
+  const wohnung = (k) => (daten.wohnungen || []).find(w => w.url === `https://a.l8street.com/a/${k}/`) || {};
+  const kf6 = wohnung('kf6');
+  if (kf6.stadt !== 'Pforzheim' || kf6.preis_pro_nacht_eur !== 89 || kf6.betten !== 8 || kf6.status !== 'frei') liste.push(`wohnungen.json KF6: Stadt/Preis/Betten/Status falsch (${JSON.stringify(kf6).slice(0, 200)}).`);
+  if (JSON.stringify(kf6.frei) !== JSON.stringify([{ von: '2026-11-20', bis: '2026-12-01' }, { von: '2026-12-17', bis: null }])) liste.push(`wohnungen.json KF6: freie Zeiten falsch (${JSON.stringify(kf6.frei)}).`);
+  if (kf6.anfrage_link !== 'https://a.l8street.com/pforzheim/?von={von}&bis={bis}&personen={personen}#angebot') liste.push(`wohnungen.json KF6: Anfrage-Link falsch (${kf6.anfrage_link}).`);
+  const mu1 = wohnung('mu1');
+  if (mu1.status !== 'auf_anfrage' || (mu1.frei || []).length || 'betten' in mu1) liste.push(`wohnungen.json MU1 (keine Verfügbarkeit, keine Betten): geraten statt „auf_anfrage“ (${JSON.stringify(mu1).slice(0, 200)}).`);
+  if (/Bertholdstraße|Calwer Straße|75177/.test(lies('api/wohnungen.json'))) liste.push('wohnungen.json nennt Straße/PLZ – nur der Ort ist erlaubt.');
+  if (daten.stand !== '2026-11-20' || !/keine Buchung/i.test(daten.hinweis || '')) liste.push('wohnungen.json: Stand oder Hinweis „keine Buchung“ fehlt.');
+
+  const api = json('openapi.json');
+  const senden = api?.paths?.['/ki-anfrage']?.post;
+  if (!senden || !/run\.app$/.test(senden.servers?.[0]?.url || '') || !api.paths['/api/wohnungen.json']?.get) liste.push('/openapi.json: Abfrage /api/wohnungen.json oder Anfrage /ki-anfrage nicht beschrieben.');
+  const pflicht = senden?.requestBody?.content?.['application/json']?.schema?.required || [];
+  if (['stadt', 'von', 'personen', 'kontakt', 'einverstanden'].some(f => !pflicht.includes(f))) liste.push(`/openapi.json: Pflichtfelder der Anfrage unvollständig (${pflicht.join(', ')}).`);
+  const llms = lies('llms.txt');
+  ['https://a.l8street.com/api/wohnungen.json', 'https://a.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
+    if (!llms.includes(t)) liste.push(`llms.txt: „${t}“ fehlt (Schnittstelle für Assistenten).`);
+  });
+  if (!/ab 11,13 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
+
+  // Copilot-Review #55: fehlt der Nachtpreis im Sheet, darf kein abgeleiteter Preis pro Person erscheinen (Ersatzpreis 49 € wäre geraten)
+  const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-ki-'));
+  createRequire(import.meta.url)(path.join(WURZEL, 'ki_schnittstelle.js')).kiSchreibeWohnungenJson(probe,
+    [{ titel: 'Monteurwohnung Pforzheim', stadt: 'Pforzheim', stadtKey: 'pforzheim', pfad: 'a/kf6', preis: '', proPerson: '6,13', zimmer: 4, betten: 8, zeitraeume: [] }], '2026-11-20');
+  const ohnePreis = JSON.parse(fs.readFileSync(path.join(probe, 'api', 'wohnungen.json'), 'utf8')).wohnungen[0];
+  if ('preis_pro_person_eur' in ohnePreis || 'preis_pro_nacht_eur' in ohnePreis || ohnePreis.status !== 'belegt') liste.push(`wohnungen.json ohne Nachtpreis: geratener Preis oder falscher Status (${JSON.stringify(ohnePreis)}).`);
+
+  // Link vom Assistenten: Zeitraum und Personen stehen schon im Formular, der Kunde ergänzt nur den Kontakt
+  const stadtseite = lies('pforzheim/index.html');
+  const vor = (await web_alltag_sende_formular(stadtseite, { 'anfrage-von': '', 'anfrage-bis': '', adresszusatz: '?von=2026-12-15&bis=2026-12-20&personen=4' }, 201)).gesendet[0]?.inhalt || {};
+  if (vor.von !== '2026-12-15' || vor.bis !== '2026-12-20' || vor.personen !== 4) liste.push(`Formular: Link mit Zeitraum/Personen füllt nicht vor (${JSON.stringify(vor)}).`);
+  const kaputt = (await web_alltag_sende_formular(stadtseite, { adresszusatz: '?von=<script>&bis=morgen&personen=999' }, 201)).gesendet[0]?.inhalt || {};
+  if (kaputt.von !== '2026-12-01' || kaputt.bis !== '2026-12-17' || kaputt.personen !== 2) liste.push(`Formular: kaputte Link-Angaben übernommen (${JSON.stringify(kaputt)}).`);
 }

@@ -170,7 +170,8 @@ export function ads_sync_wandle_sites(zeile) {
 export function ads_sync_wandle_website(zeile) {
   const zeit = ads_sync_lies_datum(zeile.eingang);
   if (!zeile.anfrage_id || !zeit) return null;
-  return { id: zeile.anfrage_id, quelle: 'a.l8street.com formular', zeit, email: zeile.email, telefon: zeile.telefon, personen: zeile.personen,
+  const quelle = String(zeile.anfrage_id).startsWith('ki:') ? 'a.l8street.com ki-assistent' : 'a.l8street.com formular'; // /ki-anfrage (Inhaber 09.12.)
+  return { id: zeile.anfrage_id, quelle, zeit, email: zeile.email, telefon: zeile.telefon, personen: zeile.personen,
     dauer: zeile.unbefristet === true || zeile.unbefristet === 'true' ? 'unbefristet' : ads_sync_tage_zwischen(zeile.von, zeile.bis),
     gclid: String(zeile.gclid || '').trim() };
 }
@@ -180,6 +181,9 @@ export function ads_sync_baue_zeile(eintrag, jetzt) {
   const telefon = ads_sync_normalisiere_telefon(eintrag.telefon);
   const personen = ads_sync_lies_personen(eintrag.personen);
   const tage = ads_sync_lies_tage(eintrag.dauer);
+  const status = ads_sync_bestimme_status(Boolean(email || telefon), personen, tage);
+  // KI-Anfragen kommen von fremden Servern (Herkunft nicht prüfbar) -> nie automatisch OK an Google Ads, sondern Manuell prüfen
+  const ausKi = String(eintrag.id).startsWith('ki:');
   return {
     anfrage_id: eintrag.id,
     quelle: eintrag.quelle,
@@ -187,7 +191,7 @@ export function ads_sync_baue_zeile(eintrag, jetzt) {
     email_sha256: email ? ads_sync_hashe(email) : null,
     telefon_sha256: telefon ? ads_sync_hashe(telefon) : null,
     conversion_name: KONFIG.CONVERSION_NAME,
-    status: ads_sync_bestimme_status(Boolean(email || telefon), personen, tage),
+    status: ausKi && status === KONFIG.STATUS_OK ? KONFIG.STATUS_MANUELL : status,
     personen,
     aufenthalt_tage: tage,
     gclid: eintrag.gclid || null, // gesetzt = Anfrage kam nachweislich über einen Google-Ads-Klick

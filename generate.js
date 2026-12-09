@@ -7,6 +7,7 @@ const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
 const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
+const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
@@ -300,7 +301,8 @@ async function buildSite() {
     });
 
     const belegt = belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [];
-    const freiText = kiFreiText(kiFreieZeitraeume(belegt, availMap[apt.internalTitle], heute));
+    const zeitraeume = kiFreieZeitraeume(belegt, availMap[apt.internalTitle], heute);
+    const freiText = kiFreiText(zeitraeume);
     const stadt = city ? standortName(city) : '';
     const stadtKey = stadt && stadtSeiten.has(stadtSchluessel(stadt)) ? stadtSchluessel(stadt) : '';
     const proPerson = preisProPerson(apt, price);
@@ -309,7 +311,7 @@ async function buildSite() {
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
       belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
     });
-    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText }); // ohne Ersatzwerte – nicht raten
+    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
       price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText });
@@ -567,6 +569,8 @@ async function buildSite() {
 
   seoSchreibeSitemap(process.cwd());
   kiSchreibeLlmsTxt(process.cwd(), kiEintraege, heute);
+  kiSchreibeWohnungenJson(process.cwd(), kiEintraege, heute);
+  kiSchreibeOpenApi(process.cwd());
   console.log("Startseite, Detailseiten, Stadtpages, Legal-Pages und Sitemap erfolgreich generiert!");
 }
 

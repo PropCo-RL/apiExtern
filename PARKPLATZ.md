@@ -46,5 +46,6 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - Ads-Vorschau (Copilot-Review #49): Zusatzlinks werden nach Text zusammengefasst – ein gleichnamiger Link mit fremdem Ziel könnte verdeckt werden; `vorschau_ist_eigene_seite` lehnt `https://a.l8street.com?utm…` und `:443` ab. Kein aktueller Link betroffen.
 - 08.12. Ads: WhatsApp-Kontakt als Zusatzlink ginge nur über eine eigene Seite auf a.l8street.com (z. B. /whatsapp/ mit Knopf) – nicht direkt zu wa.me.
 - 08.12. Ads-Vorschau (Copilot-Review #52): Die Pflicht-Vorschau zeigt neue Städte erst nach dem Merge (Gruppen gibt es vorher nicht). Für Ludwigsburg Bilder von Hand gebaut und dem Inhaber geschickt; besser: Standorte-Plan in die Vorschau übernehmen.
+- 09.12. Ads-Auswertung: Seit 27.11. 5 Anfragen über a.l8street.com in `kommunikation.google_ads_anfragen`, keine mit gclid. Manuell prüfen, ob die Klick-ID bei Zustimmung wirklich ankommt (oder ob nur keine Anzeigen-Besucher dabei waren).
 - 09.12. KI-Assistenten Stufe 2 (Inhaber 09.12.): eigene Schnittstelle für freie Zeiten + Anfrage (keine Buchung); bei jeder neuen Anfrage Benachrichtigung an benachrichtigung@l8street.com (Mail im Apps-Script-Repo).
 - 09.12. Wohnungsseite: fehlen Zimmer/Betten im Sheet, zeigt die Seite Ersatzwerte 4 Zimmer / 8 Betten (generate.js) – geraten; llms.txt lässt sie deshalb weg.

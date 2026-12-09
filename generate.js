@@ -261,6 +261,8 @@ async function buildSite() {
   const belegung = await belegungLies(); // 08.1 'cal' -> graue Tage im Buchungskalender
   const heute = process.env.L8_HEUTE || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const kiEintraege = []; // -> /llms.txt
+  // Nur auf eine Stadtseite verlinken, die es auch gibt (Stadtseiten entstehen aus regions bzw. city)
+  const stadtSeiten = new Set(apartments.flatMap(a => parseApartmentRegions(a).regionList.map(stadtSchluessel)).filter(Boolean));
 
   // 1. APARTMENT-DETAILSEITEN GENERIEREN (/a/...) (Favicon-Stelle 1)
   apartments.forEach(apt => {
@@ -300,14 +302,14 @@ async function buildSite() {
     const belegt = belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [];
     const freiText = kiFreiText(kiFreieZeitraeume(belegt, availMap[apt.internalTitle], heute));
     const stadt = city ? standortName(city) : '';
-    const stadtKey = stadt ? stadtSchluessel(stadt) : '';
+    const stadtKey = stadt && stadtSeiten.has(stadtSchluessel(stadt)) ? stadtSchluessel(stadt) : '';
     const proPerson = preisProPerson(apt, price);
     const htmlContent = renderApartmentHtml({
       title, fullAddress, bedrooms, beds, price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
       belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
     });
-    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: price, proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText }); // ohne Ersatzwerte – nicht raten
+    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
       price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText });

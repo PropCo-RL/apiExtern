@@ -68,14 +68,14 @@ function kiSchreibeLlmsTxt(ordner, eintraege, stand) {
     '',
     'Anfrage stellen: Formular „Angebot anfordern“ auf der Stadtseite (Link je Stadt unten) mit Ort, Zeitraum, Personen und Handy oder E-Mail. Die Anfrage ist unverbindlich und keine Buchung – wir melden uns schnell mit Angebot.',
     `Kontakt: Telefon/WhatsApp +49 176 8480 1295, E-Mail support@L8Street.com. Startseite: ${KI_BASIS}/`,
-    `Freie Zeiten: Stand ${kiDeutsch(stand)}, Seite wird laufend neu gebaut. Genaue Adresse erst nach Buchung.`,
+    `Freie Zeiten: Stand ${kiDeutsch(stand)}, Seite wird laufend neu gebaut. Adresse siehe Wohnungsseite (bei manchen Wohnungen erst nach Buchung).`,
     ''
   ];
   staedte.forEach(stadt => {
     const liste = nachStadt[stadt];
     teile.push(`## ${stadt}`, '', `Anfrage: ${KI_BASIS}${kiAnfragePfad(liste[0].stadtKey)}`, '');
     liste.forEach(e => {
-      const preis = e.proPerson ? `ab ${e.preis} € pro Nacht (ab ${e.proPerson} € pro Person)` : `ab ${e.preis} € pro Nacht`;
+      const preis = !e.preis ? 'Preis auf Anfrage' : e.proPerson ? `ab ${e.preis} € pro Nacht (ab ${e.proPerson} € pro Person)` : `ab ${e.preis} € pro Nacht`;
       const groesse = [e.zimmer ? `${e.zimmer} Zimmer` : '', e.betten ? `${e.betten} Betten` : ''].filter(Boolean).map(t => `, ${t}`).join('');
       teile.push(`- [${e.titel}](${KI_BASIS}/${e.pfad}/): ${stadt}${groesse}, ${preis}. ${e.freiText}.`);
     });

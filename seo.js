@@ -6,6 +6,7 @@
 // =================================================================
 const fs = require('fs');
 const path = require('path');
+const { AUSSTATTUNG } = require('./ki_lesbar');
 
 const SEO = {
   BASIS: 'https://a.l8street.com',
@@ -14,7 +15,7 @@ const SEO = {
 };
 
 // Wohnung -> <script type="application/ld+json"> (LodgingBusiness); immer nur Ort, nie Straße/PLZ (Inhaber 29.11.: Schutz vor Nachbarn)
-function seoWohnungJsonLd({ title, pfad, city, price, beds, bedrooms, images }) {
+function seoWohnungJsonLd({ title, pfad, city, price, beds, bedrooms, images, freiText }) {
   const daten = {
     '@context': 'https://schema.org',
     '@type': 'LodgingBusiness',
@@ -26,7 +27,8 @@ function seoWohnungJsonLd({ title, pfad, city, price, beds, bedrooms, images }) 
     priceRange: price ? `ab ${price} € pro Nacht` : undefined,
     numberOfRooms: Number(bedrooms) || undefined,
     image: (images || []).slice(0, 3),
-    description: `Monteurwohnung in ${city || 'der Region'}${beds ? ` mit ${beds} Betten` : ''}.` // nur Angaben aus dem Sheet
+    amenityFeature: AUSSTATTUNG.map(name => ({ '@type': 'LocationFeatureSpecification', name, value: true })),
+    description: `Monteurwohnung in ${city || 'der Region'}${beds ? ` mit ${beds} Betten` : ''}.${freiText ? ` ${freiText}.` : ''}` // nur Angaben aus Sheet/'cal'
   };
   return `<script type="application/ld+json">${JSON.stringify(daten).replace(/</g, '\\u003c')}</script>`;
 }
@@ -43,7 +45,9 @@ function seoSchreibeSitemap(ordner) {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
     urls.map(u => `  <url><loc>${SEO.BASIS}${u}</loc><lastmod>${heute}</lastmod></url>`).join('\n')}\n</urlset>\n`;
   fs.writeFileSync(path.join(ordner, 'sitemap.xml'), xml);
-  fs.writeFileSync(path.join(ordner, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SEO.BASIS}/sitemap.xml\n`);
+  // KI-Crawler ausdrücklich zulassen (Inhaber 09.12.: Kunden sollen uns über ChatGPT, Gemini, Claude finden)
+  const kiCrawler = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Google-Extended'];
+  fs.writeFileSync(path.join(ordner, 'robots.txt'), `User-agent: *\nAllow: /\n\n${kiCrawler.map(b => `User-agent: ${b}\nAllow: /\n`).join('\n')}\n# Übersicht für KI-Assistenten: ${SEO.BASIS}/llms.txt\nSitemap: ${SEO.BASIS}/sitemap.xml\n`);
   return urls;
 }
 

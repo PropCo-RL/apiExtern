@@ -20,6 +20,11 @@
 //     fehlender Kontakt -> Hinweis, nichts gesendet.
 //  8. Search Console 03.12.2026 „Duplicate without user-selected canonical“ (/a/cs0/, /a/s82f0/, /a/hsf1/): jede Wohnungsseite
 //     nennt sich selbst als kanonische Adresse; Titel mit Straße, Zimmern und Betten statt nur „Monteurwohnung Pforzheim“.
+// 11. KI-Assistenten (Inhaber 09.12.): Kunde fragt ChatGPT/Claude „Monteurwohnung Pforzheim ab 01.12. frei?“.
+//     Wohnungsseite KF6 nennt als Text die freien Zeiten aus 'cal' (frei 20.11.–01.12., belegt 01.–17.12., dann ab 17.12.)
+//     und einen Link „Unverbindlich anfragen“ zum Formular der Stadtseite; CS3 erst ab 30.11. frei (getAvailability).
+//     /llms.txt listet jede Wohnung mit Ort, Preis, Betten, freien Zeiten und Link – nie Straße; ohne Verfügbarkeit
+//     „Freie Zeiten auf Anfrage“ statt raten. robots.txt lässt KI-Crawler ausdrücklich zu, JSON-LD nennt die Ausstattung.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -69,6 +74,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_eindeutig(ziel);
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
+  web_alltag_pruefe_ki(ziel);
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -355,4 +361,40 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if ((stadtseite.match(/placeholder="Handy oder E-Mail"/g) || []).length) liste.push('Formular: Kontaktfeld wiederholt die Beschriftung als Platzhalter.');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
   if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
+}
+
+// -----------------------------------------------------------------
+// 11. KI-ASSISTENTEN (Inhaber 09.12.): freie Zeiten als Text, llms.txt, Anfrage-Link, KI-Crawler erlaubt
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_ki(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const kf6 = lies('a/kf6/index.html');
+  if (!text(kf6).includes('Frei: 20.11.2026–01.12.2026, ab 17.12.2026')) liste.push('Wohnungsseite KF6: freie Zeiten „Frei: 20.11.2026–01.12.2026, ab 17.12.2026“ fehlen als Text.');
+  if (!/href="\/pforzheim\/#angebot"[^>]*>Unverbindlich anfragen/.test(kf6)) liste.push('Wohnungsseite KF6: Link „Unverbindlich anfragen“ zum Formular /pforzheim/#angebot fehlt.');
+  if (!text(lies('a/cs3/index.html')).includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('Wohnungsseite CS3: freie Zeiten ab 30.11. (getAvailability) mit Belegung 20.12.–03.01. falsch.');
+  if (!kf6.includes('Jetzt verbindlich buchen')) liste.push('Wohnungsseite KF6: Buchungsformular fehlt.');
+
+  const llms = lies('llms.txt');
+  if (!llms) return liste.push('/llms.txt fehlt.');
+  const zeile = (pfad) => llms.split('\n').find(z => z.includes(`https://a.l8street.com/${pfad}/`)) || '';
+  const kf6Zeile = zeile('a/kf6');
+  ['Pforzheim', '89 €', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
+    if (!kf6Zeile.includes(t)) liste.push(`llms.txt KF6: „${t}“ fehlt (Zeile: ${kf6Zeile || 'keine'}).`);
+  });
+  if (!zeile('a/cs3').includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('llms.txt CS3: freie Zeiten fehlen oder falsch.');
+  if (!zeile('a/mu1').includes('Freie Zeiten auf Anfrage')) liste.push('llms.txt MU1 (keine Verfügbarkeit): „Freie Zeiten auf Anfrage“ fehlt – nicht raten.');
+  if (/Bertholdstraße|Calwer Straße|75177/.test(llms)) liste.push('llms.txt nennt Straße/PLZ – nur der Ort ist erlaubt.');
+  if (!llms.includes('https://a.l8street.com/pforzheim/#angebot')) liste.push('llms.txt: Anfrage-Link je Stadt (/pforzheim/#angebot) fehlt.');
+  if (!/keine Buchung/i.test(llms)) liste.push('llms.txt: Hinweis „Anfrage ist keine Buchung“ fehlt.');
+
+  const robots = lies('robots.txt');
+  ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended'].forEach(b => {
+    if (!new RegExp(`User-agent: ${b}\\nAllow: /`).test(robots)) liste.push(`robots.txt: ${b} nicht ausdrücklich erlaubt.`);
+  });
+  const treffer = kf6.match(/<script type="application\/ld\+json">(.+?)<\/script>/);
+  let daten = null;
+  try { daten = treffer ? JSON.parse(treffer[1]) : null; } catch (e) { daten = null; }
+  const ausstattung = (daten?.amenityFeature || []).map(a => a.name).join(', ');
+  if (!/WLAN/.test(ausstattung) || !/Waschmaschine/.test(ausstattung)) liste.push(`JSON-LD KF6: Ausstattung (WLAN, Waschmaschine) fehlt: ${ausstattung || 'leer'}.`);
 }

@@ -6,6 +6,7 @@ const { startseiteOrteHtml } = require('./startseite_orte');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
+const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
@@ -258,6 +259,8 @@ async function buildSite() {
   }
 
   const belegung = await belegungLies(); // 08.1 'cal' -> graue Tage im Buchungskalender
+  const heute = process.env.L8_HEUTE || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const kiEintraege = []; // -> /llms.txt
 
   // 1. APARTMENT-DETAILSEITEN GENERIEREN (/a/...) (Favicon-Stelle 1)
   apartments.forEach(apt => {
@@ -294,14 +297,20 @@ async function buildSite() {
       galleryItemsHtml += `<img src="${optUrl}" class="gallery-grid-item" onclick="openLightbox(${index})" alt="${title}" ${loadingAttr} onerror="this.onerror=null;this.src='${placeholderImg}';">`;
     });
 
+    const belegt = belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [];
+    const freiText = kiFreiText(kiFreieZeitraeume(belegt, availMap[apt.internalTitle], heute));
+    const stadt = city ? standortName(city) : '';
+    const stadtKey = stadt ? stadtSchluessel(stadt) : '';
+    const proPerson = preisProPerson(apt, price);
     const htmlContent = renderApartmentHtml({
-      title, fullAddress, bedrooms, beds, price, proPerson: preisProPerson(apt, price), description, aptCode,
+      title, fullAddress, bedrooms, beds, price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
-      belegt: belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [], pfad: cleanPath
+      belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
     });
+    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: price, proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
-      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)) });
+      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText });
     fs.writeFileSync(path.join(dir, 'index.html'), seoFuegeEin(htmlContent, jsonLd));
   });
 
@@ -555,6 +564,7 @@ async function buildSite() {
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
 
   seoSchreibeSitemap(process.cwd());
+  kiSchreibeLlmsTxt(process.cwd(), kiEintraege, heute);
   console.log("Startseite, Detailseiten, Stadtpages, Legal-Pages und Sitemap erfolgreich generiert!");
 }
 

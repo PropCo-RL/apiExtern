@@ -70,16 +70,15 @@ const ABFRAGEN = {
   'Kriterien je Kampagne': `SELECT campaign.name, campaign_criterion.type, campaign_criterion.negative, campaign_criterion.status, campaign_criterion.keyword.text,
     campaign_criterion.keyword.match_type, campaign_criterion.location.geo_target_constant, campaign_criterion.language.language_constant,
     campaign_criterion.ad_schedule.day_of_week, campaign_criterion.ad_schedule.start_hour, campaign_criterion.ad_schedule.end_hour,
-    campaign_criterion.device.type, campaign_criterion.bid_modifier, campaign_criterion.shared_set.shared_set FROM campaign_criterion
+    campaign_criterion.device.type, campaign_criterion.bid_modifier FROM campaign_criterion
     WHERE campaign.status != 'REMOVED' AND campaign_criterion.status != 'REMOVED'`,
   'Ausschlusslisten': `SELECT shared_set.name, shared_set.type, shared_set.resource_name, shared_criterion.keyword.text, shared_criterion.keyword.match_type
     FROM shared_criterion WHERE shared_set.status = 'ENABLED'`,
   'Kampagnen-Einstellungen': `SELECT campaign.name, campaign.id, campaign.status, campaign.network_settings.target_google_search,
     campaign.network_settings.target_search_network, campaign.network_settings.target_content_network, campaign.geo_target_type_setting.positive_geo_target_type,
     campaign.geo_target_type_setting.negative_geo_target_type, campaign.bidding_strategy_type, campaign.target_spend.cpc_bid_ceiling_micros,
-    campaign.maximize_conversions.target_cpa_micros, campaign.url_expansion_opt_out, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'`,
-  'Assets je Kampagne': `SELECT campaign.name, campaign_asset.field_type, campaign_asset.asset, asset.callout_asset.callout_text, asset.structured_snippet_asset.header,
-    asset.structured_snippet_asset.values, asset.sitelink_asset.link_text FROM campaign_asset WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`,
+    campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'`,
+  'Assets je Kampagne': `SELECT campaign.name, campaign_asset.field_type, campaign_asset.asset, asset.callout_asset.callout_text, asset.sitelink_asset.link_text FROM campaign_asset WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`,
   'Wohnungen (Sitelink-Ziele)': `SELECT asset.id, asset.name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.final_urls FROM asset
     WHERE asset.type = 'SITELINK'`
 };
@@ -104,7 +103,7 @@ async function extras_lies_alles(token) {
       const zeilen = await gads_frage_ab(token, gaql);
       console.log(`\n== ${titel} (${zeilen.length})\n${zeilen.map(z => JSON.stringify(z)).join('\n')}`);
     } catch (fehler) {
-      console.log(`\n== ${titel}: Abfrage nicht möglich (${fehler.message.slice(0, 200)})`);
+      console.log(`\n== ${titel}: Abfrage nicht möglich (${fehler.message.slice(0, 900)})`);
     }
   }
 }

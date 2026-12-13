@@ -99,7 +99,7 @@ async function standorte_lies_search(token) {
 // Google-Zeilen -> { kampagnen: { <Name>: {...} }, gruppen: { <Stadt>: { resourceName, status, begriffe, anzeige } } } (reine Logik, getestet)
 export function standorte_ordne_search(einstellungen, kriterien, assets, begriffe, anzeigen) {
   const kampagnen = {}, gruppen = {}, gruppe = (name) => (gruppen[name] = gruppen[name] || { begriffe: [] });
-  for (const r of einstellungen) kampagnen[r.campaign.name] = { resourceName: r.campaign.resourceName, cpcMax: r.campaign.targetSpend?.cpcBidCeilingMicros,
+  for (const r of einstellungen) kampagnen[r.campaign.name] = { resourceName: r.campaign.resourceName, status: r.campaign.status, cpcMax: r.campaign.targetSpend?.cpcBidCeilingMicros,
     geoTyp: r.campaign.geoTargetTypeSetting?.positiveGeoTargetType, budget: r.campaign.campaignBudget, budgetBetrag: r.campaignBudget?.amountMicros, kriterien: [], assets: [] };
   for (const r of kriterien) { const k = standorte_kriterium(r.campaignCriterion); if (k && kampagnen[r.campaign.name]) kampagnen[r.campaign.name].kriterien.push(k); }
   for (const r of assets) kampagnen[r.campaign.name]?.assets.push({ asset: r.campaignAsset?.asset, fieldType: r.campaignAsset?.fieldType, text: r.asset?.calloutAsset?.calloutText });
@@ -162,12 +162,15 @@ function standorte_baue_budget(name, zaehler) {
 function standorte_baue_search_staedte(stand, zaehler) {
   const vorlage = stand.search?.kampagnen?.Search;
   if (!vorlage || !vorlage.kriterien.some(k => k.location && !k.negative)) return []; // Gebiet von „Search“ unbekannt -> nicht weltweit anlegen
+  let alleUmgezogen = true; // Copilot #57: „Search“-Budget nur senken, wenn jede Stadt einen aktiven Ersatz hat
   const ops = KONFIG.searchStaedte.flatMap(stadt => {
     const ist = stand.search.kampagnen[`Search ${stadt}`];
     const eigene = ist ? standorte_gleiche_search_an(vorlage, ist) : standorte_baue_search_stadt(stand, vorlage, stadt, zaehler);
-    return ist || eigene.length ? [...eigene, ...standorte_pausiere_gruppe(stand.search.gruppen?.[stadt])] : [];
+    const ersatz = ist ? ist.status === undefined || ist.status === 'ENABLED' : eigene.length > 0;
+    alleUmgezogen = alleUmgezogen && ersatz;
+    return ersatz ? [...eigene, ...standorte_pausiere_gruppe(stand.search.gruppen?.[stadt])] : eigene;
   });
-  const budget = vorlage.budget && String(vorlage.budgetBetrag) !== KONFIG.searchBudgetMicros
+  const budget = alleUmgezogen && vorlage.budget && String(vorlage.budgetBetrag) !== KONFIG.searchBudgetMicros
     ? [{ campaignBudgetOperation: { update: { resourceName: vorlage.budget, amountMicros: KONFIG.searchBudgetMicros }, updateMask: 'amount_micros' } }] : [];
   return [...ops, ...budget];
 }
@@ -175,7 +178,7 @@ function standorte_baue_search_staedte(stand, zaehler) {
 // Neue Kampagne „Search <Stadt>“: eigenes Budget, Einstellungen/Kriterien/Assets wie „Search“, Gruppe <Stadt> mit Suchbegriffen und Anzeige der alten Gruppe
 function standorte_baue_search_stadt(stand, vorlage, stadt, zaehler) {
   const standort = STANDORTE.find(s => s.stadt === stadt), name = `Search ${stadt}`, alt = stand.search.gruppen?.[stadt];
-  const texte = alt?.anzeige ? standorte_saubere_texte(alt.anzeige) : standorte_ersetze_texte(stand.vorlage, stadt);
+  const texte = standorte_saubere_texte(alt?.anzeige || standorte_ersetze_texte(stand.vorlage, stadt) || {});
   if (!texte || !standort) return [];
   const begriffe = alt?.begriffe?.length ? alt.begriffe : standorte_stadt_begriffe(stadt);
   const kampagne = `customers/${GADS.KUNDE}/campaigns/${standorte_neue_id(zaehler)}`, budget = standorte_baue_budget(name, zaehler);

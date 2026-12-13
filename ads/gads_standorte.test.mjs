@@ -293,10 +293,23 @@ test('Alltagsfall 13.12. (2): eigene „Search“ für Heidelberg, Gera, Ludwigs
   }
   fertigSearch.kampagnen.Search = { ...SEARCH_13_12, budgetBetrag: '40000000' };
   assert.equal(standorte_baue_plan({ ...stand, search: fertigSearch, kampagnen: [...stand.kampagnen, 'Search Heidelberg', 'Search Gera', 'Search Ludwigsburg'] }).length, 0);
+  // Copilot #57: pausierte „Search Heilbronn“ ist kein Ersatz -> alte Gruppe bleibt aktiv, „Search“-Budget bleibt 80 €
+  const pausiertHb = STAND_SEARCH_13_12();
+  pausiertHb.kampagnen['Search Heilbronn'].status = 'PAUSED';
+  const ohneErsatz = standorte_baue_plan({ ...stand, search: pausiertHb });
+  assert.ok(!ohneErsatz.some(o => o.adGroupOperation?.update?.resourceName.endsWith('205738582227')));
+  assert.equal(ohneErsatz.filter(o => o.campaignBudgetOperation?.update?.resourceName === SEARCH_13_12.budget).length, 0);
+  // Anzeige nicht kopierbar (zu wenige Titel nach „Rechnung mit MwSt.“) -> keine Kampagne, Gruppe bleibt, Budget bleibt
+  const kurz = STAND_SEARCH_13_12();
+  kurz.gruppen.Gera.anzeige = { ...GERA_ANZEIGE, headlines: [{ text: 'Monteurzimmer Gera' }, { text: 'Monteurwohnung Gera' }, { text: 'Rechnung mit MwSt.' }] };
+  const ohneGera = standorte_baue_plan({ ...stand, search: kurz });
+  assert.ok(!ohneGera.some(o => o.campaignOperation?.create?.name === 'Search Gera'));
+  assert.ok(!ohneGera.some(o => o.adGroupOperation?.update?.resourceName.endsWith('206189817801')));
+  assert.equal(ohneGera.filter(o => o.campaignBudgetOperation?.update?.resourceName === SEARCH_13_12.budget).length, 0);
 });
 
 test('Ist-Stand „Search“ aus den Google-Antworten ordnen (Zeilen wie Lauf „extras“ 13.12.)', () => {
-  const c = { resourceName: SEARCH_13_12.resourceName, name: 'Search', targetSpend: { cpcBidCeilingMicros: '20000000' }, geoTargetTypeSetting: { positiveGeoTargetType: 'PRESENCE_OR_INTEREST' }, campaignBudget: SEARCH_13_12.budget };
+  const c = { resourceName: SEARCH_13_12.resourceName, name: 'Search', status: 'ENABLED', targetSpend: { cpcBidCeilingMicros: '20000000' }, geoTargetTypeSetting: { positiveGeoTargetType: 'PRESENCE_OR_INTEREST' }, campaignBudget: SEARCH_13_12.budget };
   const ist = standorte_ordne_search(
     [{ campaign: c, campaignBudget: { amountMicros: '80000000' } }],
     [{ campaign: c, campaignCriterion: { type: 'LOCATION', location: { geoTargetConstant: 'geoTargetConstants/2040' }, negative: false } },
@@ -307,7 +320,7 @@ test('Ist-Stand „Search“ aus den Google-Antworten ordnen (Zeilen wie Lauf �
     [{ adGroup: { name: 'Gera' }, adGroupCriterion: { keyword: { text: 'monteurzimmer gera', matchType: 'PHRASE' }, status: 'ENABLED' } },
       { adGroup: { name: 'Pforzheim' }, adGroupCriterion: { keyword: { text: 'worker apartment Pforzheim', matchType: 'PHRASE' }, status: 'PAUSED' } }],
     [{ adGroup: { name: 'Gera', resourceName: 'customers/4086957872/adGroups/206189817801', status: 'ENABLED' }, adGroupAd: { ad: { finalUrls: GERA_ANZEIGE.finalUrls, responsiveSearchAd: GERA_ANZEIGE } } }]);
-  assert.deepEqual(ist.kampagnen.Search, { resourceName: SEARCH_13_12.resourceName, cpcMax: '20000000', geoTyp: 'PRESENCE_OR_INTEREST', budget: SEARCH_13_12.budget, budgetBetrag: '80000000',
+  assert.deepEqual(ist.kampagnen.Search, { resourceName: SEARCH_13_12.resourceName, status: 'ENABLED', cpcMax: '20000000', geoTyp: 'PRESENCE_OR_INTEREST', budget: SEARCH_13_12.budget, budgetBetrag: '80000000',
     kriterien: [LAENDER_13_12[0], AUSSCHLUESSE_13_12[0]], assets: [{ asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK', text: undefined },
       { asset: 'a/1', fieldType: 'CALLOUT', text: 'Rechnung mit MwSt' }] }); // Geräte ohne Gebotsanpassung werden nicht kopiert
   assert.deepEqual(ist.gruppen.Gera.begriffe, [{ text: 'monteurzimmer gera', matchType: 'PHRASE', status: 'ENABLED' }]);

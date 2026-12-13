@@ -76,10 +76,10 @@ async function standorte_lies_stand(token) {
 
 // „Search“ als Vorlage für „Search <Stadt>“: Gebiet, Sprache, Ausrichtungsart und Kampagnen-Assets (Hinweise, Preis, Zusatzlinks)
 async function standorte_lies_search(token) {
-  const kriterien = await gads_frage_ab(token, `SELECT campaign.geo_target_type_setting.positive_geo_target_type, campaign_criterion.negative,
+  const kriterien = await gads_frage_ab(token, `SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, campaign_criterion.negative,
     campaign_criterion.location.geo_target_constant, campaign_criterion.language.language_constant FROM campaign_criterion
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_criterion.type IN ('LOCATION', 'LANGUAGE') AND campaign_criterion.status != 'REMOVED'`);
-  const assets = await gads_frage_ab(token, `SELECT campaign_asset.asset, campaign_asset.field_type, asset.callout_asset.callout_text FROM campaign_asset
+  const assets = await gads_frage_ab(token, `SELECT campaign.id, campaign_asset.asset, campaign_asset.field_type, asset.callout_asset.callout_text FROM campaign_asset
     WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.status = 'ENABLED' AND campaign_asset.field_type IN ('CALLOUT', 'PRICE', 'SITELINK')`);
   return { geoTyp: kriterien[0]?.campaign?.geoTargetTypeSetting?.positiveGeoTargetType,
     kriterien: kriterien.map(r => standorte_kriterium(r.campaignCriterion)).filter(Boolean),

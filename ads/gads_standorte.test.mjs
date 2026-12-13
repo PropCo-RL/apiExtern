@@ -179,7 +179,8 @@ const SEARCH_VORLAGE = { geoTyp: 'PRESENCE_OR_INTEREST',
     { location: { geoTargetConstant: 'geoTargetConstants/2616' }, negative: true }, { language: { languageConstant: 'languageConstants/1001' } }],
   assets: [{ asset: 'customers/4086957872/assets/1', fieldType: 'CALLOUT', text: 'Rechnung mit MwSt' },
     { asset: 'customers/4086957872/assets/2', fieldType: 'CALLOUT', text: 'Eigene Küche & Bad' },
-    { asset: 'customers/4086957872/assets/3', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/4', fieldType: 'SITELINK' }] };
+    // Preis-Block und Zusatzlink „Angebot anfordern“: echte Assets von „Search“ (Lauf „extras“ 13.12.); Hinweis-Texte aus GOOGLE_ADS.md (Callouts Stand 27.11.)
+    { asset: 'customers/4086957872/assets/446802848070', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK' }] };
 test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search Heilbronn“ 30 €), gemeinsamer Topf 50 -> 30 €', () => {
   const b = 'customers/4086957872/campaignBudgets/16140182382', s = 'customers/4086957872/biddingStrategies/12370099821';
   const naehe = ['Heidelberg', 'Karlsruhe', 'Gera', 'Pforzheim', 'Heilbronn', 'Ludwigsburg'].map((stadt, i) => ({ name: `Nähe ${stadt}`,
@@ -209,7 +210,7 @@ test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search
   assert.equal(neu[0].geoTargetTypeSetting.positiveGeoTargetType, 'PRESENCE_OR_INTEREST');
   const assets = plan.filter(o => o.campaignAssetOperation).map(o => o.campaignAssetOperation.create);
   assert.deepEqual(assets.map(a => [a.asset, a.fieldType, a.campaign === neu[0].resourceName]), [['customers/4086957872/assets/2', 'CALLOUT', true],
-    ['customers/4086957872/assets/3', 'PRICE', true], ['customers/4086957872/assets/4', 'SITELINK', true]]); // ohne „Rechnung mit MwSt“
+    ['customers/4086957872/assets/446802848070', 'PRICE', true], ['customers/4086957872/assets/446731478296', 'SITELINK', true]]); // ohne „Rechnung mit MwSt“
   const fertig = { ...stand, kampagnen: [...stand.kampagnen, 'Search Heilbronn'], naehe: naehe.map(k => (k.name === 'Nähe Heilbronn'
     ? { ...k, campaignBudget: 'customers/4086957872/campaignBudgets/1', budgetBetrag: '35000000' } : { ...k, budgetBetrag: '30000000' })) };
   assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt

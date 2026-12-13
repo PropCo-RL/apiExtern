@@ -78,7 +78,7 @@ const ABFRAGEN = {
     campaign.network_settings.target_search_network, campaign.network_settings.target_content_network, campaign.geo_target_type_setting.positive_geo_target_type,
     campaign.geo_target_type_setting.negative_geo_target_type, campaign.bidding_strategy_type, campaign.target_spend.cpc_bid_ceiling_micros,
     campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'`,
-  'Assets je Kampagne': `SELECT campaign.name, campaign_asset.field_type, campaign_asset.asset, asset.callout_asset.callout_text, asset.sitelink_asset.link_text FROM campaign_asset WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`,
+  'Assets je Kampagne': `SELECT campaign.name, campaign.status, campaign_asset.field_type, campaign_asset.asset, asset.callout_asset.callout_text, asset.sitelink_asset.link_text FROM campaign_asset WHERE campaign_asset.status = 'ENABLED' AND campaign.status != 'REMOVED'`,
   'Wohnungen (Sitelink-Ziele)': `SELECT asset.id, asset.name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.final_urls FROM asset
     WHERE asset.type = 'SITELINK'`
 };

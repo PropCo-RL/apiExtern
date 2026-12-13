@@ -41,6 +41,14 @@ test('Zuordnung eindeutig: nur „Heilbronn“ in Search und „Nähe Heilbronn�
   assert.equal(extras_baue_plan({ gruppen: [], assets: {}, links: [] }, bilder).length, 0); // ohne Anzeigengruppe keine Bilder
 });
 
+// Inhaber 13.12.: neue Kampagne „Search Heilbronn“ (eigenes Budget) bekommt dieselben Fotos; „Search Pforzheim“ zählt nicht für Heilbronn
+test('Alltagsfall 13.12.: Gruppe „Heilbronn“ in „Search Heilbronn“ gehört zu Heilbronn, nicht zu anderen Städten', () => {
+  const gruppen = [...GRUPPEN_07_12, { kampagne: 'Search Heilbronn', name: 'Heilbronn', resourceName: 'neu' },
+    { kampagne: 'Search Pforzheim', name: 'Heilbronn', resourceName: 'fremd' }];
+  assert.deepEqual(extras_gruppen_der_stadt(gruppen, 'Heilbronn').map(g => g.resourceName), [...GRUPPEN_07_12.map(g => g.resourceName), 'neu']);
+  assert.deepEqual(extras_gruppen_der_stadt(gruppen, 'Pforzheim'), []);
+});
+
 // Inhaber 07.12. abends: „gleich für Pforzheim und alle anderen umsetzen“. Anzeigengruppen laut Lauf „extras“ 07.12. (Branch claude/ads-alle-staedte)
 const ALLE_07_12 = { Pforzheim: ['192140250216', '206189829081'], Karlsruhe: ['199423026181', '206189826601'], Gera: ['206189817801', '206294108047'],
   Heidelberg: ['203600313778', '204225553884'] };

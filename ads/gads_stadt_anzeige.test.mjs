@@ -174,6 +174,10 @@ const KA_TITEL = ['Monteurzimmer Karlsruhe', 'Monteurwohnung Karlsruhe', 'Monteu
   '4,4/5 aus über 600 Bewertungen', 'Anfrage per WhatsApp', 'Self-Check-in mit Türcode'];
 const KA_TEXTE = ['Komplette Monteurwohnungen in Karlsruhe für Firmen & Bautrupps. Jetzt Angebot anfordern!', 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.',
   'Ganze Wohnung mit eigenem Bad, eigener Küche und Waschmaschine – ohne geteilte Bereiche.', 'Self-Check-in mit Türcode, Parkplatz und WLAN. Ganze Wohnungen ab 2 Personen.'];
+// 14-€-Text je Stadt; „im Raum“, wo keine Wohnung in der Stadt selbst liegt (Ludwigsburg 08.12., Heidelberg 13.12.)
+const TEXT_14 = (stadt) => ({ Ludwigsburg: 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.',
+  Heidelberg: 'Ganze Wohnung im Raum Heidelberg (Ketsch, Ladenburg) – ab 14 € pro Person und Nacht.' })[stadt]
+  || `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;
 const echteAd = (id, titel, texte) => ({ id, responsiveSearchAd: { headlines: titel.map(text => ({ text })), descriptions: texte.map(text => ({ text })) } });
 const ADRESSEN_07_12 = { Pforzheim: { 'Hohenzollernstraße 35': 'hz35', 'Belremstraße 62': 'bel1', 'Calwer Straße 112': 'cs1' },
   Karlsruhe: { 'Zähringerstraße 49': 'zs49', 'Elsa-Brändström-Str. 13A': 'eb13' },
@@ -211,9 +215,8 @@ test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohn
     assert.equal(k.preisTitel, 'Ab 14 € pro Person/Nacht');
     assert.equal(k.stadtTitel, `Monteurzimmer ${stadt}`);
     assert.deepEqual(k.raus, [`${stadt} sofort ab €14 buchen`]);
-    // Ludwigsburg: Wohnungen liegen in Besigheim/Vaihingen -> „im Raum Ludwigsburg (Besigheim)“, nicht „in Ludwigsburg“
-    assert.equal(k.ersetze[`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`], stadt === 'Ludwigsburg'
-      ? 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' : `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`);
+    // Ludwigsburg (Besigheim/Vaihingen) und Heidelberg (Ketsch/Ladenburg, Inhaber 13.12.): „im Raum“, nicht „in <Stadt>“
+    assert.equal(k.ersetze[`Ganze Wohnung in ${stadt} direkt vom Eigentümer – Rechnung mit MwSt.`], TEXT_14(stadt));
     assert.ok(Object.values(k.ersetze).every(t => t.length <= 90) && k.stadtTitel.length <= 30);
     assert.deepEqual(k.sitelinks.slice(0, 3), stadt_links_fuer(stadt, pfad));
     assert.equal(k.sitelinks[0].text, stadt === 'Ludwigsburg' ? 'Wohnungen bei Ludwigsburg' : `Wohnungen in ${stadt}`);
@@ -315,7 +318,7 @@ test('Alltagsfall übrige sechs Gruppen 07.12.: Preis an 1, Stadt an 2, 14-€-T
     assert.equal(rsa.headlines.filter(t => t.pinnedField).length, 2, a.gruppe);
     assert.ok(rsa.headlines.every(t => t.text.length <= 30 && !/MwSt/.test(t.text)), a.gruppe);
     const texte = rsa.descriptions.map(t => t.text);
-    assert.equal(texte.filter(t => t === `Ganze Wohnung in ${a.stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`).length, 1, a.gruppe);
+    assert.equal(texte.filter(t => t === TEXT_14(a.stadt)).length, 1, a.gruppe);
     assert.equal(texte.length, a.ad.responsiveSearchAd.descriptions.length, a.gruppe);
     assert.ok(texte.every(t => t.length <= 90 && !/MwSt/.test(t)), a.gruppe);
   }
@@ -400,4 +403,24 @@ test('Alltagsfall Ludwigsburg 08.12.: neue Anzeige bekommt Preis an 1, Stadt an 
   assert.deepEqual(plan.filter(o => o.adGroupAssetSetOperation).map(o => o.adGroupAssetSetOperation.create.adGroup).sort(), lb.map(a => a.gruppeRes).sort());
   // Besigheim-Eintrag hängt an keiner Heilbronn-Gruppe
   assert.ok(!JSON.stringify(stadt_baue_plan({ ...STAND, preisAssets: [] })).includes('3195210641965441869'));
+});
+
+// Inhaber 13.12. (Vorschau #57 KRITISCH): Heidelberg-Wohnungen liegen in Ketsch und Ladenburg -> „im Raum Heidelberg“ wie Ludwigsburg.
+// Texte wie live seit 07.12. (Vorlage Karlsruhe, schon „ab 14 €“); Gruppen „Search Heidelberg › Heidelberg“ und „Nähe Heidelberg“.
+test('Alltagsfall Heidelberg 13.12.: Texte sagen „im Raum Heidelberg (Ketsch, Ladenburg)“, zweiter Lauf ändert nichts', () => {
+  const titel = ['Ab 14 € pro Person/Nacht', 'Monteurzimmer Heidelberg', 'Monteurwohnung Heidelberg', 'Ganze Wohnungen ab 2 Pers.'];
+  const texte = ['Komplette Monteurwohnungen in Heidelberg für Firmen & Bautrupps. Jetzt Angebot anfordern!',
+    'Ganze Wohnung in Heidelberg direkt vom Eigentümer – ab 14 € pro Person und Nacht.', 'Self-Check-in mit Türcode, Parkplatz und WLAN. Ganze Wohnungen ab 2 Personen.'];
+  const ad = (id) => { const a = echteAd(id, titel, texte); a.responsiveSearchAd.headlines[0].pinnedField = 'HEADLINE_1'; a.responsiveSearchAd.headlines[1].pinnedField = 'HEADLINE_2'; return a; };
+  const hd = [{ kampagne: 'Search Heidelberg', gruppe: 'Heidelberg', gruppeRes: `${K}/adGroups/911`, ad: ad('9111') },
+    { kampagne: 'Nähe Heidelberg', gruppe: 'Nähe Heidelberg', gruppeRes: `${K}/adGroups/912`, ad: ad('9112') }];
+  const ads = stadt_baue_plan({ ...STAND, anzeigen: hd, preisAssets: [] }).filter(o => o.adOperation).map(o => o.adOperation.update.responsiveSearchAd);
+  assert.equal(ads.length, 2);
+  for (const rsa of ads) {
+    assert.deepEqual(rsa.descriptions.map(t => t.text), ['Komplette Monteurwohnungen im Raum Heidelberg für Firmen & Bautrupps. Jetzt anfragen!',
+      'Ganze Wohnung im Raum Heidelberg (Ketsch, Ladenburg) – ab 14 € pro Person und Nacht.', texte[2]]);
+    assert.ok(!rsa.descriptions.some(t => / in Heidelberg/.test(t.text)) && rsa.descriptions.every(t => t.text.length <= 90));
+  }
+  const fertig = hd.map(a => ({ ...a, ad: { ...a.ad, responsiveSearchAd: ads[0] } }));
+  assert.equal(stadt_baue_plan({ ...STAND, anzeigen: fertig, preisAssets: [] }).filter(o => o.adOperation).length, 0);
 });

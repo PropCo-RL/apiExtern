@@ -70,3 +70,6 @@ Google Ads API: Version v26, eigener Zugang – Adspirer wird nicht mehr gebrauc
 5. Bei genug Conversions: Gebotsstrategie „Conversions maximieren“; vorher Zielvorhaben „Lead-Formular senden“ auf nicht Standard.
 6. Datenschutzerklärung: Google Analytics statt Adobe, Elfsight und unpkg ergänzen.
 7. Später: Zielseite der Anzeigen auf a.l8street.com/<stadt>/, Sitelinks/Anzeigengruppen je weiterer Stadt, ggf. Microsoft Ads testen.
+
+## 13.12. (3) Heidelberg-Text
+- Inhaber 13.12. (Vorschau #57 KRITISCH): Wohnungen liegen in Ketsch/Ladenburg -> Anzeigentexte „im Raum Heidelberg (Ketsch, Ladenburg)“ statt „in Heidelberg“, wie Ludwigsburg (`gads_stadt_anzeige.mjs`).

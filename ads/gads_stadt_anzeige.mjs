@@ -66,10 +66,15 @@ const ADRESSEN = {
 const ALTE_TEXTE = { Pforzheim: 'Ab €14 pro Person/Nacht – ganze Wohnung direkt vom Eigentümer, Rechnung mit MwSt.',
   Karlsruhe: 'Getrennte Einzelbetten, eigene Küche, schnelles WLAN & Rechnung mit ausgewiesener MwSt.' };
 // Ludwigsburg: Wohnungen liegen in Besigheim/Vaihingen -> „im Raum“ statt „in“ (Inhaber 08.12.: vorsichtig, keine irreführenden Angaben)
-const NEUE_TEXTE = { Ludwigsburg: 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.' };
+// Heidelberg: Wohnungen liegen in Ketsch/Ladenburg -> ebenso „im Raum“ (Vorschau #57 KRITISCH, Inhaber 13.12.)
+const NEUE_TEXTE = { Ludwigsburg: 'Ganze Wohnung im Raum Ludwigsburg (Besigheim) – ab 14 € pro Person und Nacht.',
+  Heidelberg: 'Ganze Wohnung im Raum Heidelberg (Ketsch, Ladenburg) – ab 14 € pro Person und Nacht.' };
 // Text aus der Karlsruhe-Vorlage (gads_standorte) sagt „in Ludwigsburg“ -> ebenfalls „im Raum“ (Claude-Review #52)
 const WEITERE_TEXTE = { Ludwigsburg: { 'Komplette Monteurwohnungen in Ludwigsburg für Firmen & Bautrupps. Jetzt Angebot anfordern!':
-  'Komplette Monteurwohnungen im Raum Ludwigsburg für Firmen & Bautrupps. Jetzt anfragen!' } };
+  'Komplette Monteurwohnungen im Raum Ludwigsburg für Firmen & Bautrupps. Jetzt anfragen!' },
+  Heidelberg: { 'Komplette Monteurwohnungen in Heidelberg für Firmen & Bautrupps. Jetzt Angebot anfordern!':
+    'Komplette Monteurwohnungen im Raum Heidelberg für Firmen & Bautrupps. Jetzt anfragen!',
+    'Ganze Wohnung in Heidelberg direkt vom Eigentümer – ab 14 € pro Person und Nacht.': NEUE_TEXTE.Heidelberg } }; // Text live seit 07.12.
 export function stadt_konfig_fuer(stadt) {
   const pfad = STADT_PFADE[stadt], adressen = ADRESSEN[stadt].map(([text, kuerzel]) => ({ text, header: text, url: `${HB}/a/${kuerzel}/` }));
   const neu = NEUE_TEXTE[stadt] || `Ganze Wohnung in ${stadt} direkt vom Eigentümer – ab 14 € pro Person und Nacht.`;

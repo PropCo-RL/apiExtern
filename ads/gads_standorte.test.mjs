@@ -1,7 +1,7 @@
 // Goldene Fälle für gads_standorte.mjs (reine Logik, ohne Netzwerk)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STANDORTE, standorte_ersetze_texte, standorte_baue_gruppe, standorte_baue_naehe, standorte_baue_plan } from './gads_standorte.mjs';
+import { STANDORTE, standorte_ersetze_texte, standorte_baue_gruppe, standorte_baue_naehe, standorte_baue_plan, standorte_ordne_search } from './gads_standorte.mjs';
 
 const VORLAGE = {
   headlines: [{ text: 'Monteurwohnung Karlsruhe', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Ettlingen' }, { text: 'Eigene Küche & Bad' },
@@ -181,12 +181,15 @@ const SEARCH_VORLAGE = { geoTyp: 'PRESENCE_OR_INTEREST',
     { asset: 'customers/4086957872/assets/2', fieldType: 'CALLOUT', text: 'Eigene Küche & Bad' },
     // Preis-Block und Zusatzlink „Angebot anfordern“: echte Assets von „Search“ (Lauf „extras“ 13.12.); Hinweis-Texte aus GOOGLE_ADS.md (Callouts Stand 27.11.)
     { asset: 'customers/4086957872/assets/446802848070', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK' }] };
+// Stand vor dem 2. Auftrag (13.12.): nur Heilbronn fehlt, die anderen „Search <Stadt>“ gelten hier als vorhanden und gleich
+const NUR_HEILBRONN = (vorlage) => ({ gruppen: {}, kampagnen: Object.fromEntries([['Search', vorlage],
+  ...['Heidelberg', 'Gera', 'Ludwigsburg'].map(st => [`Search ${st}`, { resourceName: st, kriterien: vorlage.kriterien, assets: vorlage.assets }])]) });
 test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search Heilbronn“ 30 €), gemeinsamer Topf 50 -> 30 €', () => {
   const b = 'customers/4086957872/campaignBudgets/16140182382', s = 'customers/4086957872/biddingStrategies/12370099821';
   const naehe = ['Heidelberg', 'Karlsruhe', 'Gera', 'Pforzheim', 'Heilbronn', 'Ludwigsburg'].map((stadt, i) => ({ name: `Nähe ${stadt}`,
     resourceName: `customers/4086957872/campaigns/${24583156242 + i}`, biddingStrategy: s, campaignBudget: b, budgetBetrag: '50000000' }));
   const stand = { kampagne: 'customers/4086957872/campaigns/23468824534', vorlage: VORLAGE_08_12, strategie: s, naehe,
-    gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Ludwigsburg'], kampagnen: ['Search', ...naehe.map(k => k.name)], search: SEARCH_VORLAGE };
+    gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Ludwigsburg'], kampagnen: ['Search', ...naehe.map(k => k.name)], search: NUR_HEILBRONN(SEARCH_VORLAGE) };
   const plan = standorte_baue_plan(stand);
   const budgets = plan.filter(o => o.campaignBudgetOperation).map(o => o.campaignBudgetOperation);
   assert.deepEqual(budgets.filter(o => o.update), [{ update: { resourceName: b, amountMicros: '30000000' }, updateMask: 'amount_micros' }]);
@@ -211,9 +214,117 @@ test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search
   const assets = plan.filter(o => o.campaignAssetOperation).map(o => o.campaignAssetOperation.create);
   assert.deepEqual(assets.map(a => [a.asset, a.fieldType, a.campaign === neu[0].resourceName]), [['customers/4086957872/assets/2', 'CALLOUT', true],
     ['customers/4086957872/assets/446802848070', 'PRICE', true], ['customers/4086957872/assets/446731478296', 'SITELINK', true]]); // ohne „Rechnung mit MwSt“
-  const fertig = { ...stand, kampagnen: [...stand.kampagnen, 'Search Heilbronn'], naehe: naehe.map(k => (k.name === 'Nähe Heilbronn'
+  const mitHb = NUR_HEILBRONN(SEARCH_VORLAGE);
+  mitHb.kampagnen['Search Heilbronn'] = { resourceName: 'hb', kriterien: SEARCH_VORLAGE.kriterien, assets: SEARCH_VORLAGE.assets };
+  const fertig = { ...stand, search: mitHb, kampagnen: [...stand.kampagnen, 'Search Heilbronn'], naehe: naehe.map(k => (k.name === 'Nähe Heilbronn'
     ? { ...k, campaignBudget: 'customers/4086957872/campaignBudgets/1', budgetBetrag: '35000000' } : { ...k, budgetBetrag: '30000000' })) };
   assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt
-  const ohneGebiet = standorte_baue_plan({ ...stand, search: { ...SEARCH_VORLAGE, kriterien: SEARCH_VORLAGE.kriterien.filter(k => !k.location) } });
+  const ohneGebiet = standorte_baue_plan({ ...stand, search: NUR_HEILBRONN({ ...SEARCH_VORLAGE, kriterien: SEARCH_VORLAGE.kriterien.filter(k => !k.location) }) });
   assert.equal(ohneGebiet.filter(o => o.campaignOperation?.create).length, 0); // Gebiet von „Search“ nicht gelesen -> keine weltweite Kampagne
+});
+
+// Alltagsfall Inhaber 13.12.2026 (2. Auftrag): „Heidelberg, Gera, Ludwigsburg auch lieber ganz raus und je eine eigene Search“ –
+// „alle Keywords und ausgeschlossenen Keywords der aktuellen Search-Kampagne einlesen und genau so machen“.
+// Stand = Lauf „extras“ 13.12. (Branch claude/ads-search-staedte): „Search“ 80 €/Tag, max. 20 €/Klick, 14 Länder, 16 ausgeschlossene
+// Suchbegriffe, keine Sprache; „Search Heilbronn“ (am 13.12. angelegt) ohne Ausschlüsse und mit 12 €/Klick.
+// Regel: neue „Search <Stadt>“ = Kopie von „Search“ (Gebiet, Ausschlüsse, Höchstgebot, Assets ohne MwSt) + Gruppe 1:1 (Suchbegriffe, Anzeige);
+// alte Gruppe in „Search“ pausiert; Budgets Heidelberg/Gera/Ludwigsburg je 10 €, „Search“ 40 €/Tag (Plan vom 13.12., vom Inhaber bestätigt).
+const LAENDER_13_12 = [2040, 2100, 2191, 2203, 2276, 2348, 2440, 2528, 2616, 2642, 2688, 2703, 2705, 2756].map(n => ({ location: { geoTargetConstant: `geoTargetConstants/${n}` } }));
+const AUSSCHLUESSE_13_12 = [['livingboxx', 'EXACT'], ...['1 Person', 'Airbnb', 'Booking.com', 'Einzelzimmer', 'FeWo', 'Ferienhaus', 'Ferienwohnung', 'Hotel',
+  'Mietwohnung', 'Urlaub', 'Wohnung Mieten', 'Zimmer Mieten', 'haubenkopfstraße 6', 'montelio', 'pension'].map(t => [t, 'PHRASE'])]
+  .map(([text, matchType]) => ({ keyword: { text, matchType }, negative: true }));
+const SEARCH_13_12 = { resourceName: 'customers/4086957872/campaigns/23468824534', cpcMax: '20000000', geoTyp: 'PRESENCE_OR_INTEREST',
+  budget: 'customers/4086957872/campaignBudgets/15289327169', budgetBetrag: '80000000', kriterien: [...LAENDER_13_12, ...AUSSCHLUESSE_13_12],
+  assets: [{ asset: 'customers/4086957872/assets/446802848070', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK' }] };
+const GERA_ANZEIGE = { finalUrls: ['https://a.l8street.com/gera/'],
+  headlines: [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1', assetPerformanceLabel: 'PENDING' }, { text: 'Monteurzimmer Gera', pinnedField: 'HEADLINE_2' },
+    { text: 'Monteurwohnung Gera' }, { text: 'Rechnung mit MwSt.' }, { text: 'Eigene Küche & Bad' }],
+  descriptions: [{ text: 'Komplette Monteurwohnungen in Gera für Firmen & Bautrupps. Jetzt Angebot anfordern!' },
+    { text: 'Ganze Wohnung in Gera direkt vom Eigentümer – ab 14 € pro Person und Nacht.' }] };
+const GRUPPE = (id, stadt, anzeige) => ({ resourceName: `customers/4086957872/adGroups/${id}`, status: 'ENABLED', anzeige,
+  begriffe: ['monteurunterkunft', 'monteurwohnung', 'monteurzimmer', 'unterkunft monteure'].map(b => ({ text: `${b} ${stadt.toLowerCase()}`, matchType: 'PHRASE', status: 'ENABLED' })) });
+const STAND_SEARCH_13_12 = () => ({ kampagnen: { Search: SEARCH_13_12, 'Search Heilbronn': { resourceName: 'customers/4086957872/campaigns/24626757041',
+  cpcMax: '12000000', kriterien: LAENDER_13_12, assets: SEARCH_13_12.assets } },
+gruppen: { Gera: GRUPPE(206189817801, 'Gera', GERA_ANZEIGE), Heidelberg: GRUPPE(203600313778, 'Heidelberg', null),
+  Heilbronn: GRUPPE(205738582227, 'Heilbronn', null), Ludwigsburg: GRUPPE(202756516797, 'Ludwigsburg', null) } });
+
+test('Alltagsfall 13.12. (2): eigene „Search“ für Heidelberg, Gera, Ludwigsburg als Kopie von „Search“, alte Gruppen pausiert, „Search Heilbronn“ angeglichen', () => {
+  const b = 'customers/4086957872/campaignBudgets/16140182382', s = 'customers/4086957872/biddingStrategies/12370099821';
+  const naehe = ['Heidelberg', 'Karlsruhe', 'Gera', 'Pforzheim', 'Heilbronn', 'Ludwigsburg'].map((stadt, i) => ({ name: `Nähe ${stadt}`,
+    resourceName: `customers/4086957872/campaigns/${24583156242 + i}`, biddingStrategy: s, campaignBudget: stadt === 'Heilbronn' ? 'customers/4086957872/campaignBudgets/16179349675' : b,
+    budgetBetrag: stadt === 'Heilbronn' ? '35000000' : '30000000' }));
+  const stand = { kampagne: SEARCH_13_12.resourceName, vorlage: VORLAGE_08_12, strategie: s, naehe, search: STAND_SEARCH_13_12(),
+    gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Ludwigsburg'], kampagnen: ['Search', 'Search Heilbronn', ...naehe.map(k => k.name)] };
+  const plan = standorte_baue_plan(stand);
+  const neu = plan.filter(o => o.campaignOperation?.create).map(o => o.campaignOperation.create);
+  assert.deepEqual(neu.map(k => [k.name, k.targetSpend.cpcBidCeilingMicros, k.geoTargetTypeSetting.positiveGeoTargetType]),
+    [['Search Heidelberg', '20000000', 'PRESENCE_OR_INTEREST'], ['Search Gera', '20000000', 'PRESENCE_OR_INTEREST'], ['Search Ludwigsburg', '20000000', 'PRESENCE_OR_INTEREST']]);
+  const budgets = plan.filter(o => o.campaignBudgetOperation).map(o => o.campaignBudgetOperation);
+  assert.deepEqual(budgets.filter(x => x.create).map(x => [x.create.name, x.create.amountMicros]),
+    [['Search Heidelberg', '10000000'], ['Search Gera', '10000000'], ['Search Ludwigsburg', '10000000']]);
+  assert.deepEqual(budgets.filter(x => x.update), [{ update: { resourceName: SEARCH_13_12.budget, amountMicros: '40000000' }, updateMask: 'amount_micros' }]);
+  const gera = neu[1].resourceName;
+  const kriterien = plan.filter(o => o.campaignCriterionOperation?.create.campaign === gera).map(o => { const { campaign, ...k } = o.campaignCriterionOperation.create; return k; });
+  assert.deepEqual(kriterien, SEARCH_13_12.kriterien); // 14 Länder + 16 Ausschlüsse 1:1
+  const gruppe = plan.find(o => o.adGroupOperation?.create?.campaign === gera).adGroupOperation.create;
+  assert.equal(gruppe.name, 'Gera');
+  const begriffe = plan.filter(o => o.adGroupCriterionOperation?.create.adGroup === gruppe.resourceName).map(o => o.adGroupCriterionOperation.create);
+  assert.deepEqual(begriffe.map(k => [k.keyword.text, k.keyword.matchType, k.status]), STAND_SEARCH_13_12().gruppen.Gera.begriffe.map(k => [k.text, k.matchType, k.status]));
+  const anzeige = plan.find(o => o.adGroupAdOperation?.create.adGroup === gruppe.resourceName).adGroupAdOperation.create.ad;
+  assert.deepEqual(anzeige.finalUrls, ['https://a.l8street.com/gera/']);
+  assert.deepEqual(anzeige.responsiveSearchAd.headlines, [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Gera', pinnedField: 'HEADLINE_2' },
+    { text: 'Monteurwohnung Gera' }, { text: 'Eigene Küche & Bad' }]); // Anzeige 1:1, ohne „Rechnung mit MwSt.“
+  assert.deepEqual(anzeige.responsiveSearchAd.descriptions, GERA_ANZEIGE.descriptions);
+  const pausiert = plan.filter(o => o.adGroupOperation?.update).map(o => o.adGroupOperation);
+  assert.deepEqual(pausiert.map(o => [o.update.resourceName.split('/').pop(), o.update.status, o.updateMask]),
+    [['205738582227', 'PAUSED', 'status'], ['203600313778', 'PAUSED', 'status'], ['206189817801', 'PAUSED', 'status'], ['202756516797', 'PAUSED', 'status']]);
+  const hb = 'customers/4086957872/campaigns/24626757041'; // „Search Heilbronn“: 16 Ausschlüsse nachgetragen, 12 -> 20 €/Klick
+  assert.equal(plan.filter(o => o.campaignCriterionOperation?.create.campaign === hb).length, 16);
+  assert.deepEqual(plan.find(o => o.campaignOperation?.update?.resourceName === hb).campaignOperation,
+    { update: { resourceName: hb, targetSpend: { cpcBidCeilingMicros: '20000000' } }, updateMask: 'target_spend.cpc_bid_ceiling_micros' });
+  assert.equal(plan.filter(o => o.campaignAssetOperation?.create.campaign === hb).length, 0); // Assets hat sie schon
+  const id = (o) => JSON.stringify(o).match(/campaigns\/-\d+/)?.[0];
+  assert.ok(plan.indexOf(plan.find(o => o.campaignOperation?.create)) < plan.findIndex(o => o.campaignCriterionOperation && id(o)));
+  // zweiter Lauf: alles angelegt, angeglichen und pausiert -> nichts mehr
+  const fertigSearch = STAND_SEARCH_13_12();
+  for (const stadt of ['Heidelberg', 'Gera', 'Ludwigsburg', 'Heilbronn']) {
+    fertigSearch.kampagnen[`Search ${stadt}`] = { resourceName: `x/${stadt}`, cpcMax: '20000000', kriterien: SEARCH_13_12.kriterien, assets: SEARCH_13_12.assets };
+    fertigSearch.gruppen[stadt].status = 'PAUSED';
+  }
+  fertigSearch.kampagnen.Search = { ...SEARCH_13_12, budgetBetrag: '40000000' };
+  assert.equal(standorte_baue_plan({ ...stand, search: fertigSearch, kampagnen: [...stand.kampagnen, 'Search Heidelberg', 'Search Gera', 'Search Ludwigsburg'] }).length, 0);
+  // Copilot #57: pausierte „Search Heilbronn“ ist kein Ersatz -> alte Gruppe bleibt aktiv, „Search“-Budget bleibt 80 €
+  const pausiertHb = STAND_SEARCH_13_12();
+  pausiertHb.kampagnen['Search Heilbronn'].status = 'PAUSED';
+  const ohneErsatz = standorte_baue_plan({ ...stand, search: pausiertHb });
+  assert.ok(!ohneErsatz.some(o => o.adGroupOperation?.update?.resourceName.endsWith('205738582227')));
+  assert.equal(ohneErsatz.filter(o => o.campaignBudgetOperation?.update?.resourceName === SEARCH_13_12.budget).length, 0);
+  // Anzeige nicht kopierbar (zu wenige Titel nach „Rechnung mit MwSt.“) -> keine Kampagne, Gruppe bleibt, Budget bleibt
+  const kurz = STAND_SEARCH_13_12();
+  kurz.gruppen.Gera.anzeige = { ...GERA_ANZEIGE, headlines: [{ text: 'Monteurzimmer Gera' }, { text: 'Monteurwohnung Gera' }, { text: 'Rechnung mit MwSt.' }] };
+  const ohneGera = standorte_baue_plan({ ...stand, search: kurz });
+  assert.ok(!ohneGera.some(o => o.campaignOperation?.create?.name === 'Search Gera'));
+  assert.ok(!ohneGera.some(o => o.adGroupOperation?.update?.resourceName.endsWith('206189817801')));
+  assert.equal(ohneGera.filter(o => o.campaignBudgetOperation?.update?.resourceName === SEARCH_13_12.budget).length, 0);
+});
+
+test('Ist-Stand „Search“ aus den Google-Antworten ordnen (Zeilen wie Lauf „extras“ 13.12.)', () => {
+  const c = { resourceName: SEARCH_13_12.resourceName, name: 'Search', status: 'ENABLED', targetSpend: { cpcBidCeilingMicros: '20000000' }, geoTargetTypeSetting: { positiveGeoTargetType: 'PRESENCE_OR_INTEREST' }, campaignBudget: SEARCH_13_12.budget };
+  const ist = standorte_ordne_search(
+    [{ campaign: c, campaignBudget: { amountMicros: '80000000' } }],
+    [{ campaign: c, campaignCriterion: { type: 'LOCATION', location: { geoTargetConstant: 'geoTargetConstants/2040' }, negative: false } },
+      { campaign: c, campaignCriterion: { type: 'KEYWORD', keyword: { matchType: 'EXACT', text: 'livingboxx' }, negative: true } },
+      { campaign: c, campaignCriterion: { type: 'DEVICE', device: { type: 'MOBILE' }, negative: false } }],
+    [{ campaign: c, campaignAsset: { asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK' } },
+      { campaign: c, campaignAsset: { asset: 'a/1', fieldType: 'CALLOUT' }, asset: { calloutAsset: { calloutText: 'Rechnung mit MwSt' } } }],
+    [{ adGroup: { name: 'Gera' }, adGroupCriterion: { keyword: { text: 'monteurzimmer gera', matchType: 'PHRASE' }, status: 'ENABLED' } },
+      { adGroup: { name: 'Pforzheim' }, adGroupCriterion: { keyword: { text: 'worker apartment Pforzheim', matchType: 'PHRASE' }, status: 'PAUSED' } }],
+    [{ adGroup: { name: 'Gera', resourceName: 'customers/4086957872/adGroups/206189817801', status: 'ENABLED' }, adGroupAd: { ad: { finalUrls: GERA_ANZEIGE.finalUrls, responsiveSearchAd: GERA_ANZEIGE } } }]);
+  assert.deepEqual(ist.kampagnen.Search, { resourceName: SEARCH_13_12.resourceName, status: 'ENABLED', cpcMax: '20000000', geoTyp: 'PRESENCE_OR_INTEREST', budget: SEARCH_13_12.budget, budgetBetrag: '80000000',
+    kriterien: [LAENDER_13_12[0], AUSSCHLUESSE_13_12[0]], assets: [{ asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK', text: undefined },
+      { asset: 'a/1', fieldType: 'CALLOUT', text: 'Rechnung mit MwSt' }] }); // Geräte ohne Gebotsanpassung werden nicht kopiert
+  assert.deepEqual(ist.gruppen.Gera.begriffe, [{ text: 'monteurzimmer gera', matchType: 'PHRASE', status: 'ENABLED' }]);
+  assert.deepEqual(ist.gruppen.Pforzheim.begriffe[0].status, 'PAUSED'); // pausierte Suchbegriffe bleiben pausiert
+  assert.equal(ist.gruppen.Gera.resourceName, 'customers/4086957872/adGroups/206189817801');
+  assert.deepEqual(ist.gruppen.Gera.anzeige.finalUrls, GERA_ANZEIGE.finalUrls);
 });

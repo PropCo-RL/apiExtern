@@ -171,18 +171,26 @@ test('Alltagsfall 08.12.: Ludwigsburg neu (Search + „Nähe Ludwigsburg“) im 
 // Alltagsfall Inhaber 13.12.2026: Pforzheim/Karlsruhe weniger, Heilbronn stark mehr (viele leere Wohnungen).
 // Stand wie 08.12. (Lauf „extras“) plus Ludwigsburg: 6 „Nähe“-Kampagnen im gemeinsamen Budget 16140182382 (50 €/Tag).
 // Regel (Inhaber 13.12.): „Nähe Heilbronn“ eigenes Budget 35 €/Tag, gemeinsamer Topf 30 €/Tag; neue Kampagne
-// „Search Heilbronn“ mit eigenem Budget 20 €/Tag zusätzlich, „Search“ (60 €/Tag) bleibt unverändert.
-test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search Heilbronn“ 20 €), gemeinsamer Topf 50 -> 30 €', () => {
+// „Search Heilbronn“ mit eigenem Budget 30 €/Tag zusätzlich, „Search“ (60 €/Tag) bleibt unverändert. Inhaber 13.12. (2. Nachricht):
+// „Search Heilbronn“ übernimmt Gebiet („Search hat Europa ganz“), Sprache, Hinweise, Preis-Block und Kampagnen-Zusatzlinks von „Search“
+// 1:1 – nur den Hinweis „Rechnung mit MwSt.“ nicht („interessiert keinen“).
+const SEARCH_VORLAGE = { geoTyp: 'PRESENCE_OR_INTEREST',
+  kriterien: [{ location: { geoTargetConstant: 'geoTargetConstants/2276' } }, { location: { geoTargetConstant: 'geoTargetConstants/2040' } },
+    { location: { geoTargetConstant: 'geoTargetConstants/2616' }, negative: true }, { language: { languageConstant: 'languageConstants/1001' } }],
+  assets: [{ asset: 'customers/4086957872/assets/1', fieldType: 'CALLOUT', text: 'Rechnung mit MwSt' },
+    { asset: 'customers/4086957872/assets/2', fieldType: 'CALLOUT', text: 'Eigene Küche & Bad' },
+    { asset: 'customers/4086957872/assets/3', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/4', fieldType: 'SITELINK' }] };
+test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search Heilbronn“ 30 €), gemeinsamer Topf 50 -> 30 €', () => {
   const b = 'customers/4086957872/campaignBudgets/16140182382', s = 'customers/4086957872/biddingStrategies/12370099821';
   const naehe = ['Heidelberg', 'Karlsruhe', 'Gera', 'Pforzheim', 'Heilbronn', 'Ludwigsburg'].map((stadt, i) => ({ name: `Nähe ${stadt}`,
     resourceName: `customers/4086957872/campaigns/${24583156242 + i}`, biddingStrategy: s, campaignBudget: b, budgetBetrag: '50000000' }));
   const stand = { kampagne: 'customers/4086957872/campaigns/23468824534', vorlage: VORLAGE_08_12, strategie: s, naehe,
-    gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Ludwigsburg'], kampagnen: ['Search', ...naehe.map(k => k.name)] };
+    gruppen: ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Ludwigsburg'], kampagnen: ['Search', ...naehe.map(k => k.name)], search: SEARCH_VORLAGE };
   const plan = standorte_baue_plan(stand);
   const budgets = plan.filter(o => o.campaignBudgetOperation).map(o => o.campaignBudgetOperation);
   assert.deepEqual(budgets.filter(o => o.update), [{ update: { resourceName: b, amountMicros: '30000000' }, updateMask: 'amount_micros' }]);
   const neueBudgets = budgets.filter(o => o.create).map(o => o.create);
-  assert.deepEqual(neueBudgets.map(x => [x.name, x.amountMicros, x.explicitlyShared]), [['Nähe Heilbronn', '35000000', false], ['Search Heilbronn', '20000000', false]]);
+  assert.deepEqual(neueBudgets.map(x => [x.name, x.amountMicros, x.explicitlyShared]), [['Nähe Heilbronn', '35000000', false], ['Search Heilbronn', '30000000', false]]);
   const umzug = plan.filter(o => o.campaignOperation?.update).map(o => o.campaignOperation);
   assert.deepEqual(umzug, [{ update: { resourceName: naehe[4].resourceName, campaignBudget: neueBudgets[0].resourceName }, updateMask: 'campaign_budget' }]);
   const neu = plan.filter(o => o.campaignOperation?.create).map(o => o.campaignOperation.create);
@@ -196,8 +204,15 @@ test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search
   assert.deepEqual(anzeige.finalUrls, ['https://a.l8street.com/heilbronn/']);
   assert.ok(!anzeige.responsiveSearchAd.headlines.some(h => /Karlsruhe|Pforzheim/.test(h.text)));
   const kriterien = plan.filter(o => o.campaignCriterionOperation).map(o => o.campaignCriterionOperation.create);
-  assert.ok(kriterien.every(k => k.campaign === neu[0].resourceName) && kriterien.some(k => k.location) && kriterien.some(k => k.language));
+  assert.ok(kriterien.every(k => k.campaign === neu[0].resourceName));
+  assert.deepEqual(kriterien.map(({ campaign, ...k }) => k), SEARCH_VORLAGE.kriterien); // Gebiet + Sprache 1:1 wie „Search“
+  assert.equal(neu[0].geoTargetTypeSetting.positiveGeoTargetType, 'PRESENCE_OR_INTEREST');
+  const assets = plan.filter(o => o.campaignAssetOperation).map(o => o.campaignAssetOperation.create);
+  assert.deepEqual(assets.map(a => [a.asset, a.fieldType, a.campaign === neu[0].resourceName]), [['customers/4086957872/assets/2', 'CALLOUT', true],
+    ['customers/4086957872/assets/3', 'PRICE', true], ['customers/4086957872/assets/4', 'SITELINK', true]]); // ohne „Rechnung mit MwSt“
   const fertig = { ...stand, kampagnen: [...stand.kampagnen, 'Search Heilbronn'], naehe: naehe.map(k => (k.name === 'Nähe Heilbronn'
     ? { ...k, campaignBudget: 'customers/4086957872/campaignBudgets/1', budgetBetrag: '35000000' } : { ...k, budgetBetrag: '30000000' })) };
   assert.equal(standorte_baue_plan(fertig).length, 0); // zweiter Lauf: nichts doppelt
+  const ohneGebiet = standorte_baue_plan({ ...stand, search: { ...SEARCH_VORLAGE, kriterien: SEARCH_VORLAGE.kriterien.filter(k => !k.location) } });
+  assert.equal(ohneGebiet.filter(o => o.campaignOperation?.create).length, 0); // Gebiet von „Search“ nicht gelesen -> keine weltweite Kampagne
 });

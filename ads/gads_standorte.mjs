@@ -6,7 +6,7 @@
 //   Suchbegriffe ohne Ort („Monteurzimmer in der Nähe“), Ziel die Stadtseite. Alle teilen ein Budget (30 €/Tag, Inhaber 13.12.; vorher 50 €)
 //   – neue Städte kommen in das vorhandene Budget, ein abweichender Betrag wird angepasst.
 //   Ausnahme Inhaber 13.12. (Leerstand Heilbronn): „Nähe Heilbronn“ eigenes Budget 35 €/Tag, neue Kampagne „Search Heilbronn“
-//   mit eigenem Budget 20 €/Tag zusätzlich zu „Search“ (KONFIG.eigeneBudgets, KONFIG.searchStaedte).
+//   mit eigenem Budget 30 €/Tag zusätzlich zu „Search“ (KONFIG.eigeneBudgets, KONFIG.searchStaedte).
 //   und deshalb auch EINE Gebotsstrategie „Klicks maximieren“ (sonst „falsch konfiguriert“, Google-Ads-Diagnose 03.12.).
 // - Ziel-URL der bestehenden Anzeigen Pforzheim/Karlsruhe -> Stadtseite auf a.l8street.com (Inhaber 01.12.).
 // - Legt nur an, was es noch nicht gibt (Name der Gruppe/Kampagne) – ein zweiter Lauf ändert nichts.
@@ -35,8 +35,8 @@ const KONFIG = {
   fremdeOrte: ['Ettlingen', 'Malsch', 'Pforzheim', 'Karlsruhe', 'Heidelberg', 'Gera', 'Heilbronn', 'Ludwigsburg'],
   strategieName: 'Nähe (gemeinsam) Klicks maximieren',
   budgetMicros: '30000000', cpcMaxMicros: '12000000', radiusKm: 25, sprache: 'languageConstants/1001', // Deutsch; max. 12 € je Klick wie Kampagne „Search“ (GOOGLE_ADS.md)
-  eigeneBudgets: { 'Nähe Heilbronn': '35000000', 'Search Heilbronn': '20000000' }, // Inhaber 13.12.: Heilbronn stark mehr (Leerstand)
-  searchStaedte: ['Heilbronn'], deutschland: 'geoTargetConstants/2276',
+  eigeneBudgets: { 'Nähe Heilbronn': '35000000', 'Search Heilbronn': '30000000' }, // Inhaber 13.12.: Heilbronn stark mehr (Leerstand)
+  searchStaedte: ['Heilbronn'], ohneHinweise: ['MwSt'], // Inhaber 13.12.: Gebiet/Hinweise/Preis/Links wie „Search“, ohne „Rechnung mit MwSt.“
   zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },
   stadtBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'unterkunft monteure'],
   naeheBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'monteurzimmer in der nähe', 'monteurwohnung in der nähe', 'unterkunft für monteure']
@@ -67,11 +67,30 @@ async function standorte_lies_stand(token) {
     campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED'`)).map(r => ({ ...(r.campaign || {}), budgetBetrag: r.campaignBudget?.amountMicros }));
   const strategien = await gads_frage_ab(token, `SELECT bidding_strategy.resource_name FROM bidding_strategy
     WHERE bidding_strategy.name = '${KONFIG.strategieName}' AND bidding_strategy.status != 'REMOVED'`);
-  const naeheNamen = STANDORTE.map(s => `Nähe ${s.stadt}`);
+  const naeheNamen = STANDORTE.map(s => `Nähe ${s.stadt}`), search = await standorte_lies_search(token);
   return { kampagne: `customers/${GADS.KUNDE}/campaigns/${GADS.KAMPAGNE}`, vorlage,
-    gruppen: gruppen.map(r => r.adGroup?.name), kampagnen: kampagnen.map(k => k.name),
+    gruppen: gruppen.map(r => r.adGroup?.name), kampagnen: kampagnen.map(k => k.name), search,
     naehe: kampagnen.filter(k => naeheNamen.includes(k.name)), strategie: strategien[0]?.biddingStrategy?.resourceName || null,
     zielseiten: anzeigen.map(r => gads_baue_zielseite_operation(r.adGroupAd?.ad, KONFIG.zielseiten[r.adGroupAd?.ad?.id])).filter(Boolean) };
+}
+
+// „Search“ als Vorlage für „Search <Stadt>“: Gebiet, Sprache, Ausrichtungsart und Kampagnen-Assets (Hinweise, Preis, Zusatzlinks)
+async function standorte_lies_search(token) {
+  const kriterien = await gads_frage_ab(token, `SELECT campaign.geo_target_type_setting.positive_geo_target_type, campaign_criterion.negative,
+    campaign_criterion.location.geo_target_constant, campaign_criterion.language.language_constant FROM campaign_criterion
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_criterion.type IN ('LOCATION', 'LANGUAGE') AND campaign_criterion.status != 'REMOVED'`);
+  const assets = await gads_frage_ab(token, `SELECT campaign_asset.asset, campaign_asset.field_type, asset.callout_asset.callout_text FROM campaign_asset
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.status = 'ENABLED' AND campaign_asset.field_type IN ('CALLOUT', 'PRICE', 'SITELINK')`);
+  return { geoTyp: kriterien[0]?.campaign?.geoTargetTypeSetting?.positiveGeoTargetType,
+    kriterien: kriterien.map(r => standorte_kriterium(r.campaignCriterion)).filter(Boolean),
+    assets: assets.map(r => ({ asset: r.campaignAsset?.asset, fieldType: r.campaignAsset?.fieldType, text: r.asset?.calloutAsset?.calloutText })) };
+}
+
+// Gelesenes Kriterium -> Kriterium zum Anlegen (Ort oder Sprache, ausgeschlossene Orte bleiben ausgeschlossen)
+function standorte_kriterium(k) {
+  const ziel = k?.location?.geoTargetConstant ? { location: { geoTargetConstant: k.location.geoTargetConstant } }
+    : k?.language?.languageConstant ? { language: { languageConstant: k.language.languageConstant } } : null;
+  return ziel && k.negative ? { ...ziel, negative: true } : ziel;
 }
 
 // ---------- Plan (reine Logik, getestet) ----------
@@ -115,8 +134,9 @@ function standorte_baue_budget(name, zaehler) {
     amountMicros: KONFIG.eigeneBudgets[name], deliveryMethod: 'STANDARD', explicitlyShared: false } } };
 }
 
-// Kampagne „Search <Stadt>“ zusätzlich zu „Search“: eigenes Budget, Klicks maximieren (max. 12 €), Deutschland, Gruppe <Stadt> (Inhaber 13.12.)
+// Kampagne „Search <Stadt>“ zusätzlich zu „Search“: eigenes Budget, Klicks maximieren (max. 12 €), Gebiet/Sprache/Assets wie „Search“ (Inhaber 13.12.)
 function standorte_baue_search_staedte(stand, zaehler) {
+  if (!(stand.search?.kriterien || []).some(k => k.location && !k.negative)) return []; // Gebiet von „Search“ unbekannt -> nicht weltweit anlegen
   return KONFIG.searchStaedte.filter(stadt => !stand.kampagnen.includes(`Search ${stadt}`)).flatMap(stadt => {
     const standort = STANDORTE.find(s => s.stadt === stadt), name = `Search ${stadt}`;
     const gruppe = standorte_baue_gruppe(`customers/${GADS.KUNDE}/campaigns/${standorte_neue_id(zaehler)}`, standort, stand.vorlage, zaehler);
@@ -125,10 +145,17 @@ function standorte_baue_search_staedte(stand, zaehler) {
     return [budget, { campaignOperation: { create: { resourceName: kampagne, name, status: 'ENABLED', advertisingChannelType: 'SEARCH',
       campaignBudget: budget.campaignBudgetOperation.create.resourceName, targetSpend: { cpcBidCeilingMicros: KONFIG.cpcMaxMicros },
       networkSettings: { targetGoogleSearch: true, targetSearchNetwork: false, targetContentNetwork: false, targetPartnerSearchNetwork: false },
-      containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING' } } },
-    { campaignCriterionOperation: { create: { campaign: kampagne, location: { geoTargetConstant: KONFIG.deutschland } } } },
-    { campaignCriterionOperation: { create: { campaign: kampagne, language: { languageConstant: KONFIG.sprache } } } }, ...gruppe];
+      geoTargetTypeSetting: { positiveGeoTargetType: stand.search?.geoTyp || 'PRESENCE_OR_INTEREST' },
+      containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING' } } }, ...standorte_kopiere_search(stand.search, kampagne), ...gruppe];
   });
+}
+
+// Gebiet, Sprache und Assets von „Search“ an die neue Kampagne (ohne Hinweise aus KONFIG.ohneHinweise)
+function standorte_kopiere_search(search, kampagne) {
+  const kriterien = (search?.kriterien || []).map(k => ({ campaignCriterionOperation: { create: { campaign: kampagne, ...k } } }));
+  const assets = (search?.assets || []).filter(a => a.asset && !KONFIG.ohneHinweise.some(w => (a.text || '').includes(w)))
+    .map(a => ({ campaignAssetOperation: { create: { campaign: kampagne, asset: a.asset, fieldType: a.fieldType } } }));
+  return [...kriterien, ...assets];
 }
 
 // Vorhandenes gemeinsames Budget mit anderem Betrag -> auf KONFIG.budgetMicros setzen (Inhaber 13.12.: 30 €/Tag)

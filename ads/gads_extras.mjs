@@ -137,9 +137,9 @@ export function extras_baue_plan(stand, bilder) {
   return ops;
 }
 
-// Anzeigengruppen einer Stadt: „<Stadt>“ in „Search“ und „Nähe <Stadt>“ in „Nähe <Stadt>“ (keine Teiltreffer)
+// Anzeigengruppen einer Stadt: „<Stadt>“ in „Search“ bzw. „Search <Stadt>“ (13.12.) und „Nähe <Stadt>“ in „Nähe <Stadt>“ (keine Teiltreffer)
 export function extras_gruppen_der_stadt(gruppen, stadt) {
-  return (gruppen || []).filter(g => (g.kampagne === 'Search' && g.name === stadt) || (g.kampagne === `Nähe ${stadt}` && g.name === `Nähe ${stadt}`));
+  return (gruppen || []).filter(g => ([`Search`, `Search ${stadt}`].includes(g.kampagne) && g.name === stadt) || (g.kampagne === `Nähe ${stadt}` && g.name === `Nähe ${stadt}`));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

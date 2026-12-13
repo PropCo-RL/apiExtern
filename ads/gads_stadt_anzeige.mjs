@@ -194,9 +194,9 @@ export function stadt_baue_konto_links(kontoLinks) {
     .map(k => ({ customerAssetOperation: { remove: k.resourceName } }));
 }
 
-// Anzeigengruppen der Stadt: „<Stadt>“ in „Search“ und „Nähe <Stadt>“ (keine Teiltreffer)
+// Anzeigengruppen der Stadt: „<Stadt>“ in „Search“ bzw. „Search <Stadt>“ (13.12.) und „Nähe <Stadt>“ (keine Teiltreffer)
 export function stadt_gruppen(anzeigen, stadt) {
-  return [...new Set((anzeigen || []).filter(a => (a.kampagne === 'Search' && a.gruppe === stadt) ||
+  return [...new Set((anzeigen || []).filter(a => ([`Search`, `Search ${stadt}`].includes(a.kampagne) && a.gruppe === stadt) ||
     (a.kampagne === `Nähe ${stadt}` && a.gruppe === `Nähe ${stadt}`)).map(a => a.gruppeRes))];
 }
 

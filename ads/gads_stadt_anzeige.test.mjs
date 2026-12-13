@@ -89,6 +89,12 @@ test('Zuordnung eindeutig: andere Städte und Teiltreffer bleiben unberührt', (
   assert.deepEqual(stadt_gruppen(fremd, 'Heilbronn'), ANZEIGEN.map(a => a.gruppeRes));
 });
 
+// Inhaber 13.12.: neue Kampagne „Search Heilbronn“ bekommt dieselben Titel/Links wie die Gruppe in „Search“
+test('Alltagsfall 13.12.: Gruppe „Heilbronn“ in „Search Heilbronn“ zählt zu Heilbronn, in „Search Pforzheim“ nicht', () => {
+  const mit = [...ANZEIGEN, { kampagne: 'Search Heilbronn', gruppe: 'Heilbronn', gruppeRes: 'neu' }, { kampagne: 'Search Pforzheim', gruppe: 'Heilbronn', gruppeRes: 'f' }];
+  assert.deepEqual(stadt_gruppen(mit, 'Heilbronn'), [...ANZEIGEN.map(a => a.gruppeRes), 'neu']);
+});
+
 test('Echter Name der neuen Standort-Gruppe kommt aus der Antwort an derselben Stelle; Prüflauf ohne Antwort -> leer', () => {
   const plan = stadt_baue_plan(STAND).filter(o => !o.adGroupAssetSetOperation);
   const i = plan.findIndex(o => o.assetSetOperation);

@@ -4,7 +4,7 @@
 // Preis-Asset 419640558240 der Kampagne „Search“ mit „Min. 3 Personen“; Vorschau des Inhabers zeigte Göppingen/Pforzheim.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ABGELEHNTE_LINKS, stadt_baue_abgelehnte_links, STAEDTE, STADT_PFADE, stadt_konfig_fuer, stadt_links_fuer, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_preise, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
+import { ABGELEHNTE_BILDER, ABGELEHNTE_LINKS, stadt_baue_abgelehnte_links, STAEDTE, STADT_PFADE, stadt_konfig_fuer, stadt_links_fuer, ALTE_KONTO_LINKS, ALTE_KAMPAGNEN_LINKS, stadt_baue_kampagnen_links, stadt_baue_konto_links, stadt_baue_plan, stadt_baue_preise, stadt_baue_texte, stadt_baue_personen_preis, stadt_gruppen, stadt_echte_namen, stadt_pruefe_secrets, stadt_sync_id } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
 const TITEL_07_12 = ['Monteurzimmer Heilbronn', 'Monteurwohnung Heilbronn', 'Monteurunterkunft Heilbronn', 'Ganze Wohnungen ab 2 Pers.',
@@ -423,4 +423,14 @@ test('Alltagsfall Heidelberg 13.12.: Texte sagen „im Raum Heidelberg (Ketsch, 
   }
   const fertig = hd.map(a => ({ ...a, ad: { ...a.ad, responsiveSearchAd: ads[0] } }));
   assert.equal(stadt_baue_plan({ ...STAND, anzeigen: fertig, preisAssets: [] }).filter(o => o.adOperation).length, 0);
+});
+
+// Google-Mail 14.12.2026 („Assets (1) betroffen“, Richtlinienmanager): Bild 317931021485 an der Kampagne „Search“ (23468824534)
+// abgelehnt – „Image extensions text or graphic overlay“. Nur dieses Bild lösen; andere Bilder und Links der Kampagne bleiben.
+test('Alltagsfall 14.12.: abgelehntes Bild 317931021485 wird von „Search“ gelöst, „Angebot anfordern“ und andere Bilder bleiben', () => {
+  const bild = (id) => ({ id, resourceName: `${K}/campaignAssets/23468824534~${id}~AD_IMAGE` });
+  const stand = [bild('317931021485'), bild('317931021999'), { id: '446731478296', resourceName: `${K}/campaignAssets/23468824534~446731478296~SITELINK` }];
+  assert.deepEqual(ABGELEHNTE_BILDER, ['317931021485']);
+  assert.deepEqual(stadt_baue_kampagnen_links(stand), [{ campaignAssetOperation: { remove: `${K}/campaignAssets/23468824534~317931021485~AD_IMAGE` } }]);
+  assert.deepEqual(stadt_baue_kampagnen_links(stand.slice(1)), []); // zweiter Lauf: schon gelöst -> nichts
 });

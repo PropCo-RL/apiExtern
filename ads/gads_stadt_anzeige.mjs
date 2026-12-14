@@ -90,6 +90,8 @@ export const ALTE_KONTO_LINKS = ['329532802151', '329532802154', '329532802157']
 // Stadt-Links der Kampagne „Search“ (Wohnungen in Pforzheim/Karlsruhe, 4-Zimmer kf6, 2-Zimmer cs3 – beide Pforzheim): Google mischt sie
 // auch zu Heilbronn/Heidelberg/Gera (Vorschau Inhaber 07.12. inkognito). Jede Stadt hat jetzt eigene Gruppen-Links; „Angebot anfordern“ bleibt.
 export const ALTE_KAMPAGNEN_LINKS = ['443668737352', '443668737370', '446802788787', '446802848040'];
+// Google-Mail 14.12.: Bild an „Search“ abgelehnt („Text oder Grafik im Bild“) -> von der Kampagne lösen (Bild selbst bleibt)
+export const ABGELEHNTE_BILDER = ['317931021485'];
 const MWST = /mwst/i;
 
 // ---------- Orchestrator ----------
@@ -103,7 +105,7 @@ export async function stadt_starte_lauf() {
   await stadt_haenge_orte_an(token, alles, stadt_echte_namen(plan, antwort), nurPruefen, kopf);
   const zahl = (art) => plan.filter(o => o[art]).length;
   console.log(`Google Ads Stadt-Anzeige: ${zahl('adOperation')} Anzeige(n), ${zahl('assetOperation')} Asset(s), ` +
-    `${zahl('customerAssetOperation')} alte Konto-Link(s) und ${zahl('campaignAssetOperation')} Stadt-Link(s) der Kampagne gelöst, ` +
+    `${zahl('customerAssetOperation')} alte Konto-Link(s) und ${zahl('campaignAssetOperation')} Link(s)/Bild(er) der Kampagne gelöst, ` +
     `${zahl('adGroupAssetOperation')} Verknüpfung(en) neu/gelöst, ${zahl('assetSetOperation') + zahl('assetSetAssetOperation')} ` +
     `Standort-Änderung(en) ${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'gesendet'}.`);
 }
@@ -151,7 +153,7 @@ export async function stadt_lies_stand(token) {
   const konto = await frage(`SELECT customer_asset.resource_name, asset.id FROM customer_asset
     WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
   const kampagne = await frage(`SELECT campaign.id, campaign_asset.resource_name, asset.id FROM campaign_asset
-    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
+    WHERE campaign.id = ${GADS.KAMPAGNE} AND campaign_asset.field_type IN ('SITELINK', 'AD_IMAGE') AND campaign_asset.status = 'ENABLED'`);
   return { kontoLinks: konto.map(r => ({ resourceName: r.customerAsset?.resourceName, id: String(r.asset?.id) })),
     kampagnenLinks: kampagne.map(r => ({ resourceName: r.campaignAsset?.resourceName, id: String(r.asset?.id) })),
     anzeigen: anzeigen.map(r => ({ kampagne: r.campaign?.name, gruppe: r.adGroup?.name, gruppeRes: r.adGroup?.resourceName, ad: r.adGroupAd?.ad })),
@@ -187,9 +189,9 @@ export function stadt_baue_abgelehnte_links(links) {
     .map(l => ({ adGroupAssetOperation: { remove: l.resourceName } }));
 }
 
-// Stadt-Links der Kampagne „Search“ lösen (nur die bekannten IDs, „Angebot anfordern“ und andere bleiben)
+// Stadt-Links und abgelehnte Bilder der Kampagne „Search“ lösen (nur die bekannten IDs, „Angebot anfordern“ und andere bleiben)
 export function stadt_baue_kampagnen_links(kampagnenLinks) {
-  return (kampagnenLinks || []).filter(k => k.resourceName && ALTE_KAMPAGNEN_LINKS.includes(k.id))
+  return (kampagnenLinks || []).filter(k => k.resourceName && [...ALTE_KAMPAGNEN_LINKS, ...ABGELEHNTE_BILDER].includes(k.id))
     .map(k => ({ campaignAssetOperation: { remove: k.resourceName } }));
 }
 

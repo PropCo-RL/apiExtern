@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { richtlinien_pruefe, richtlinien_name, richtlinien_themen, richtlinien_plan_laeuft, richtlinien_set_eintraege } from './gads_richtlinien.mjs';
+import { richtlinien_pruefe, richtlinien_name, richtlinien_themen, richtlinien_freigabe, richtlinien_plan_laeuft, richtlinien_set_eintraege } from './gads_richtlinien.mjs';
 import { stadt_baue_abgelehnte_links } from './gads_stadt_anzeige.mjs';
 
 const K = 'customers/4086957872';
@@ -123,4 +123,35 @@ test('Maps-Standort über Standort-Gruppe: abgelehnt an aktiver Gruppe oder Kont
   assert.deepEqual(richtlinien_set_eintraege([mitglied(schlecht, `${K}/assetSets/9107385396`)], links), []);
   assert.deepEqual(richtlinien_set_eintraege([{ ...mitglied(schlecht, SET), set: undefined }], [{ wo: 'Konto', verknuepfung: 'x', set: undefined, name: '', eltern: null }]), []);
   assert.deepEqual(richtlinien_set_eintraege(undefined, undefined), []);
+});
+
+// Google-Mail 14.12.2026: Bild 317931021485 an „Search“ abgelehnt („Image extensions text or graphic overlay“). Die Vorschau
+// vom selben Tag meldete „nichts Abgelehntes“: Google speichert die Ablehnung beim Bild je Verwendung (AD_IMAGE), nicht im
+// allgemeinen policy_summary des Assets. Die Prüfung muss die Verwendung lesen.
+test('Alltagsfall 14.12.: Bild ist als AD_IMAGE abgelehnt, allgemein freigegeben -> rot an „Kampagne Search“', () => {
+  const asset = { id: '317931021485', type: 'IMAGE', policySummary: { approvalStatus: 'APPROVED' },
+    fieldTypePolicySummaries: [{ assetFieldType: 'AD_IMAGE', policySummaryInfo: { approvalStatus: 'DISAPPROVED',
+      policyTopicEntries: [{ type: 'PROHIBITED', topic: 'IMAGE_EXTENSIONS_TEXT_OR_GRAPHIC_OVERLAY' }] } }] };
+  const f = richtlinien_freigabe(asset, 'AD_IMAGE');
+  assert.equal(f.status, 'DISAPPROVED');
+  const link = `${K}/campaignAssets/23468824534~317931021485~AD_IMAGE`;
+  const stand = { anzeigen: [], reste: [], assets: [{ wo: 'Kampagne Search', verknuepfung: link, id: asset.id, was: richtlinien_name(asset, 'AD_IMAGE'), ...f }] };
+  assert.deepEqual(richtlinien_pruefe(stand, []).fehler, ['Kampagne Search: Bild (ID 317931021485) von Google abgelehnt (Richtlinie: Text oder Grafik im Bild)']);
+  assert.deepEqual(richtlinien_pruefe(stand, [{ campaignAssetOperation: { remove: link } }]).fehler, []); // Plan löst es -> grün
+  // ohne Verwendungs-Angabe gilt wie bisher der allgemeine Status; andere Verwendung zählt nicht
+  assert.equal(richtlinien_freigabe({ policySummary: { approvalStatus: 'APPROVED' } }, 'AD_IMAGE').status, 'APPROVED');
+  assert.equal(richtlinien_freigabe(asset, 'SITELINK').status, 'APPROVED');
+  assert.equal(richtlinien_freigabe(ASSETS_08_12[1], 'SITELINK').status, 'DISAPPROVED');
+});
+
+test('Copilot-Review #60: je Quelle mehrere Einträge -> abgelehnter zählt, auch wenn ein freigegebener zuerst steht; eingeschränkt je Verwendung -> Hinweis', () => {
+  const info = (approvalStatus) => ({ assetFieldType: 'AD_IMAGE', policySummaryInfo: { approvalStatus } });
+  const bild = (...je) => ({ id: '317931021485', type: 'IMAGE', policySummary: { approvalStatus: 'APPROVED' }, fieldTypePolicySummaries: je });
+  assert.equal(richtlinien_freigabe(bild(info('APPROVED'), info('DISAPPROVED')), 'AD_IMAGE').status, 'DISAPPROVED');
+  assert.equal(richtlinien_freigabe(bild(info('APPROVED_LIMITED')), 'AD_IMAGE').status, 'APPROVED_LIMITED');
+  // allgemeine Ablehnung behält Vorrang vor eingeschränkt je Verwendung
+  assert.equal(richtlinien_freigabe({ ...bild(info('APPROVED_LIMITED')), policySummary: { approvalStatus: 'DISAPPROVED' } }, 'AD_IMAGE').status, 'DISAPPROVED');
+  const f = richtlinien_freigabe(bild(info('APPROVED_LIMITED')), 'AD_IMAGE');
+  const stand = { anzeigen: [], reste: [], assets: [{ wo: 'Kampagne Search', verknuepfung: 'x', id: '317931021485', was: 'Bild (ID 317931021485)', ...f }] };
+  assert.deepEqual(richtlinien_pruefe(stand, []), { fehler: [], hinweise: ['Kampagne Search: Bild (ID 317931021485) nur eingeschränkt freigegeben (Richtlinie: ohne Angabe)'] });
 });

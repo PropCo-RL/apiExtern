@@ -91,7 +91,7 @@ test('Plan zählt nur, wenn der Merge den schreibenden Lauf auslöst (Pfade wie 
   assert.equal(richtlinien_plan_laeuft(undefined), false);
   const yml = readFileSync(new URL('../.github/workflows/gads.yml', import.meta.url), 'utf8').match(/paths: \[(.*)\]/)[1].split(',').map(p => p.trim().replace(/'/g, ''));
   for (const pfad of yml) assert.equal(richtlinien_plan_laeuft([pfad.replace('**', 'heilbronn/zimmer_quer.jpg')]), true, pfad); // bleibt mit gads.yml im Gleichschritt
-  assert.equal(yml.length, 6);
+  assert.equal(yml.length, 7);
 });
 
 // Copilot-Review #51: Maps-Standorte hängen über Standort-Gruppen (Asset-Sets), nicht direkt. Echte Daten aus dem Lauf „extras“ 08.12.:

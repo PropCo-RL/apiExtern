@@ -57,5 +57,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 13.12. (PR #57, Copilot): Fehlt die alte Stadtgruppe in „Search“ ganz, legt der Plan sie dort neu an und pausiert sie erst im Folgelauf – ausgelagerte Städte (`KONFIG.searchStaedte`) von der Gruppen-Neuanlage in „Search“ ausnehmen.
 - 14.12.: Search Console „Discovered – currently not indexed“ (58 Seiten) – nur beobachten, meist Crawl-Budget bei neuer Domain.
 - 14.12.: Bilder können je Verwendung abgelehnt sein – Rest-Liste („hängt an nichts Aktivem“) liest bisher nur den allgemeinen Status.
-- 14.12. (Keyword-Prüfung): Conversions zählen doppelt – „google_ads_anfragen – Alle Datensätze“ zählt zusätzlich zu „Angebot anfordern“ in die Conversions (z. B. Nähe Gera 1 Anfrage = 2), dazu „Conversation started“ und WhatsApp-Klick; vor der Bewertung der „Nähe“-Kampagnen (Mitte Januar) bereinigen.
 - 14.12. (Keyword-Prüfung): „Monteurzimmer Ettlingen“ und „Monteurzimmer Malsch“ (Gruppe Karlsruhe) rund 81 € in 90 Tagen ohne Anfrage, Qualitätsfaktor 3 bzw. 1 – beobachten oder pausieren.
+- 14.12. (Keyword-Prüfung, Rest nach PR #62): prüfen, ob „Conversation started“ und „WhatsApp Click“ dieselbe Anfrage doppelt zählen – vor der Bewertung der „Nähe“-Kampagnen (Mitte Januar).

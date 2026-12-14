@@ -88,7 +88,7 @@ function pruefung_abfragen(zeitraum) {
     konto_ausschluesse: `SELECT customer_negative_criterion.type, customer_negative_criterion.resource_name
       FROM customer_negative_criterion`,
     listen: `SELECT shared_set.name, shared_set.type, shared_set.status, shared_set.member_count FROM shared_set`,
-    kampagnen_monat: `SELECT campaign.name, campaign.start_date, segments.month, ${kennzahlen} FROM campaign WHERE ${zeitraum}`,
+    kampagnen_monat: `SELECT campaign.name, segments.week, ${kennzahlen} FROM campaign WHERE ${zeitraum}`,
     conversions_aktion: `SELECT campaign.name, segments.conversion_action_name, metrics.conversions, metrics.all_conversions
       FROM campaign WHERE ${zeitraum}`,
     gebiet_art: `SELECT campaign.name, campaign.geo_target_type_setting.positive_geo_target_type FROM campaign

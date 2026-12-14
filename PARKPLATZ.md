@@ -55,3 +55,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 13.12. (PR #56, Copilot): Die Ads-Vorschau zeigt neue Kampagnen wie „Search Heilbronn“ vor dem Merge nicht, weil sie nur Vorhandenes liest – Neuanlagen aus `gads_standorte.mjs` in der Vorschau simulieren.
 - 13.12. (PR #57, Copilot): Hat eine Gruppe in „Search“ mehrere aktive Anzeigen, kopiert `standorte_ordne_search` nur die zuletzt gelesene – am 13.12. hat jede Stadtgruppe genau eine aktive Anzeige.
 - 13.12. (PR #57, Copilot): Fehlt die alte Stadtgruppe in „Search“ ganz, legt der Plan sie dort neu an und pausiert sie erst im Folgelauf – ausgelagerte Städte (`KONFIG.searchStaedte`) von der Gruppen-Neuanlage in „Search“ ausnehmen.
+- 14.12.: Search Console „Discovered – currently not indexed“ (58 Seiten) – nur beobachten, meist Crawl-Budget bei neuer Domain.

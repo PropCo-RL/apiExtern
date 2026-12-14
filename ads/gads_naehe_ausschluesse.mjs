@@ -30,7 +30,7 @@ export async function naehe_starte_lauf() {
   const kampagnen = naehe_filtere_kampagnen(await gads_frage_ab(token, ABFRAGE_KAMPAGNEN));
   const vorhanden = (await gads_frage_ab(token, ABFRAGE_VORHANDEN))
     .map(z => ({ kampagne: z.campaign?.resourceName, text: z.campaignCriterion?.keyword?.text }));
-  naehe_melde_wirkung(await gads_frage_ab(token, ABFRAGE_SUCHBEGRIFFE));
+  try { naehe_melde_wirkung(await gads_frage_ab(token, ABFRAGE_SUCHBEGRIFFE)); } catch (fehler) { console.log(`::warning::Google Ads Nähe: Wirkung nicht lesbar (${fehler.message.slice(0, 200)}) – Ausschlüsse werden trotzdem angelegt.`); }
   const plan = naehe_baue_plan(kampagnen, vorhanden);
   if (plan.length === 0) return console.log(`Google Ads Nähe: ${kampagnen.length} Kampagne(n), alle Ausschlüsse vorhanden – nichts zu tun.`);
   await gads_rufe_auf(gads_url('googleAds:mutate'), token, { mutateOperations: plan, validateOnly: nurPruefen },

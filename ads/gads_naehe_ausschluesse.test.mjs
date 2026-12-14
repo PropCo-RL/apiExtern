@@ -42,15 +42,14 @@ test('Nur „Nähe <Stadt>“: „Search“ und „Search Heilbronn“ bleiben u
 
 test('Echte Suchbegriffe 14.12.: ferne Stadt und falsche Absicht werden gesperrt', () => {
   const gesperrt = ['monteurzimmer brilon', 'monteurzimmer hückelhoven', 'monteurzimmer vermieten ohne gewerbe',
-    'monteurwohnung definition', 'monteurzimmer einzelzimmer', 'sweet home vermietung ferienwohnung & monteurzimmer',
-    'hotel garni zur eisenbahn monteurzimmer fremdenzimmer crailsheim'];
+    'monteurwohnung definition', 'monteurzimmer einzelzimmer', 'ferienwohnung & monteurzimmer', 'hotel monteurzimmer fremdenzimmer']; // Betriebsnamen entfernt (öffentliches Repo)
   for (const begriff of gesperrt) assert.ok(naehe_trifft_ausschluss(begriff), begriff);
   assert.equal(naehe_trifft_ausschluss('monteurzimmer brilon'), 'Brilon');
 });
 
 test('Echte Suchbegriffe 14.12.: Kern der Kampagne, Umkreis, Pension und Konkurrenz bleiben (Inhaber 14.12.)', () => {
   const bleibt = ['monteurzimmer', 'monteurzimmer in der nähe', 'monteurzimmer in meiner nähe', 'unterkunft für monteure',
-    'pension anna monteurzimmer', "wiella's ferien monteurwohnung", 'easyrooms 24', 'hexenhäusle kornwestheim', 'mein monteurzimmer',
+    'pension monteurzimmer', 'ferien monteurwohnung', 'mein monteurzimmer', // Betriebsnamen entfernt (öffentliches Repo)
     'monteurzimmer de', 'monteurzimmer jena', 'monteurzimmer stuttgart', 'monteurzimmer sinsheim', 'handwerkerzimmer mieten',
     'handwerker unterkunft', 'arbeiter wohnung', 'l8 street'];
   for (const begriff of bleibt) assert.equal(naehe_trifft_ausschluss(begriff), null, begriff);
@@ -67,6 +66,6 @@ test('Wortgruppe: nur ganze Wörter in Reihenfolge – „Ferien“ ist nicht �
 
 test('Regel des Inhabers 14.12.: „Pension“ und Konkurrenz-Namen stehen nicht in der Liste', () => {
   const liste = KONFIG.AUSSCHLUESSE.map(a => a.toLowerCase());
-  for (const wort of ['pension', 'montelio', 'livingboxx', 'easyrooms']) assert.ok(!liste.includes(wort), wort);
+  for (const wort of ['pension', 'montelio', 'livingboxx']) assert.ok(!liste.includes(wort), wort);
   assert.equal(new Set(liste).size, liste.length);
 });

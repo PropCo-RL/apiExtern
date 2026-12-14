@@ -13,7 +13,7 @@ import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
 
 const ABGELEHNT = 'DISAPPROVED', EINGESCHRAENKT = ['APPROVED_LIMITED', 'AREA_OF_INTEREST_ONLY'];
 // Googles Namen der Richtlinien, die bisher vorkamen (Lauf „extras“ 08.12.); unbekannte bleiben im Original stehen
-const THEMEN = { DESTINATION_MISMATCH: 'Abweichendes Ziel', PHONE_NUMBER_IN_AD_TEXT: 'Telefonnummer im Text' };
+const THEMEN = { DESTINATION_MISMATCH: 'Abweichendes Ziel', PHONE_NUMBER_IN_AD_TEXT: 'Telefonnummer im Text', IMAGE_EXTENSIONS_TEXT_OR_GRAPHIC_OVERLAY: 'Text oder Grafik im Bild' };
 
 // Dateien, bei denen gads.yml nach dem Merge schreibend läuft (dort: on.push.paths) – nur dann führt der Merge den Plan auch aus
 const PLAN_PFADE = ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/gads_ziel_a_seite.mjs'];
@@ -28,7 +28,7 @@ export async function richtlinien_lies_befund(dateien) {
 
 async function richtlinien_lies_stand(token) {
   const frage = (gaql) => gads_frage_ab(token, gaql);
-  const asset = 'asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status, asset.policy_summary.policy_topic_entries';
+  const asset = 'asset.id, asset.type, asset.name, asset.final_urls, asset.sitelink_asset.link_text, asset.policy_summary.approval_status, asset.policy_summary.policy_topic_entries, asset.field_type_policy_summaries';
   const lebt = `ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`;
   const anzeigen = await frage(`SELECT campaign.name, campaign.status, ad_group.name, ad_group.status, ad_group_ad.resource_name, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status,
     ad_group_ad.policy_summary.policy_topic_entries FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED' AND ${lebt}`);
@@ -39,7 +39,7 @@ async function richtlinien_lies_stand(token) {
   const konto = await frage(`SELECT customer_asset.resource_name, customer_asset.field_type, ${asset} FROM customer_asset WHERE customer_asset.status = 'ENABLED'`);
   const reste = await frage(`SELECT ${asset} FROM asset WHERE asset.policy_summary.approval_status = '${ABGELEHNT}'`);
   const a = (r, wo, v) => ({ wo, verknuepfung: v?.resourceName, id: String(r.asset?.id), was: richtlinien_name(r.asset, v?.fieldType),
-    status: r.asset?.policySummary?.approvalStatus, themen: richtlinien_themen(r.asset?.policySummary) });
+    ...richtlinien_freigabe(r.asset, v?.fieldType) });
   // Maps-Standorte hängen nicht direkt, sondern über Standort-Gruppen (Asset-Sets) an Konto, Kampagne, Anzeigengruppe (Copilot-Review #51)
   const set = 'asset_set.resource_name, asset_set.name, asset_set.location_group_parent_asset_set_id';
   const mitglieder = await frage(`SELECT asset_set.resource_name, asset_set_asset.status, ${asset} FROM asset_set_asset WHERE asset_set_asset.status = 'ENABLED'`);
@@ -80,6 +80,14 @@ export function richtlinien_name(asset, feld) {
   const art = { SITELINK: 'Zusatzlink', AD_IMAGE: 'Bild', IMAGE: 'Bild', PRICE: 'Preis-Block', CALLOUT: 'Zusatztext', LOCATION: 'Maps-Standort' }[feld || asset?.type] || feld || asset?.type || 'Asset';
   const text = asset?.sitelinkAsset?.linkText || asset?.name || '', ziel = (asset?.finalUrls || [])[0];
   return `${art}${text ? ` „${text}“` : ''} (${ziel || `ID ${asset?.id}`})`;
+}
+
+// Freigabe eines Assets in seiner Verwendung (z. B. AD_IMAGE): Google speichert die Ablehnung von Bildern je Verwendung
+// (field_type_policy_summaries, Mail 14.12.), sonst gilt der allgemeine policy_summary
+export function richtlinien_freigabe(asset, feld) {
+  const je = (asset?.fieldTypePolicySummaries || []).find(f => feld && f.assetFieldType === feld)?.policySummaryInfo;
+  const summary = je?.approvalStatus === ABGELEHNT ? je : asset?.policySummary;
+  return { status: summary?.approvalStatus, themen: richtlinien_themen(summary) };
 }
 
 // Richtlinien-Themen aus Googles policy_summary, deutsch wo bekannt, ohne Doppelte

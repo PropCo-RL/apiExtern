@@ -56,3 +56,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 13.12. (PR #57, Copilot): Hat eine Gruppe in „Search“ mehrere aktive Anzeigen, kopiert `standorte_ordne_search` nur die zuletzt gelesene – am 13.12. hat jede Stadtgruppe genau eine aktive Anzeige.
 - 13.12. (PR #57, Copilot): Fehlt die alte Stadtgruppe in „Search“ ganz, legt der Plan sie dort neu an und pausiert sie erst im Folgelauf – ausgelagerte Städte (`KONFIG.searchStaedte`) von der Gruppen-Neuanlage in „Search“ ausnehmen.
 - 14.12.: Search Console „Discovered – currently not indexed“ (58 Seiten) – nur beobachten, meist Crawl-Budget bei neuer Domain.
+- 14.12.: Bilder können je Verwendung abgelehnt sein – Rest-Liste („hängt an nichts Aktivem“) liest bisher nur den allgemeinen Status.

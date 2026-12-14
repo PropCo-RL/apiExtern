@@ -82,7 +82,17 @@ function pruefung_abfragen(zeitraum) {
       campaign_criterion.proximity.radius FROM campaign_criterion
       WHERE campaign_criterion.type IN ('LOCATION', 'PROXIMITY') AND campaign.status != 'REMOVED'`,
     sprachen: `SELECT campaign.name, campaign_criterion.language.language_constant FROM campaign_criterion
-      WHERE campaign_criterion.type = 'LANGUAGE' AND campaign.status != 'REMOVED'`
+      WHERE campaign_criterion.type = 'LANGUAGE' AND campaign.status != 'REMOVED'`,
+    // Gegenprobe (Inhaber 14.12.: „sicherstellen, dass alles richtig eingelesen wurde“)
+    konto_summe: `SELECT customer.id, ${kennzahlen} FROM customer WHERE ${zeitraum}`,
+    konto_ausschluesse: `SELECT customer_negative_criterion.type, customer_negative_criterion.resource_name
+      FROM customer_negative_criterion`,
+    listen: `SELECT shared_set.name, shared_set.type, shared_set.status, shared_set.member_count FROM shared_set`,
+    kampagnen_monat: `SELECT campaign.name, campaign.start_date, segments.month, ${kennzahlen} FROM campaign WHERE ${zeitraum}`,
+    conversions_aktion: `SELECT campaign.name, segments.conversion_action_name, metrics.conversions, metrics.all_conversions
+      FROM campaign WHERE ${zeitraum}`,
+    gebiet_art: `SELECT campaign.name, campaign.geo_target_type_setting.positive_geo_target_type FROM campaign
+      WHERE campaign.status = 'ENABLED'`
   };
 }
 

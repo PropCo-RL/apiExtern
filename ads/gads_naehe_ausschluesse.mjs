@@ -20,7 +20,7 @@ export const KONFIG = {
 const ABFRAGE_KAMPAGNEN = `SELECT campaign.name, campaign.resource_name, campaign.status FROM campaign WHERE campaign.status != 'REMOVED'`;
 const ABFRAGE_VORHANDEN = `SELECT campaign.resource_name, campaign_criterion.keyword.text FROM campaign_criterion
   WHERE campaign_criterion.negative = TRUE AND campaign_criterion.type = 'KEYWORD' AND campaign_criterion.status != 'REMOVED'`;
-const ABFRAGE_SUCHBEGRIFFE = `SELECT campaign.name, search_term_view.search_term, metrics.cost_micros FROM search_term_view
+const ABFRAGE_SUCHBEGRIFFE = `SELECT search_term_view.search_term, metrics.cost_micros FROM search_term_view
   WHERE segments.date DURING LAST_30_DAYS AND campaign.name LIKE 'Nähe %'`;
 
 // ---------- Orchestrator ----------
@@ -39,13 +39,12 @@ export async function naehe_starte_lauf() {
     `${nurPruefen ? 'von Google geprüft (nichts geändert)' : 'angelegt'}.`);
 }
 
-// Zeigt im Protokoll, welche echten Suchbegriffe der letzten 30 Tage die Liste sperrt (nur lesen)
+// Zeigt im Protokoll, wie viel die Liste bei den echten Suchbegriffen der letzten 30 Tage sperrt.
+// Nur Anzahl und Summe – das Repo ist öffentlich, Suchbegriffe können Namen enthalten (Claude-Review #61).
 function naehe_melde_wirkung(zeilen) {
-  const kosten = (z) => Number(z.metrics?.costMicros || 0) / 1e6;
+  const summe = (liste) => liste.reduce((s, z) => s + Number(z.metrics?.costMicros || 0) / 1e6, 0).toFixed(2);
   const gesperrt = zeilen.filter(z => naehe_trifft_ausschluss(z.searchTermView?.searchTerm));
-  const summe = (liste) => liste.reduce((s, z) => s + kosten(z), 0).toFixed(2);
   console.log(`Google Ads Nähe: Liste sperrt ${gesperrt.length} von ${zeilen.length} Suchbegriffen (${summe(gesperrt)} € von ${summe(zeilen)} €, 30 Tage).`);
-  gesperrt.forEach(z => console.log(`  gesperrt: „${z.searchTermView.searchTerm}“ (${z.campaign?.name}, ${kosten(z).toFixed(2)} €) wegen „${naehe_trifft_ausschluss(z.searchTermView.searchTerm)}“`));
 }
 
 // ---------- Reine Logik (getestet) ----------

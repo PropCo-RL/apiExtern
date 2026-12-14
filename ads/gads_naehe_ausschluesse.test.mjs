@@ -1,5 +1,5 @@
 // Goldene Fälle für gads_naehe_ausschluesse.mjs (reine Logik, ohne Netzwerk)
-// Quelle: echter Lese-Lauf 14.12.2026 (gads_keyword_pruefung.mjs, Branch claude/ads-keyword-pruefung):
+// Quelle: echter Lese-Lauf 14.12.2026 (Google Ads API, nur lesen):
 // Suchbegriffe der Kampagnen „Nähe <Stadt>“ 30.11.–13.12., alle 6 Kampagnen ohne einen einzigen Ausschluss.
 // Sollwert aus der Regel des Inhabers 14.12.: ferne Städte und falsche Absicht raus, „Pension“ und Konkurrenz bleiben.
 import test from 'node:test';

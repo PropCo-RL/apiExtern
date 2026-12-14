@@ -391,6 +391,7 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monteurwohnungen in ${regionData.name} | L8 Street</title>
+  <link rel="canonical" href="https://a.l8street.com/${regionKey}/">
   ${FAVICON_HTML}
   <meta name="description" content="Monteurunterkünfte & Monteurwohnungen in ${regionData.name} mieten. Eigene Küche, Bad, WLAN & Waschmaschine inklusive. Jetzt Verfügbarkeit prüfen & buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
@@ -435,6 +436,7 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monteurwohnungen L8 Street</title>
+  <link rel="canonical" href="https://a.l8street.com/">
   ${FAVICON_HTML}
   <meta name="description" content="Mieten Sie voll ausgestattete Monteurwohnungen & Monteurunterkünfte in über 20 Städten. Inklusive Küche, Bad, WLAN & Parkmöglichkeiten.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
@@ -538,6 +540,7 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${titleStr} | L8 Street</title>
+  <link rel="canonical" href="https://a.l8street.com/${folderName}/">
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>

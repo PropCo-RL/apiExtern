@@ -20,6 +20,7 @@
 //     fehlender Kontakt -> Hinweis, nichts gesendet.
 //  8. Search Console 03.12.2026 „Duplicate without user-selected canonical“ (/a/cs0/, /a/s82f0/, /a/hsf1/): jede Wohnungsseite
 //     nennt sich selbst als kanonische Adresse; Titel mit Straße, Zimmern und Betten statt nur „Monteurwohnung Pforzheim“.
+//     Search Console 14.12.2026 (6 Seiten, Quelle „Website“): auch Startseite, Stadtseiten und Rechtsseiten nennen sich selbst.
 // 11. KI-Assistenten (Inhaber 09.12.): Kunde fragt ChatGPT/Claude „Monteurwohnung Pforzheim ab 01.12. frei?“.
 //     Wohnungsseite KF6 nennt als Text die freien Zeiten aus 'cal' (frei 20.11.–01.12., belegt 01.–17.12., dann ab 17.12.)
 //     und einen Link „Unverbindlich anfragen“ zum Formular der Stadtseite; CS3 erst ab 30.11. frei (getAvailability).
@@ -264,6 +265,10 @@ export function web_alltag_pruefe_eindeutig(ziel, liste = fehler) {
   [['kf6', kf6], ['cs3', cs3]].forEach(([code, html]) => {
     const kanonisch = html.match(/<link rel="canonical" href="([^"]*)">/g) || [];
     if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://a.l8street.com/a/${code}/"`)) liste.push(`Wohnungsseite /a/${code}/: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
+  });
+  [['', 'index.html'], ['pforzheim/', 'pforzheim/index.html'], ['muehlacker/', 'muehlacker/index.html'], ['impressum/', 'impressum/index.html']].forEach(([pfad, datei]) => {
+    const kanonisch = lies(datei).match(/<link rel="canonical" href="([^"]*)">/g) || [];
+    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://a.l8street.com/${pfad}"`)) liste.push(`Seite /${pfad}: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
   });
   if (titel(kf6) === titel(cs3)) liste.push(`KF6 und CS3 (beide „Monteurwohnung Pforzheim“) haben denselben Titel: ${titel(kf6)}`);
   if (titel(kf6) !== 'Monteurwohnung Pforzheim – Bertholdstraße 19 (4 Zimmer, 8 Betten) | L8 Street') liste.push(`Titel KF6 falsch: ${titel(kf6)}`);

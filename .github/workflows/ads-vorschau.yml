@@ -56,7 +56,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ads-vorschau
-          path: ads-vorschau/*.png
+          path: |
+            ads-vorschau/*.png
+            ads-vorschau.md
       - name: Bericht als PR-Kommentar posten
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('ads-vorschau.md') != '' }}
         env:

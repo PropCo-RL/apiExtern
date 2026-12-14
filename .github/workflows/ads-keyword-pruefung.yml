@@ -1,0 +1,32 @@
+name: Google-Ads Keyword-Prüfung (nur lesen)
+
+# Inhaber 14.12.: Keywords, Suchbegriffe und Ausschlüsse lesen, um sie zu prüfen. Schreibt nichts.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['ads/gads_keyword_pruefung.mjs', '.github/workflows/ads-keyword-pruefung.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lesen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ads
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Abhängigkeiten
+        run: npm install --no-audit --no-fund
+      - name: Tests
+        run: node --test gads_keyword_pruefung.test.mjs
+      - name: Google Ads lesen
+        env:
+          G_ADS_KEY: ${{ secrets.G_ADS_KEY }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+        run: node gads_keyword_pruefung.mjs

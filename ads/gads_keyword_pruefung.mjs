@@ -23,7 +23,7 @@ export async function pruefung_starte_lauf() {
     console.log(`${name}: ${Array.isArray(ergebnis[name]) ? ergebnis[name].length : 'FEHLER'} Zeilen`);
   }
   console.log('===JSON_START===');
-  console.log(JSON.stringify(ergebnis));
+  console.log(Buffer.from(JSON.stringify(ergebnis)).toString('base64')); // Base64: GitHub blendet sonst Klammern aus
   console.log('===JSON_ENDE===');
 }
 

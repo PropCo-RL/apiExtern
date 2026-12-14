@@ -83,10 +83,12 @@ export function richtlinien_name(asset, feld) {
 }
 
 // Freigabe eines Assets in seiner Verwendung (z. B. AD_IMAGE): Google speichert die Ablehnung von Bildern je Verwendung
-// (field_type_policy_summaries, Mail 14.12.), sonst gilt der allgemeine policy_summary
+// (field_type_policy_summaries, Mail 14.12.). Streng: der schlechteste Eintrag zählt – allgemein oder je Verwendung, jede Quelle
+// (Copilot-Review #60: Einträge gibt es je Quelle; eingeschränkt je Verwendung muss als Hinweis erscheinen)
 export function richtlinien_freigabe(asset, feld) {
-  const je = (asset?.fieldTypePolicySummaries || []).find(f => feld && f.assetFieldType === feld)?.policySummaryInfo;
-  const summary = je?.approvalStatus === ABGELEHNT ? je : asset?.policySummary;
+  const je = (asset?.fieldTypePolicySummaries || []).filter(f => feld && f.assetFieldType === feld).map(f => f.policySummaryInfo);
+  const rang = (s) => (s?.approvalStatus === ABGELEHNT ? 2 : EINGESCHRAENKT.includes(s?.approvalStatus) ? 1 : 0);
+  const summary = [asset?.policySummary, ...je].filter(Boolean).reduce((a, b) => (rang(b) > rang(a) ? b : a), asset?.policySummary);
   return { status: summary?.approvalStatus, themen: richtlinien_themen(summary) };
 }
 

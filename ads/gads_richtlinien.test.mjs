@@ -143,3 +143,15 @@ test('Alltagsfall 14.12.: Bild ist als AD_IMAGE abgelehnt, allgemein freigegeben
   assert.equal(richtlinien_freigabe(asset, 'SITELINK').status, 'APPROVED');
   assert.equal(richtlinien_freigabe(ASSETS_08_12[1], 'SITELINK').status, 'DISAPPROVED');
 });
+
+test('Copilot-Review #60: je Quelle mehrere Einträge -> abgelehnter zählt, auch wenn ein freigegebener zuerst steht; eingeschränkt je Verwendung -> Hinweis', () => {
+  const info = (approvalStatus) => ({ assetFieldType: 'AD_IMAGE', policySummaryInfo: { approvalStatus } });
+  const bild = (...je) => ({ id: '317931021485', type: 'IMAGE', policySummary: { approvalStatus: 'APPROVED' }, fieldTypePolicySummaries: je });
+  assert.equal(richtlinien_freigabe(bild(info('APPROVED'), info('DISAPPROVED')), 'AD_IMAGE').status, 'DISAPPROVED');
+  assert.equal(richtlinien_freigabe(bild(info('APPROVED_LIMITED')), 'AD_IMAGE').status, 'APPROVED_LIMITED');
+  // allgemeine Ablehnung behält Vorrang vor eingeschränkt je Verwendung
+  assert.equal(richtlinien_freigabe({ ...bild(info('APPROVED_LIMITED')), policySummary: { approvalStatus: 'DISAPPROVED' } }, 'AD_IMAGE').status, 'DISAPPROVED');
+  const f = richtlinien_freigabe(bild(info('APPROVED_LIMITED')), 'AD_IMAGE');
+  const stand = { anzeigen: [], reste: [], assets: [{ wo: 'Kampagne Search', verknuepfung: 'x', id: '317931021485', was: 'Bild (ID 317931021485)', ...f }] };
+  assert.deepEqual(richtlinien_pruefe(stand, []), { fehler: [], hinweise: ['Kampagne Search: Bild (ID 317931021485) nur eingeschränkt freigegeben (Richtlinie: ohne Angabe)'] });
+});

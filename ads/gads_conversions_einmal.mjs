@@ -34,14 +34,13 @@ export async function einmal_starte_lauf() {
 export function einmal_baue_plan(aktionen) {
   const aktiv = (name) => aktionen.find(a => a.name === name && a.status === 'ENABLED');
   const ziel = aktiv(KONFIG.BEOBACHTUNG), formular = aktiv(KONFIG.PRIMAER);
+  // Formular-Aktion zuerst prüfen – auch in Folgeläufen warnen, wenn keine Formular-Anfrage mehr primär zählt (Copilot #62)
+  const warnung = formular && formular.primaryForGoal === true ? null : `„${KONFIG.PRIMAER}“ fehlt oder ist nicht primär – nichts geändert, Manuell prüfen.`;
   if (!ziel) {
     const da = aktionen.some(a => a.name === KONFIG.BEOBACHTUNG);
-    return { plan: [], hinweis: da ? null : `„${KONFIG.BEOBACHTUNG}“ nicht gefunden – Manuell prüfen.` };
+    return { plan: [], hinweis: warnung || (da ? null : `„${KONFIG.BEOBACHTUNG}“ nicht gefunden – Manuell prüfen.`) };
   }
-  if (ziel.primaryForGoal !== true) return { plan: [], hinweis: null };
-  if (!formular || formular.primaryForGoal !== true) {
-    return { plan: [], hinweis: `„${KONFIG.PRIMAER}“ fehlt oder ist nicht primär – nichts geändert, Manuell prüfen.` };
-  }
+  if (warnung || ziel.primaryForGoal !== true) return { plan: [], hinweis: warnung };
   return { plan: [{ conversionActionOperation: { update: { resourceName: ziel.resourceName, primaryForGoal: false }, updateMask: 'primary_for_goal' } }], hinweis: null };
 }
 

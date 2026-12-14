@@ -47,3 +47,10 @@ test('Entfernte oder pausierte „Alle Datensätze“ wird nicht angefasst', () 
   const stand = STAND_14_12.map(a => a.name === KONFIG.BEOBACHTUNG ? { ...a, status: 'REMOVED' } : a);
   assert.deepEqual(einmal_baue_plan(stand).plan, []);
 });
+
+test('Folgelauf: „Alle Datensätze“ schon auf Beobachtung, aber Formular-Aktion nicht mehr primär -> Warnung Manuell prüfen (Copilot #62)', () => {
+  const stand = STAND_14_12.map(a => ({ ...a, primaryForGoal: a.name === KONFIG.BEOBACHTUNG || a.name === KONFIG.PRIMAER ? false : a.primaryForGoal }));
+  const { plan, hinweis } = einmal_baue_plan(stand);
+  assert.deepEqual(plan, []);
+  assert.match(hinweis, /Angebot anfordern.*Manuell prüfen/);
+});

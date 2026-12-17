@@ -7,7 +7,7 @@ Ideen, bewusst noch nicht umgesetzt (Inhaber 29.11.: erst nach 1–2 Wochen ange
 5. Standortliste auf der Startseite kürzen (Ortssuche oder Karte), Wohnungen weiter nach oben.
 6. „Abrechnungszyklus“ aus Schritt 1 nach hinten verschieben.
 7. Bestes Foto zuerst (z. B. Schlafzimmer statt Flur).
-9. Hinweis: `home_s_karte_mitSpezialCss` und `home_s_bewertung_mitSpezialCss` haben keine Endung .html – die Karte wird daher nicht geladen.
+9. Erledigt 17.12. (Inhaber: Karte bleibt weg): Karten-Code und Google-Maps-Skript aus generate.js entfernt; die Dateien `home_s_karte_mitSpezialCss` und `home_s_bewertung_mitSpezialCss` (ohne Endung, ungenutzt) können gelöscht werden.
 10. Hinweis: generate.js hat über 500 Zeilen (Richtwert 350) – bei nächster größerer Änderung aufteilen.
 
 Erledigt 29.11.: doppelte Standort-Schreibweisen, Preis pro Person (Nachtpreis ÷ echte Bettenzahl).
@@ -59,3 +59,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 14.12.: Bilder können je Verwendung abgelehnt sein – Rest-Liste („hängt an nichts Aktivem“) liest bisher nur den allgemeinen Status.
 - 14.12. (Keyword-Prüfung): „Monteurzimmer Ettlingen“ und „Monteurzimmer Malsch“ (Gruppe Karlsruhe) rund 81 € in 90 Tagen ohne Anfrage, Qualitätsfaktor 3 bzw. 1 – beobachten oder pausieren.
 - 14.12. (Keyword-Prüfung, Rest nach PR #62): prüfen, ob „Conversation started“ und „WhatsApp Click“ dieselbe Anfrage doppelt zählen – vor der Bewertung der „Nähe“-Kampagnen (Mitte Januar).
+- 17.12. Design: Block „Stuttgart“ auf der Startseite zeigt nur Wohnungen aus Renningen/Calw (Regionen im Sheet) – Inhaber: so lassen. Später im Sheet: „2.5 Zimmer“, uneinheitliche Straßennamen, Gera-PLZ vierstellig, bestes Foto zuerst (Bleichstraße beginnt mit schwarzem Balken).
+- 17.12. Design: Symbole der Vorteil-Kacheln laden weiter über `lucide@latest` (unpkg) – feste Version oder eingebaute SVGs wären stabiler.

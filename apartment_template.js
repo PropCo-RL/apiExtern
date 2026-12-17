@@ -5,7 +5,8 @@ const { AUSSTATTUNG } = require('./ki_lesbar');
 // öffentlich ist (anonyme Wohnungen zeigen nur den Ort), dazu Zimmer und Betten
 function wohnungSeitenTitel(title, adresse, bedrooms, beds) {
   const strasse = adresse.includes(',') ? adresse.replace(/,?\s*\d{5}\b.*$/, '').replace(/,\s*(\d)/g, ' $1').trim() : '';
-  return `${title}${strasse ? ` – ${strasse}` : ''} (${bedrooms} Zimmer, ${beds} Betten)`;
+  const daten = [bedrooms && `${bedrooms} Zimmer`, beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`].filter(Boolean).join(', ');
+  return `${title}${strasse ? ` – ${strasse}` : ''}${daten ? ` (${daten})` : ''}`;
 }
 
 function renderApartmentHtml({
@@ -63,8 +64,8 @@ function renderApartmentHtml({
         <div>
           <p><strong>Gesamte Monteurwohnung mit eigener Küche und eigenem Badezimmer (keine geteilten Bereiche).</strong></p>
           <div style="margin: 1rem 0;">
-            <p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${bedrooms}</span></p>
-            <p style="margin-bottom: 0.2rem;"><strong>Einzelbetten:</strong> <span>${beds}</span></p>
+            ${bedrooms ? `<p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${bedrooms}</span></p>` : ''}
+            ${beds ? `<p style="margin-bottom: 0.2rem;"><strong>Einzelbetten:</strong> <span>${beds}</span></p>` : ''}
           </div>
           <p style="margin-bottom: 0.5rem;"><strong>Ausstattung:</strong></p>
           <ul style="padding-left: 1.2rem; margin-bottom: 1.5rem;">

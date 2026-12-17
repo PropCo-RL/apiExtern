@@ -10,31 +10,6 @@ const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = requ
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
-const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
-
-const CITY_COORDS = {
-  'pforzheim': [48.8911, 8.7025],
-  'karlsruhe': [49.0069, 8.4037],
-  'stuttgart': [48.7758, 9.1829],
-  'mannheim': [49.4875, 8.4660],
-  'heilbronn': [49.1427, 9.2109],
-  'gera': [50.8811, 12.0833],
-  'goeppingen': [48.7042, 9.6521],
-  'kaiserslautern': [49.4401, 7.7491],
-  'calw': [48.7153, 8.7410],
-  'besigheim': [48.9984, 9.1415],
-  'badwildbad': [48.7503, 8.5511],
-  'renningen': [48.7656, 8.9348],
-  'reutlingen': [48.4914, 9.2043],
-  'hoesbach': [50.0033, 9.2056],
-  'muehlacker': [48.9482, 8.8410],
-  'moensheim': [48.8631, 8.8639],
-  'worms': [49.6353, 8.3598],
-  'ketsch': [49.3658, 8.5306],
-  'ladenburg': [49.4722, 8.6083],
-  'heimsheim': [48.8839, 8.8617],
-  'vaihingenanderenz': [48.9328, 8.9567]
-};
 
 let HEADER_HTML = "", FOOTER_HTML = "", FAVICON_HTML = "";
 // Kleines Bewertungs-Abzeichen (Elfsight, immer sichtbar – Inhaber 27.11.) für Stadt- und Wohnungsseiten
@@ -56,7 +31,7 @@ try {
 } catch (e) { console.warn("legal.html nicht gefunden."); }
 
 // === NEU: Einzelne Sektions-Dateien laden ===
-let FEATURE_GRID_HTML = "", REVIEWS_SECTION_HTML = "", MAP_SECTION_HTML = "";
+let FEATURE_GRID_HTML = "", REVIEWS_SECTION_HTML = "";
 
 try {
   FEATURE_GRID_HTML = fs.readFileSync(path.join(__dirname, 'home_s_ausstattung_mitSpezialCss.html'), 'utf8');
@@ -65,10 +40,6 @@ try {
 try {
   REVIEWS_SECTION_HTML = fs.readFileSync(path.join(__dirname, 'home_s_bewertungen_mitSpezialCss.html'), 'utf8');
 } catch (e) { console.warn("home_s_bewertungen_mitSpezialCss.html nicht gefunden."); }
-
-try {
-  MAP_SECTION_HTML = fs.readFileSync(path.join(__dirname, 'home_s_karte_mitSpezialCss.html'), 'utf8');
-} catch (e) { console.warn("home_s_karte_mitSpezialCss.html nicht gefunden."); }
 
 function optimizeImageUrl(url, width = 600) {
   if (!url) return 'https://via.placeholder.com/600x400?text=Bild+nicht+verf%C3%BCgbar';
@@ -144,17 +115,21 @@ function preisProPerson(apt, price) {
   return (cent / 100).toFixed(2).replace('.', ',');
 }
 
+const STADTSEITE_ZUERST = 12; // teilbar durch 2, 3 und 4 Spalten – keine einzelne Kachel in der letzten Zeile
+
 // Eine Wohnungskachel (Stadtseite und Startseite)
 function wohnungsKarteHtml(apt, info, ortName, index) {
   const title = apt.title || apt.Title || 'Monteurwohnung';
-  const bedrooms = apt.bedrooms || apt.Schlafzimmer || 1;
-  const beds = apt.beds || apt.Betten || 1;
+  const bedrooms = apt.bedrooms || apt.Schlafzimmer || '';
+  const beds = apt.beds || apt.Betten || '';
+  // ohne Angabe im Sheet keine Zeile (nicht raten) – wie auf der Wohnungsseite
+  const daten = [beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`, bedrooms && `${bedrooms} Zimmer`].filter(Boolean).join(' | ');
   const price = apt.pricePerNight || apt.Preis || '49';
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson
-    ? `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.1rem;">ab ${proPerson} € <small>pro Person/Nacht</small></p>
-            <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.8rem;">Ganze Wohnung ab ${price} € / Nacht</p>`
-    : `<p style="font-weight:bold; margin-top:auto; margin-bottom:0.8rem;">ab ${price} € <small>/ Nacht</small></p>`;
+    ? `<p class="l8-karte-preis">ab ${proPerson} € <small>pro Person/Nacht</small></p>
+            <p class="l8-karte-preis-klein">Ganze Wohnung ab ${price} € / Nacht</p>`
+    : `<p class="l8-karte-preis">ab ${price} € <small>/ Nacht</small></p>`;
   const cleanPath = (apt.Apartment || apt.apartmentPath || apt.apartment || '').toString().replace(/^\/+|\/+$/g, '').trim();
   const addressDisplay = apt.isAnonymous
     ? `${apt.city || ortName} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`
@@ -168,27 +143,25 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   return `
         <article class="apt-card">
           <img src="${firstImg}" alt="${title}" ${loadingAttr} onerror="this.onerror=null;this.src='https://via.placeholder.com/600x400?text=Bild+nicht+verf%C3%BCgbar';">
+          ${badgeHtml}
           <div class="apt-card-content">
-            <div>
-              ${badgeHtml}
-              <h4 style="margin-bottom:0.2rem;">${title}</h4>
-              <p style="font-size:0.8rem; color:var(--pico-muted-color); margin-bottom:0.5rem;">${addressDisplay}</p>
-            </div>
-            <p style="font-size:0.85rem; margin:0.5rem 0;">${beds} Betten | ${bedrooms} Zimmer</p>
+            <h4>${title}</h4>
+            <p class="l8-karte-adresse">${addressDisplay}</p>
+            ${daten ? `<p class="l8-karte-daten">${daten}</p>` : ''}
             ${preisHtml}
-            <a href="/${cleanPath}/" role="button" style="padding:0.5rem; font-size:0.9rem; text-align:center;">Details & Buchen</a>
+            <a href="/${cleanPath}/" role="button">Details & Buchen</a>
           </div>
         </article>
       `;
 }
 
-// Startseite: die ersten freien Wohnungen eines Standorts (Reihenfolge wie Stadtseite) als Kachelreihe
+// Startseite: die ersten 4 freien Wohnungen eines Standorts (Reihenfolge wie Stadtseite) – genau eine Zeile am Desktop
 function startseiteKachelnHtml(region, availMap) {
   if (!region) return '';
   const frei = region.list.filter(item => {
     const info = availMap[item.apt.internalTitle] || {};
     return info.isDirectlyAvailable || info.availableFromDate;
-  }).slice(0, 5);
+  }).slice(0, 4);
   if (frei.length === 0) return '';
   return `<div class="kachel-reihe">${frei.map(item => wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, region.name, 1)).join('')}</div>`;
 }
@@ -283,9 +256,9 @@ async function buildSite() {
       ? `${city} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse erhalten Sie automatisch nach der Buchung.</small>`
       : apt.displayAddress;
 
-    // Fallback auf 4 Schlafzimmer und 8 Betten
-    const bedrooms = apt.bedrooms || apt.Schlafzimmer || 4;
-    const beds = apt.beds || apt.Betten || 8;
+    // Ohne Angabe im Sheet leer lassen (nicht raten) – die Seite blendet die Zeile dann aus
+    const bedrooms = apt.bedrooms || apt.Schlafzimmer || '';
+    const beds = apt.beds || apt.Betten || '';
     const price = apt.pricePerNight || apt.Preis || '49';
     const description = apt.description || '';
     const aptCode = apt.code || cleanPath.replace(/^a\//, '');
@@ -321,7 +294,6 @@ async function buildSite() {
   // 2. REGIONEN-LANDINGPAGES GENERIEREN (Favicon-Stelle 2)
   const regionsMap = {};
   const alteAdressen = {};
-  const mapMarkers = [];
 
   apartments.forEach(apt => {
     const { regionList, rohNamen } = parseApartmentRegions(apt);
@@ -350,14 +322,6 @@ async function buildSite() {
     const regionDir = path.join(process.cwd(), regionKey);
     if (!fs.existsSync(regionDir)) fs.mkdirSync(regionDir, { recursive: true });
 
-    if (CITY_COORDS[regionKey]) {
-      mapMarkers.push({
-        name: regionData.name,
-        key: regionKey,
-        coords: CITY_COORDS[regionKey]
-      });
-    }
-
     regionData.list.sort((itemA, itemB) => {
       const aptA = itemA.apt;
       const aptB = itemB.apt;
@@ -384,6 +348,8 @@ async function buildSite() {
     regionData.list.forEach((item, index) => {
       cardsHtml += wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, regionData.name, index);
     });
+
+    const mehr = regionData.list.length - STADTSEITE_ZUERST; // Inhaber 17.12.: lange Stadtseiten (Pforzheim 34) kürzen, Rest per Knopf
 
     const cityHtmlContent = `<!DOCTYPE html>
 <html lang="de" data-theme="light">
@@ -413,7 +379,8 @@ async function buildSite() {
       </div>
       <a href="#angebot" role="button" class="outline" style="margin-top: 0.8rem;">Angebot anfordern</a>
     </div>
-    <div class="catalog-grid">${cardsHtml}</div>
+    <div class="catalog-grid${mehr > 0 ? ' l8-gekuerzt' : ''}" id="l8-wohnungen">${cardsHtml}</div>
+    ${mehr > 0 ? `<button type="button" class="outline l8-mehr" onclick="document.getElementById('l8-wohnungen').classList.remove('l8-gekuerzt'); this.remove();">Weitere ${mehr} Wohnungen anzeigen</button>` : ''}
     ${anfrageFormularHtml(staedte, regionData.name)}
   </main>
   ${FOOTER_HTML}
@@ -448,7 +415,7 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
-    <div style="text-align: center; margin-top: 1rem; margin-bottom: 2rem;">
+    <div class="l8-held" style="text-align: center; margin-top: 1rem; margin-bottom: 2rem;">
       <h1 class="l8-titel" style="font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem;"><span class="l8-nur-breit">Monteurunterkünfte &amp; </span>Monteurwohnungen</h1>
       <p style="color: var(--pico-muted-color); font-size: 1.15rem;">Voll ausgestattete Apartments für Firmen, Handwerker & Teams direkt buchen.</p>
     </div>
@@ -459,9 +426,7 @@ async function buildSite() {
 
     ${REVIEWS_SECTION_HTML}
 
-    ${MAP_SECTION_HTML}
-
-    <h3 style="margin-bottom: 1rem;">Standort auswählen:</h3>
+    <h2 style="font-size: 1.5rem; margin: 1rem 0 1.25rem;">Freie Wohnungen nach Standort</h2>
     <div class="clusters-container">
       ${homepageClustersHtml}
     </div>
@@ -474,56 +439,7 @@ async function buildSite() {
         lucide.createIcons();
       }
     });
-
-    function initMap() {
-      const markersData = ${JSON.stringify(mapMarkers)};
-      const mapContainer = document.getElementById("map") || document.getElementById("overview-map");
-      if (!mapContainer) return;
-
-      const map = new google.maps.Map(mapContainer, {
-        zoom: 8,
-        center: { lat: 48.95, lng: 8.70 },
-        styles: [
-          { "featureType": "administrative", "elementType": "labels.text.fill", "stylers": [{ "color": "#444444" }] },
-          { "featureType": "landscape", "elementType": "all", "stylers": [{ "color": "#f2f2f2" }] },
-          { "featureType": "poi", "elementType": "all", "stylers": [{ "visibility": "off" }] },
-          { "featureType": "road", "elementType": "all", "stylers": [{ "saturation": -100 }, { "lightness": 45 }] },
-          { "featureType": "water", "elementType": "all", "stylers": [{ "color": "#cbd5e1" }, { "visibility": "on" }] }
-        ]
-      });
-
-      const bounds = new google.maps.LatLngBounds();
-      let validMarkers = 0;
-      markersData.forEach(m => {
-        if (!m.coords || !m.coords[0]) return;
-        const pos = { lat: m.coords[0], lng: m.coords[1] };
-        
-        if (pos.lat < 47 || pos.lat > 55 || pos.lng < 5 || pos.lng > 15) return;
-
-        const marker = new google.maps.Marker({
-          position: pos,
-          map: map,
-          title: m.name
-        });
-
-        const infoWindow = new google.maps.InfoWindow({
-          content: '<strong>' + m.name + '</strong><br><a href="/' + m.key + '/">Wohnungen sehen →</a>'
-        });
-
-        marker.addListener("click", () => {
-          infoWindow.open(map, marker);
-        });
-
-        bounds.extend(pos);
-        validMarkers++;
-      });
-
-      if (validMarkers > 0) {
-        map.fitBounds(bounds);
-      }
-    }
   </script>
-  <script src="https://maps.googleapis.com/maps/api/js?key=${MAPS_API_KEY}&callback=initMap" async defer></script>
 </body>
 </html>`;
 

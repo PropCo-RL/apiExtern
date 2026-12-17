@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
-const { startseiteOrteHtml } = require('./startseite_orte');
+const { startseiteOrteHtml, startseiteFussOrteHtml } = require('./startseite_orte');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
@@ -161,7 +161,7 @@ function startseiteKachelnHtml(region, availMap) {
   const frei = region.list.filter(item => {
     const info = availMap[item.apt.internalTitle] || {};
     return info.isDirectlyAvailable || info.availableFromDate;
-  }).slice(0, 4);
+  }).slice(0, region.max || 4); // zusammengelegte Region: bis 8 zum Wischen, ab Tablet zeigt das CSS die ersten 4
   if (frei.length === 0) return '';
   return `<div class="kachel-reihe">${frei.map(item => wohnungsKarteHtml(item.apt, availMap[item.apt.internalTitle] || {}, region.name, 1)).join('')}</div>`;
 }
@@ -237,6 +237,7 @@ async function buildSite() {
   const kiEintraege = []; // -> /llms.txt
   // Nur auf eine Stadtseite verlinken, die es auch gibt (Stadtseiten entstehen aus regions bzw. city)
   const stadtSeiten = new Set(apartments.flatMap(a => parseApartmentRegions(a).regionList.map(stadtSchluessel)).filter(Boolean));
+  FOOTER_HTML = FOOTER_HTML.replace('<!-- L8_ORTE -->', startseiteFussOrteHtml(stadtSeiten));
 
   // 1. APARTMENT-DETAILSEITEN GENERIEREN (/a/...) (Favicon-Stelle 1)
   apartments.forEach(apt => {

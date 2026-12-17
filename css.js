@@ -5,7 +5,6 @@ const SHARED_CSS = `
     }
 
     body { 
-      padding-bottom: 70px; 
       margin: 0 !important;
       padding-left: 0 !important;
       padding-right: 0 !important;
@@ -28,7 +27,7 @@ const SHARED_CSS = `
       padding-right: 15px !important;
       margin: 0 auto !important;
       padding-top: 1.5rem !important;
-      padding-bottom: 2rem !important;
+      padding-bottom: 0.5rem !important;
     }
 
     /* GRUNDTON (Inhaber 17.12.): heller Hintergrund, weiße Karten – alles über Pico-Variablen */
@@ -92,6 +91,19 @@ const SHARED_CSS = `
     .kachel-reihe .apt-card { scroll-snap-align: start; }
     @media (min-width: 768px) { .kachel-reihe { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); overflow-x: visible; } }
     @media (min-width: 992px) { .kachel-reihe { grid-template-columns: repeat(4, 1fr); } }
+
+    @media (min-width: 768px) { .kachel-reihe .apt-card:nth-child(n+5) { display: none; } }
+    .clusters-container .cluster-card:last-child { margin-bottom: 0.5rem; }
+    .l8-ort-namen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
+    .l8-ort-trenner { color: var(--pico-muted-color); font-weight: 700; }
+
+    /* FOOTER (Inhaber 17.12.): kompakt, Orte als eine Zeile, Kontakt und Rechtliches nebeneinander */
+    .l8-fuss { max-width: 1200px; padding-left: 15px !important; padding-right: 15px !important; margin-top: 1rem; border-top: 1px solid var(--pico-border-color); padding-top: 1.1rem !important; padding-bottom: 1.1rem !important; font-size: 0.85rem; }
+    .l8-fuss a { color: inherit; }
+    .l8-fuss-orte { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-bottom: 0.9rem; }
+    .l8-fuss-orte strong { flex-basis: 100%; }
+    .l8-fuss-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .l8-fuss-spalten > div { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start; }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }
     .cluster-main-link:hover { color: var(--pico-primary); }

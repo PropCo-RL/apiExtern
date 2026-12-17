@@ -15,6 +15,12 @@ const SHARED_CSS = `
 
     /* STARTSEITE OBEN: eine Überschrift, Bewertung direkt darunter */
     .l8-held { text-align: center; margin: 1rem 0 1.25rem; }
+    .l8-oben[style] { background-size: cover; background-position: center bottom; border-radius: 16px; padding: 1.6rem 1rem 6rem; margin-top: 0.5rem; }
+    .l8-oben[style] .l8-held { margin: 0 0 1rem; }
+    .l8-oben[style] #angebot { margin: 0; }
+    @media (max-width: 767px) { .l8-oben[style] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); border-radius: 0; padding: 1.4rem 12px 5rem; } }
+    .l8-oben[style] .l8-titel { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45); }
+    .l8-oben[style] .l8-elfsight { display: inline-block; background: #fff; border-radius: 999px; padding: 0.15rem 0.8rem; }
     .l8-titel { font-size: clamp(1.55rem, 6.2vw, 2.2rem); font-weight: 700; margin-bottom: 0.4rem; text-wrap: balance; }
     .l8-held .l8-elfsight { margin: 0 !important; min-height: 1.6rem; }
     a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }

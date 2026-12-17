@@ -40,6 +40,7 @@ function anfrageCss() {
     .l8-anfrage-raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.9rem 0.8rem; align-items: end; }
     .l8-anfrage-raster > * { grid-column: span 12; min-width: 0; }
     .l8-f-von, .l8-f-bis { grid-column: span 6; } .l8-f-pers { grid-column: span 4; } .l8-f-kontakt { grid-column: span 8; }
+    #angebot input::placeholder { color: #9aa3b2; opacity: 1; }
     #angebot label { margin-bottom: 0.25rem; font-size: 0.9rem; font-weight: 600; }
     #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0; }
     .l8-anfrage-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
@@ -142,11 +143,14 @@ function anfrageSkript() {
     if (iso.test(von) && iso.test(bis) && bis > von) document.getElementById('anfrage-bis').value = bis;
     if (Number.isInteger(personen) && personen >= 1 && personen <= 50) document.getElementById('anfrage-personen').value = String(personen);
   }
-  // Fester Knopf am Handy (Inhaber 17.12.): erscheint erst, wenn das Formular aus dem Bild ist
+  // Fester Knopf am Handy (Inhaber 17.12./18.12.): erst nach etwas Scrollen und nur, wenn das Formular aus dem Bild ist
   function l8ZeigeFestenKnopf() {
     const knopf = document.getElementById('l8-fest'), formular = document.getElementById('angebot');
     if (!knopf || !formular || !window.IntersectionObserver) return;
-    new IntersectionObserver(e => { knopf.hidden = e[0].isIntersecting; }).observe(formular);
+    let formularSichtbar = false;
+    const pruefe = () => { knopf.hidden = formularSichtbar || !(window.scrollY > 500); };
+    new IntersectionObserver(e => { formularSichtbar = e[0].isIntersecting; pruefe(); }).observe(formular);
+    window.addEventListener('scroll', pruefe, { passive: true });
   }
   l8BelegeAusLink();
   l8BelegeDatumVor();

@@ -529,4 +529,8 @@ export function web_alltag_pruefe_regionen(start, impressum, liste = fehler) {
   if (/padding-bottom: 70px/.test(start)) liste.push('Seite: fester Leerraum (70px) unter dem Footer ist noch da.');
   if (!/<a href="#angebot" id="l8-fest"[^>]*hidden[^>]*>Angebot anfordern<\/a>/.test(start)) liste.push('Startseite: fester Knopf „Angebot anfordern“ (Handy) fehlt.');
   if (/id="l8-fest"/.test(impressum)) liste.push('Impressum: fester Knopf ohne Formular auf der Seite.');
+  // Inhaber 17.12.: Gera, Kaiserslautern, Aschaffenburg ohne Vorschau – nur Knopf unter „Weitere Orte“, im Footer bleiben sie
+  const weitere = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Weitere Orte<')) || '';
+  if (/cluster-main-link">Gera</.test(start) || start.includes('Gagarinstraße')) liste.push('Startseite: Gera hat noch einen Block mit Wohnungskarten.');
+  if (!/href="\/gera\/" class="sub-region-btn">Gera</.test(weitere)) liste.push('Startseite: Knopf „Gera“ fehlt unter „Weitere Orte“.');
 }

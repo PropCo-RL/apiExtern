@@ -70,7 +70,7 @@ export const WEB_ALLTAG_WOHNUNGEN = [
     internalTitle: `GE${i + 1}`, displayAddress: `Gagarinstraße ${i + 1}, 07545 Gera`, images: FOTOS.slice(0, 2), pricePerNight: 49, beds: i === 0 ? 1 : 4, bedrooms: i === 0 ? 1 : 2 })),
   // Heilbronn: 5 freie Wohnungen – die Startseite zeigt davon 4 (Gera hat seit 17.12. keine Vorschau mehr)
   ...Array.from({ length: 5 }, (_, i) => ({ Apartment: `a/hn${i + 1}`, title: 'Monteurwohnung Heilbronn', city: 'Heilbronn', regions: '(Heilbronn)',
-    internalTitle: `HN${i + 1}`, displayAddress: `Neckarweg ${i + 1}, 74072 Heilbronn`, images: FOTOS.slice(0, 2), pricePerNight: 59, beds: 4, bedrooms: 2 })),
+    internalTitle: `HN${i + 1}`, displayAddress: `Neckarweg ${i + 1}, 74072 Heilbronn`, images: FOTOS.slice(0, 2), pricePerNight: 59, beds: 4, bedrooms: i === 4 ? '2.5' : 2 })),
   // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
@@ -477,7 +477,12 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   const lies = (d) => fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8');
   const start = lies('.'), gera = lies('gera'), ohne = lies('a/mu1'), einBett = lies('a/gera1');
   const zahl = (html, muster) => (html.match(muster) || []).length;
-  if (zahl(start, /class="l8-vorteil"/g) !== 5) liste.push(`Startseite: ${zahl(start, /class="l8-vorteil"/g)} Vorteile (erwartet 5 kurze Fakten in einer Zeile).`);
+  if (zahl(start, /class="l8-vorteil"/g) !== 6) liste.push(`Startseite: ${zahl(start, /class="l8-vorteil"/g)} Vorteile (erwartet 6 kurze Fakten).`);
+  // Inhaber 17.12.: Vertrauen ohne Firmennamen (Lexware: über 1.300 Firmen seit 07/2020)
+  if (!/Über 1\.300 Firmen seit 2020/.test(start)) liste.push('Startseite: Vertrauens-Fakt „Über 1.300 Firmen seit 2020“ fehlt.');
+  // Sheet schreibt halbe Zimmer mit Punkt – die Seite zeigt deutsches Komma
+  const heilbronn = lies('heilbronn');
+  if (/2\.5 Zimmer/.test(heilbronn) || !/2,5 Zimmer/.test(heilbronn)) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
@@ -529,7 +534,11 @@ export function web_alltag_pruefe_regionen(start, impressum, liste = fehler) {
   if (!/class="container l8-fuss"/.test(fuss) || /margin-top: 2rem/.test(fuss)) liste.push('Footer: nicht im kompakten Stil (l8-fuss).');
   ['/stuttgart/', '/pforzheim/', '/gera/'].filter(o => !fuss.includes(`href="${o}"`)).forEach(o => liste.push(`Footer: Ort ${o} fehlt.`));
   if (fuss.includes('href="/karlsruhe/"') || /L8_ORTE/.test(fuss)) liste.push('Footer: Link auf eine Stadtseite, die es nicht gibt (Karlsruhe in den Testdaten).');
-  if (!/Impressum/.test(fuss) || !/Cookie-Einstellungen/.test(fuss) || !/wa\.me\/4917684801295/.test(fuss)) liste.push('Footer: Kontakt oder Rechtliches fehlt.');
+  if (!/Impressum/.test(fuss) || !/>Cookies</.test(fuss) || !/wa\.me\/4917684801295/.test(fuss)) liste.push('Footer: Kontakt oder Rechtliches fehlt.');
+  // Inhaber 17.12.: Orte im Footer alphabetisch, Rechtliches in einer Zeile mit „Cookies“
+  const fussOrte = [...((fuss.match(/l8-fuss-orte[\s\S]*?<\/div>/) || [''])[0]).matchAll(/<a href="\/[a-z0-9]+\/">([^<]+)<\/a>/g)].map(m => m[1]);
+  if (fussOrte.join() !== [...fussOrte].sort((a, b) => a.localeCompare(b, 'de')).join()) liste.push(`Footer: Orte nicht alphabetisch (${fussOrte.join(', ')}).`);
+  if (!/AGB<\/a> · <a [^>]*>Cookies<\/a><\/span>/.test(fuss) || /Cookie-Einstellungen/.test(fuss)) liste.push('Footer: „Cookies“ nicht in der Zeile Impressum · Datenschutz · AGB.');
   if (/padding-bottom: 70px/.test(start)) liste.push('Seite: fester Leerraum (70px) unter dem Footer ist noch da.');
   if (!/<a href="#angebot" id="l8-fest"[^>]*hidden[^>]*>Angebot anfordern<\/a>/.test(start)) liste.push('Startseite: fester Knopf „Angebot anfordern“ (Handy) fehlt.');
   if (/id="l8-fest"/.test(impressum)) liste.push('Impressum: fester Knopf ohne Formular auf der Seite.');

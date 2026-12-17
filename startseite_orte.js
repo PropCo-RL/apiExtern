@@ -72,7 +72,9 @@ function startseiteOrtBlockHtml(schluessel, regionsMap, kachelnHtml, knoepfeHtml
 // Footer: Links nur auf große Orte, deren Stadtseite es gibt
 function startseiteFussOrteHtml(stadtSeiten) {
   return GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).concat(FUSS_WEITERE).filter(k => stadtSeiten.has(k))
-    .map(k => `<a href="/${k}/">${startseiteKurzName(k[0].toUpperCase() + k.slice(1)).replace(/amrhein$/, '')}</a>`).join(' ');
+    .map(k => [k, startseiteKurzName(k[0].toUpperCase() + k.slice(1)).replace(/amrhein$/, '')])
+    .sort((a, b) => a[1].localeCompare(b[1], 'de')) // Inhaber 17.12.: alphabetisch
+    .map(([k, name]) => `<a href="/${k}/">${name}</a>`).join(' ');
 }
 
 function startseiteWeitereHtml(schluessel, regionsMap) {

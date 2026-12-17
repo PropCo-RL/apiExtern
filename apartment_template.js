@@ -64,7 +64,7 @@ function renderApartmentHtml({
         <div>
           <p><strong>Gesamte Monteurwohnung mit eigener Küche und eigenem Badezimmer (keine geteilten Bereiche).</strong></p>
           <div style="margin: 1rem 0;">
-            ${bedrooms ? `<p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${bedrooms}</span></p>` : ''}
+            ${bedrooms ? `<p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${String(bedrooms).replace('.', ',')}</span></p>` : ''}
             ${beds ? `<p style="margin-bottom: 0.2rem;"><strong>Einzelbetten:</strong> <span>${beds}</span></p>` : ''}
           </div>
           <p style="margin-bottom: 0.5rem;"><strong>Ausstattung:</strong></p>

@@ -5,7 +5,7 @@
 //  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf den Cent aufgerundet) und den Wohnungspreis.
 //  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
 //  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
-//  5. Startseite: je Standort Überschrift „📍 Pforzheim“, darunter die freien Wohnungen als Kacheln
+//  5. Startseite: je Standort Überschrift „Pforzheim“, darunter die freien Wohnungen als Kacheln
 //     (Reihenfolge wie Stadtseite, belegte nicht) und „Alle Wohnungen in Pforzheim anzeigen“.
 //  6. Startseite zeigt nur große Orte als Block (Reihenfolge Stuttgart, Sindelfingen, Pforzheim …);
 //     kleine Orte als Knopf unter dem nächsten großen Ort (Böblingen unter Sindelfingen, Mühlacker unter Pforzheim),
@@ -34,6 +34,10 @@
 //     4 Wohnungskacheln – keine einzelne Kachel in neuer Zeile; Stadtseite Gera (14 Wohnungen) zeigt 12, Rest per Knopf;
 //     Cookie-Hinweis mit gleich gut lesbaren Knöpfen; „1 Bett“ statt „1 Betten“; ohne Zimmer/Betten im Sheet keine geratenen
 //     Werte auf der Wohnungsseite; kein Google-Maps-Skript (Karte bleibt weg); Nummer im Kopf mit WhatsApp-Zeichen.
+// 14. Oben straffen (Inhaber 17.12., Handy-Screenshot: „zu viel Text ganz oben“, doppelte Überschrift, rote Stecknadel):
+//     Startseite hat EINE Überschrift mit Bewertung darunter, das Formular dort ohne eigene Überschrift/Erklärtext, nur „Unverbindlich & kostenlos“;
+//     Stadtseite behält die Formular-Überschrift (steht unten, Sprungziel); keine Stecknadel-Symbole; Vorteile als 5 kurze Fakten;
+//     Adressen am iPhone nicht mehr als gepunkteter Link; kein Symbol-Skript von unpkg mehr.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -125,7 +129,7 @@ export function web_alltag_baue(ziel) {
 // 3. ALLTAGSFALL STANDORTE: eine Schreibweise je Ort
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
-  const knoepfe = [...startseite.matchAll(/class="sub-region-btn">📍 ([^<]+)</g)].map(m => m[1].trim());
+  const knoepfe = [...startseite.matchAll(/class="sub-region-btn">([^<]+)</g)].map(m => m[1].trim());
   if (knoepfe.some(k => /Muehlacker|Oeschel|Boeblingen/.test(k))) liste.push(`Startseite zeigt noch Ersatz-Schreibweise: ${knoepfe.join(', ')}`);
   if (!knoepfe.includes('Mühlacker')) liste.push(`Standort-Knopf „Mühlacker“ fehlt: ${knoepfe.join(', ')}`);
   ['Niefern', 'Teubingen'].filter(k => knoepfe.includes(k)).forEach(k => liste.push(`Standort-Knopf „${k}“ sollte unter dem richtigen Ort laufen.`));
@@ -157,8 +161,8 @@ export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
 // 5. ALLTAGSFALL STARTSEITE: freie Wohnungen als Kacheln je Standort
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_kacheln(startseite, liste = fehler) {
-  const block = startseite.split('class="cluster-card"').find(b => b.includes('cluster-main-link">📍 Pforzheim<'));
-  if (!block) return liste.push('Startseite: Standort mit Überschrift „📍 Pforzheim“ fehlt.');
+  const block = startseite.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Pforzheim<'));
+  if (!block) return liste.push('Startseite: Standort mit Überschrift „Pforzheim“ fehlt.');
   const kf6 = block.indexOf('Bertholdstraße 19'), cs3 = block.indexOf('Calwer Straße 112');
   if (kf6 < 0 || cs3 < 0) liste.push('Startseite Pforzheim: Kacheln der freien Wohnungen KF6/CS3 fehlen.');
   if (kf6 > cs3) liste.push('Startseite Pforzheim: Reihenfolge nicht wie Stadtseite (sofort frei zuerst).');
@@ -190,12 +194,12 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
 // 6. ALLTAGSFALL STARTSEITE: große Orte als Block, kleine als Knopf darunter
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_grosse_orte(startseite, liste = fehler) {
-  const bloecke = [...startseite.matchAll(/cluster-main-link">📍 ([^<]+)</g)].map(m => m[1].trim());
+  const bloecke = [...startseite.matchAll(/cluster-main-link">([^<]+)</g)].map(m => m[1].trim());
   if (bloecke.slice(0, 3).join(',') !== 'Stuttgart,Sindelfingen,Pforzheim') liste.push(`Startseite: Reihenfolge der großen Orte falsch: ${bloecke.join(', ')}`);
   ['Mühlacker', 'Böblingen', 'Birkenfeld'].filter(o => bloecke.includes(o)).forEach(o => liste.push(`Startseite: kleiner Ort „${o}“ als eigener Block.`));
   const knoepfe = (ort) => {
-    const block = startseite.split('class="cluster-card"').find(b => b.includes(`cluster-main-link">📍 ${ort}<`)) || '';
-    return [...block.matchAll(/class="sub-region-btn">📍 ([^<]+)</g)].map(m => m[1].trim());
+    const block = startseite.split('class="cluster-card"').find(b => b.includes(`cluster-main-link">${ort}<`)) || '';
+    return [...block.matchAll(/class="sub-region-btn">([^<]+)</g)].map(m => m[1].trim());
   };
   if (!knoepfe('Sindelfingen').includes('Böblingen')) liste.push('Startseite: „Böblingen“ fehlt unter Sindelfingen.');
   ['Mühlacker', 'Birkenfeld', 'Niefern-Öschelbronn'].filter(o => !knoepfe('Pforzheim').includes(o)).forEach(o => liste.push(`Startseite: „${o}“ fehlt unter Pforzheim.`));
@@ -469,9 +473,10 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   const lies = (d) => fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8');
   const start = lies('.'), gera = lies('gera'), ohne = lies('a/mu1'), einBett = lies('a/gera1');
   const zahl = (html, muster) => (html.match(muster) || []).length;
-  if (zahl(start, /class="feature-box"/g) !== 5) liste.push(`Startseite: ${zahl(start, /class="feature-box"/g)} Vorteil-Kacheln (erwartet 5 in einer Zeile).`);
-  if (!/WLAN (&amp;|&) Waschmaschine/.test(start)) liste.push('Startseite: Kachel „WLAN & Waschmaschine“ fehlt.');
-  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">📍 Gera<')) || '';
+  if (zahl(start, /class="l8-vorteil"/g) !== 5) liste.push(`Startseite: ${zahl(start, /class="l8-vorteil"/g)} Vorteile (erwartet 5 kurze Fakten in einer Zeile).`);
+  if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
+  web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
+  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Gera<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Gera: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
   if (zahl(gera, /class="apt-card"/g) !== 14) liste.push('Stadtseite Gera: nicht alle 14 Wohnungen im Seiteninhalt.');
@@ -487,4 +492,22 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/Google Analytics/.test(banner) || !/Google Ads/.test(banner)) liste.push('Cookie-Hinweis nennt Google Analytics/Google Ads nicht mehr.');
   const kopf = (start.match(/<header[\s\S]*?<\/header>/) || [''])[0];
   if (!/<svg/.test(kopf) || !/wa\.me\/4917684801295/.test(kopf)) liste.push('Kopf: WhatsApp-Zeichen an der Nummer fehlt.');
+}
+
+// -----------------------------------------------------------------
+// 14. ALLTAGSFALL OBEN STRAFFEN: eine Überschrift, Formular ohne Doppelung, keine Stecknadeln
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
+  const held = (start.match(/<div class="l8-held"[\s\S]*?<section id="angebot"/) || [''])[0];
+  if (!/<h1[^>]*>Monteurwohnungen für Firmen (&amp;|&) Teams<\/h1>/.test(held)) liste.push('Startseite: Überschrift „Monteurwohnungen für Firmen & Teams“ fehlt.');
+  if (/<p/.test(held.replace(/<p[^>]*class="l8-held-bewertung"/, ''))) liste.push('Startseite: zusätzlicher Text unter der Überschrift (nur Bewertung erlaubt).');
+  if (!/elfsight-app-/.test(held)) liste.push('Startseite: Bewertung direkt unter der Überschrift fehlt.');
+  const formular = (html) => (html.match(/<section id="angebot"[\s\S]*?<\/section>/) || [''])[0];
+  if (/<h3|l8-anfrage-unter|wir melden uns schnell/.test(formular(start))) liste.push('Startseite: Formular hat noch eigene Überschrift oder Erklärtext.');
+  if (!/aria-label="Angebot anfordern"/.test(formular(start))) liste.push('Startseite: Formular ohne Namen für Vorleseprogramme.');
+  if (!/<h3>Angebot anfordern<\/h3>/.test(formular(stadt))) liste.push('Stadtseite: Formular-Überschrift „Angebot anfordern“ fehlt (Sprungziel unten).');
+  [start, stadt].forEach((html, i) => { if (!/Unverbindlich (&amp;|&) kostenlos/.test(formular(html))) liste.push(`${i ? 'Stadtseite' : 'Startseite'}: Hinweis „Unverbindlich & kostenlos“ am Knopf fehlt.`); });
+  if (/📍/.test(start) || /📍/.test(stadt)) liste.push('Stecknadel-Symbol 📍 noch auf Start- oder Stadtseite.');
+  if (!/name="format-detection" content="[^"]*address=no/.test(start) || !/name="format-detection"/.test(stadt)) liste.push('Adressen werden am iPhone weiter als Link erkannt (format-detection fehlt).');
+  if (/unpkg\.com/.test(start)) liste.push('Startseite lädt noch das Symbol-Skript von unpkg.');
 }

@@ -30,6 +30,10 @@
 //     und ab 17.12., nie Straße) und schickt eine Anfrage (keine Buchung) an /ki-anfrage – beschrieben in /openapi.json und llms.txt.
 //     Kann der Assistent nichts senden, gibt er dem Kunden einen Link mit Zeitraum und Personen (Kundentest 09.12.: Pforzheim,
 //     15.–20.12.2026, 4 Personen); das Formular ist dann vorausgefüllt, der Kunde trägt nur noch den Kontakt ein.
+// 13. Design (Inhaber 17.12., Screenshots live): Startseite 5 Vorteil-Kacheln (WLAN + Waschmaschine zusammen) und je Ort höchstens
+//     4 Wohnungskacheln – keine einzelne Kachel in neuer Zeile; Stadtseite Gera (11 Wohnungen) zeigt 9, Rest per Knopf;
+//     Cookie-Hinweis mit gleich gut lesbaren Knöpfen; „1 Bett“ statt „1 Betten“; ohne Zimmer/Betten im Sheet keine geratenen
+//     Werte auf der Wohnungsseite; kein Google-Maps-Skript (Karte bleibt weg); Nummer im Kopf mit WhatsApp-Zeichen.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -55,12 +59,16 @@ export const WEB_ALLTAG_WOHNUNGEN = [
     internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 },
   { Apartment: 'a/st1', title: 'Monteurwohnung Stuttgart', city: 'Stuttgart', regions: '(Stuttgart), Sindelfingen, Böblingen',
     internalTitle: 'ST1', displayAddress: 'Testweg 5, 70173 Stuttgart', images: FOTOS.slice(3), pricePerNight: 99, beds: 6, bedrooms: 3 },
+  // Gera: 11 Wohnungen (wie live über 9 je Stadt), eine mit nur einem Bett
+  ...Array.from({ length: 11 }, (_, i) => ({ Apartment: `a/gera${i + 1}`, title: 'Monteurwohnung Gera', city: 'Gera', regions: '(Gera)',
+    internalTitle: `GE${i + 1}`, displayAddress: `Gagarinstraße ${i + 1}, 07545 Gera`, images: FOTOS.slice(0, 2), pricePerNight: 49, beds: i === 10 ? 1 : 4, bedrooms: i === 10 ? 1 : 2 })),
   // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
 export const WEB_ALLTAG_CAL = [['KF6', '01.12.2026', '17.12.2026'], ['kf6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
-export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true } };
+export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
+  ...Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])) };
 
 // -----------------------------------------------------------------
 // 1. ORCHESTRATOR
@@ -80,6 +88,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ki(ziel);
+  web_alltag_pruefe_design(ziel);
   await web_alltag_pruefe_ki_schnittstelle(ziel);
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
@@ -451,4 +460,29 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   if (vor.von !== '2026-12-15' || vor.bis !== '2026-12-20' || vor.personen !== 4) liste.push(`Formular: Link mit Zeitraum/Personen füllt nicht vor (${JSON.stringify(vor)}).`);
   const kaputt = (await web_alltag_sende_formular(stadtseite, { adresszusatz: '?von=<script>&bis=morgen&personen=999' }, 201)).gesendet[0]?.inhalt || {};
   if (kaputt.von !== '2026-12-01' || kaputt.bis !== '2026-12-17' || kaputt.personen !== 2) liste.push(`Formular: kaputte Link-Angaben übernommen (${JSON.stringify(kaputt)}).`);
+}
+
+// -----------------------------------------------------------------
+// 13. ALLTAGSFALL DESIGN: keine einzelne Kachel in neuer Zeile, kurze Stadtseite, lesbarer Cookie-Hinweis, nichts geraten
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_design(ziel, liste = fehler) {
+  const lies = (d) => fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8');
+  const start = lies('.'), gera = lies('gera'), ohne = lies('a/mu1'), einBett = lies('a/gera11');
+  const zahl = (html, muster) => (html.match(muster) || []).length;
+  if (zahl(start, /class="feature-box"/g) !== 5) liste.push(`Startseite: ${zahl(start, /class="feature-box"/g)} Vorteil-Kacheln (erwartet 5 in einer Zeile).`);
+  if (!/WLAN (&amp;|&) Waschmaschine/.test(start)) liste.push('Startseite: Kachel „WLAN & Waschmaschine“ fehlt.');
+  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">📍 Gera<')) || '';
+  if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Gera: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
+  if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
+  if (zahl(gera, /class="apt-card"/g) !== 11) liste.push('Stadtseite Gera: nicht alle 11 Wohnungen im Seiteninhalt.');
+  if (!/class="catalog-grid l8-gekuerzt"/.test(gera) || !/Weitere 2 Wohnungen anzeigen/.test(gera)) liste.push('Stadtseite Gera: Kürzung auf 9 mit Knopf „Weitere 2 Wohnungen anzeigen“ fehlt.');
+  if (/l8-gekuerzt/.test(lies('pforzheim'))) liste.push('Stadtseite Pforzheim (unter 10 Wohnungen) darf nicht gekürzt sein.');
+  if (/1 Betten/.test(gera) || !/1 Bett \|/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/·/g, '|'))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
+  if (/Einzelbetten:<\/strong> <span>1</.test(einBett) === false) liste.push('Wohnungsseite gera11: Bettenzahl 1 fehlt.');
+  if (/Schlafzimmer:|Einzelbetten:|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];
+  if (!/l8-cookie-nein/.test(banner) || !/l8-cookie-ja/.test(banner) || /secondary outline/.test(banner)) liste.push('Cookie-Hinweis: Knöpfe „Ablehnen“/„Akzeptieren“ nicht im lesbaren Stil.');
+  if (!/Google Analytics/.test(banner) || !/Google Ads/.test(banner)) liste.push('Cookie-Hinweis nennt Google Analytics/Google Ads nicht mehr.');
+  const kopf = (start.match(/<header[\s\S]*?<\/header>/) || [''])[0];
+  if (!/<svg/.test(kopf) || !/wa\.me\/4917684801295/.test(kopf)) liste.push('Kopf: WhatsApp-Zeichen an der Nummer fehlt.');
 }

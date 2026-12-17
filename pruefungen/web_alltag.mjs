@@ -31,6 +31,8 @@
 //     Kann der Assistent nichts senden, gibt er dem Kunden einen Link mit Zeitraum und Personen (Kundentest 09.12.: Pforzheim,
 //     15.–20.12.2026, 4 Personen); das Formular ist dann vorausgefüllt, der Kunde trägt nur noch den Kontakt ein.
 // 13. Design (Inhaber 17.12., Screenshots live): Startseite 5 Vorteil-Kacheln (WLAN + Waschmaschine zusammen) und je Ort höchstens
+// 15. Regionen zusammengelegt (ein Block „Stuttgart · Sindelfingen“, jede Wohnung einmal), Footer kompakt mit vorhandenen Orten,
+//     fester Knopf „Angebot anfordern“ am Handy nur auf Seiten mit Formular.
 //     4 Wohnungskacheln – keine einzelne Kachel in neuer Zeile; Stadtseite Gera (14 Wohnungen) zeigt 12, Rest per Knopf;
 //     Cookie-Hinweis mit gleich gut lesbaren Knöpfen; „1 Bett“ statt „1 Betten“; ohne Zimmer/Betten im Sheet keine geratenen
 //     Werte auf der Wohnungsseite; kein Google-Maps-Skript (Karte bleibt weg); Nummer im Kopf mit WhatsApp-Zeichen.
@@ -474,6 +476,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (zahl(start, /class="l8-vorteil"/g) !== 5) liste.push(`Startseite: ${zahl(start, /class="l8-vorteil"/g)} Vorteile (erwartet 5 kurze Fakten in einer Zeile).`);
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
+  web_alltag_pruefe_regionen(start, lies('impressum'), liste);
   const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Gera<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Gera: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
@@ -508,4 +511,22 @@ export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
   if (/📍/.test(start) || /📍/.test(stadt)) liste.push('Stecknadel-Symbol 📍 noch auf Start- oder Stadtseite.');
   if (!/name="format-detection" content="[^"]*address=no/.test(start) || !/name="format-detection"/.test(stadt)) liste.push('Adressen werden am iPhone weiter als Link erkannt (format-detection fehlt).');
   if (/unpkg\.com/.test(start)) liste.push('Startseite lädt noch das Symbol-Skript von unpkg.');
+}
+
+// -----------------------------------------------------------------
+// 15. ALLTAGSFALL REGIONEN + FOOTER: Nachbarstädte ein Block, Footer ohne Leerraum, fester Knopf am Handy
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_regionen(start, impressum, liste = fehler) {
+  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Stuttgart<')) || '';
+  if (!/href="\/sindelfingen\/" class="cluster-main-link">Sindelfingen</.test(block)) liste.push('Startseite: Stuttgart und Sindelfingen stehen nicht in einem Block.');
+  if (start.split('Testweg 5').length !== 2) liste.push('Startseite: Wohnung ST1 erscheint nicht genau einmal (Region zusammengelegt).');
+  if (!block.includes('class="sub-region-btn">Böblingen<')) liste.push('Startseite: „Böblingen“ fehlt im Block Stuttgart · Sindelfingen.');
+  const fuss = (start.match(/<footer[\s\S]*?<\/footer>/) || [''])[0];
+  if (!/class="container l8-fuss"/.test(fuss) || /margin-top: 2rem/.test(fuss)) liste.push('Footer: nicht im kompakten Stil (l8-fuss).');
+  ['/stuttgart/', '/pforzheim/', '/gera/'].filter(o => !fuss.includes(`href="${o}"`)).forEach(o => liste.push(`Footer: Ort ${o} fehlt.`));
+  if (fuss.includes('href="/karlsruhe/"') || /L8_ORTE/.test(fuss)) liste.push('Footer: Link auf eine Stadtseite, die es nicht gibt (Karlsruhe in den Testdaten).');
+  if (!/Impressum/.test(fuss) || !/Cookie-Einstellungen/.test(fuss) || !/wa\.me\/4917684801295/.test(fuss)) liste.push('Footer: Kontakt oder Rechtliches fehlt.');
+  if (/padding-bottom: 70px/.test(start)) liste.push('Seite: fester Leerraum (70px) unter dem Footer ist noch da.');
+  if (!/<a href="#angebot" id="l8-fest"[^>]*hidden[^>]*>Angebot anfordern<\/a>/.test(start)) liste.push('Startseite: fester Knopf „Angebot anfordern“ (Handy) fehlt.');
+  if (/id="l8-fest"/.test(impressum)) liste.push('Impressum: fester Knopf ohne Formular auf der Seite.');
 }

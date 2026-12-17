@@ -12,7 +12,7 @@ Gilt für alle PRs. Feste Prüfung: `pruefungen/web_regeln.mjs` (im Job `typprue
 ## Code
 Pflicht (PR rot):
 - Stylesheet nur Pico v2: `https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css`. Kein zweites CSS-Framework (Bootstrap, Tailwind …). Eigene Styles in `css.js` (SHARED_CSS) oder kleinen Style-Blöcken.
-- Jede Seite nutzt `HEADER_HTML`/`FOOTER_HTML` aus `header_footer.html` (Kopf, Fuß, Cookie-Banner, „Cookie-Einstellungen“). Keine eigenen Kopf-/Fußzeilen.
+- Jede Seite nutzt `HEADER_HTML`/`FOOTER_HTML` aus `header_footer.html` (Kopf, Fuß, Cookie-Banner, Link „Cookies“). Keine eigenen Kopf-/Fußzeilen.
 - GA4 (`G-NVRSB6NDXZ`) und Google-Klick-ID (gclid) nur nach Zustimmung über `header_footer.html`. Ereignisse nur über `l8MeldeAnfrage()`, kein `gtag(` oder Google-Tag-Skript in anderen Dateien. Ablehnen/Widerruf schaltet GA4 sofort ab.
 - `generate.js` muss mit den Daten aus dem Apps-Script (`getAllApartments`, `getAvailability`) alle Seiten bauen: Startseite, Stadtseiten (`/<stadt>/`), Wohnungsseiten (`/a/<kürzel>/`), Rechtsseiten.
 - Keine Schlüssel, Tokens oder Passwörter im Code – nur GitHub-Secrets (gitleaks prüft).

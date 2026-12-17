@@ -104,6 +104,8 @@ const SHARED_CSS = `
     .l8-fuss-orte strong { flex-basis: 100%; }
     .l8-fuss-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
     .l8-fuss-spalten > div { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start; }
+    .l8-fuss-spalten a { white-space: nowrap; }
+    @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }
     .cluster-main-link:hover { color: var(--pico-primary); }

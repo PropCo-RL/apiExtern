@@ -123,7 +123,7 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   const bedrooms = apt.bedrooms || apt.Schlafzimmer || '';
   const beds = apt.beds || apt.Betten || '';
   // ohne Angabe im Sheet keine Zeile (nicht raten) – wie auf der Wohnungsseite
-  const daten = [beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`, bedrooms && `${bedrooms} Zimmer`].filter(Boolean).join(' | ');
+  const daten = [beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`, bedrooms && `${String(bedrooms).replace('.', ',')} Zimmer`].filter(Boolean).join(' | ');
   const price = apt.pricePerNight || apt.Preis || '49';
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson

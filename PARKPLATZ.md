@@ -62,3 +62,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 17.12. Design: Block „Stuttgart“ auf der Startseite zeigt nur Wohnungen aus Renningen/Calw (Regionen im Sheet) – Inhaber: so lassen. Später im Sheet: „2.5 Zimmer“, uneinheitliche Straßennamen, Gera-PLZ vierstellig, bestes Foto zuerst (Bleichstraße beginnt mit schwarzem Balken).
 - Erledigt 17.12. (2): Vorteile als Häkchen-Zeile mit eingebautem Symbol – das Skript `lucide@latest` (unpkg) wird nicht mehr geladen.
 - 17.12. Design (Live-Prüfung #63): auf schmalen Handys bricht in der Wohnungskarte „pro Person/Nacht“ hinter dem Preis um; Bewertungszeile auf Stadt-/Wohnungsseite mittig statt linksbündig.
+- Vertrauen: echte Firmen als Referenz nur mit deren Zustimmung (Kandidaten liegen in Lexware) – Inhaber 17.12. erst neutraler Satz.

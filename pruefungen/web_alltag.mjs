@@ -480,6 +480,8 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (/1 Betten/.test(gera) || !/1 Bett \|/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/·/g, '|'))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
   if (/Einzelbetten:<\/strong> <span>1</.test(einBett) === false) liste.push('Wohnungsseite gera1: Bettenzahl 1 fehlt.');
   if (/Schlafzimmer:|Einzelbetten:|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  const karteOhne = lies('muehlacker').split('<article class="apt-card">').find(k => k.includes('Teststraße 1')) || '';
+  if (!karteOhne || /l8-karte-daten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
   const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];
   if (!/l8-cookie-nein/.test(banner) || !/l8-cookie-ja/.test(banner) || /secondary outline/.test(banner)) liste.push('Cookie-Hinweis: Knöpfe „Ablehnen“/„Akzeptieren“ nicht im lesbaren Stil.');
   if (!/Google Analytics/.test(banner) || !/Google Ads/.test(banner)) liste.push('Cookie-Hinweis nennt Google Analytics/Google Ads nicht mehr.');

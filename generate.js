@@ -10,7 +10,6 @@ const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = requ
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
-const MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || "";
 
 let HEADER_HTML = "", FOOTER_HTML = "", FAVICON_HTML = "";
 // Kleines Bewertungs-Abzeichen (Elfsight, immer sichtbar – Inhaber 27.11.) für Stadt- und Wohnungsseiten
@@ -121,8 +120,10 @@ const STADTSEITE_ZUERST = 12; // teilbar durch 2, 3 und 4 Spalten – keine einz
 // Eine Wohnungskachel (Stadtseite und Startseite)
 function wohnungsKarteHtml(apt, info, ortName, index) {
   const title = apt.title || apt.Title || 'Monteurwohnung';
-  const bedrooms = apt.bedrooms || apt.Schlafzimmer || 1;
-  const beds = apt.beds || apt.Betten || 1;
+  const bedrooms = apt.bedrooms || apt.Schlafzimmer || '';
+  const beds = apt.beds || apt.Betten || '';
+  // ohne Angabe im Sheet keine Zeile (nicht raten) – wie auf der Wohnungsseite
+  const daten = [beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`, bedrooms && `${bedrooms} Zimmer`].filter(Boolean).join(' | ');
   const price = apt.pricePerNight || apt.Preis || '49';
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson
@@ -146,7 +147,7 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
           <div class="apt-card-content">
             <h4>${title}</h4>
             <p class="l8-karte-adresse">${addressDisplay}</p>
-            <p class="l8-karte-daten">${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'} | ${bedrooms} Zimmer</p>
+            ${daten ? `<p class="l8-karte-daten">${daten}</p>` : ''}
             ${preisHtml}
             <a href="/${cleanPath}/" role="button">Details & Buchen</a>
           </div>

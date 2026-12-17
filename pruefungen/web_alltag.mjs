@@ -539,6 +539,7 @@ export function web_alltag_pruefe_regionen(start, impressum, liste = fehler) {
   const fussOrte = [...((fuss.match(/l8-fuss-orte[\s\S]*?<\/div>/) || [''])[0]).matchAll(/<a href="\/[a-z0-9]+\/">([^<]+)<\/a>/g)].map(m => m[1]);
   if (fussOrte.join() !== [...fussOrte].sort((a, b) => a.localeCompare(b, 'de')).join()) liste.push(`Footer: Orte nicht alphabetisch (${fussOrte.join(', ')}).`);
   if (!/AGB<\/a> · <a [^>]*>Cookies<\/a><\/span>/.test(fuss) || /Cookie-Einstellungen/.test(fuss)) liste.push('Footer: „Cookies“ nicht in der Zeile Impressum · Datenschutz · AGB.');
+  if (!/\.l8-fuss-spalten a \{ white-space: nowrap; \}/.test(start) || !/max-width: 575px\) \{ \.l8-fuss-spalten \{ grid-template-columns: 1fr; \}/.test(start)) liste.push('Footer: Rechtliches bricht am Handy mitten im Link um (nowrap / eine Spalte fehlt).');
   if (/padding-bottom: 70px/.test(start)) liste.push('Seite: fester Leerraum (70px) unter dem Footer ist noch da.');
   if (!/<a href="#angebot" id="l8-fest"[^>]*hidden[^>]*>Angebot anfordern<\/a>/.test(start)) liste.push('Startseite: fester Knopf „Angebot anfordern“ (Handy) fehlt.');
   if (/id="l8-fest"/.test(impressum)) liste.push('Impressum: fester Knopf ohne Formular auf der Seite.');

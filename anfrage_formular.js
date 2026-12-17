@@ -7,13 +7,13 @@
 const ANFRAGE_URL = 'https://besuch-zaehler-478994595357.europe-west3.run.app/anfrage';
 const WHATSAPP_NR = '4917684801295';
 
-// Orchestrator: Formular-Block für Start- oder Stadtseite
+// Orchestrator: Formular-Block für Start- oder Stadtseite. Startseite (ohne Vorauswahl) ohne eigene Überschrift –
+// Inhaber 17.12.: dort steht es direkt unter der Seitenüberschrift, der Knopf sagt schon „Angebot anfordern“.
 function anfrageFormularHtml(staedte, vorauswahl) {
   return `<section id="angebot">
   <style>${anfrageCss()}</style>
-  <h3>Angebot anfordern</h3>
-  <p class="l8-anfrage-unter">Unverbindlich – wir melden uns schnell mit freien Wohnungen und Preis.</p>
-  <form id="l8-anfrage" onsubmit="return l8SendeAnfrage(event)" novalidate>
+  ${vorauswahl ? '<h3>Angebot anfordern</h3>' : ''}
+  <form id="l8-anfrage" aria-label="Angebot anfordern" onsubmit="return l8SendeAnfrage(event)" novalidate>
     ${anfrageFelderHtml(staedte, vorauswahl)}
     <p id="anfrage-meldung" role="status"></p>
   </form>
@@ -27,7 +27,8 @@ function anfrageFormularHtml(staedte, vorauswahl) {
 function anfrageCss() {
   return `#angebot { border: 1px solid var(--pico-border-color); border-radius: 14px; padding: 1.3rem 1.4rem 1.1rem; margin: 1.5rem 0;
       background: var(--pico-card-background-color); box-shadow: 0 6px 24px rgba(30, 41, 59, 0.08); }
-    #angebot h3 { margin-bottom: 0.15rem; } .l8-anfrage-unter { color: var(--pico-muted-color); margin-bottom: 1rem; }
+    #angebot h3 { margin-bottom: 0.8rem; }
+    .l8-f-hinweis { order: 3; text-align: center; font-size: 0.85rem; color: var(--pico-muted-color); }
     .l8-anfrage-raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.9rem 0.8rem; align-items: end; }
     .l8-anfrage-raster > * { grid-column: span 12; min-width: 0; }
     .l8-f-von, .l8-f-bis { grid-column: span 6; } .l8-f-pers { grid-column: span 4; } .l8-f-kontakt { grid-column: span 8; }
@@ -42,6 +43,7 @@ function anfrageCss() {
     @media (min-width: 768px) {
       .l8-f-ort { grid-column: span 6; } .l8-f-von, .l8-f-bis { grid-column: span 3; }
       .l8-f-pers { grid-column: span 2; } .l8-f-kontakt { grid-column: span 4; } #angebot .l8-f-knopf { grid-column: span 6; order: 0; }
+      #angebot .l8-f-agb, .l8-f-hinweis { grid-column: span 6; order: 0; }
     }`;
 }
 
@@ -56,6 +58,7 @@ function anfrageFelderHtml(staedte, vorauswahl) {
       <div class="l8-f-kontakt"><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="z. B. 0176 1234567" autocomplete="tel" required></div>
       <div class="l8-f-knopf"><button type="submit" id="anfrage-knopf">Angebot anfordern</button></div>
       <div class="l8-f-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a>. Ihre Angaben nutzen wir nur für Ihr Angebot (<a href="/datenschutz/">Datenschutz</a>).</label></div>
+      <div class="l8-f-hinweis">Unverbindlich &amp; kostenlos</div>
     </div>
     <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">`;
 }

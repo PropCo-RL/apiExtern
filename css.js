@@ -14,7 +14,12 @@ const SHARED_CSS = `
       -webkit-overflow-scrolling: touch;
     }
 
-    @media (max-width: 767px) { .l8-nur-breit { display: none; } .l8-titel { font-size: min(2.2rem, 7.4vw) !important; } .l8-held { margin-top: 0 !important; margin-bottom: 1rem !important; } header.container { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; } } /* Handy: Startseiten-Überschrift nur „Monteurwohnungen“, eine Zeile auch bei 320 px */
+    /* STARTSEITE OBEN: eine Überschrift, Bewertung direkt darunter */
+    .l8-held { text-align: center; margin: 1rem 0 1.25rem; }
+    .l8-titel { font-size: clamp(1.55rem, 6.2vw, 2.2rem); font-weight: 700; margin-bottom: 0.4rem; text-wrap: balance; }
+    .l8-held .l8-elfsight { margin: 0 !important; min-height: 1.6rem; }
+    a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+    @media (max-width: 767px) { .l8-held { margin-top: 0; } header.container { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; } }
 
     main.container {
       max-width: 1200px !important;
@@ -49,18 +54,10 @@ const SHARED_CSS = `
     #cookie-banner .l8-cookie-nein { background: transparent; color: #fff; }
     #cookie-banner .l8-cookie-ja { background: #fff; color: #1e293b; }
 
-    /* VORTEILE: Desktop 5 in einer Zeile, Handy eine kompakte Liste in einer Karte */
-    .feature-grid { display: grid; grid-template-columns: 1fr; margin: 1.25rem 0 2rem; border: 1px solid var(--pico-border-color);
-      border-radius: var(--pico-border-radius); background: var(--pico-card-background-color); overflow: hidden; }
-    .feature-box { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1rem; font-size: 0.92rem; line-height: 1.3; }
-    .feature-box + .feature-box { border-top: 1px solid var(--pico-border-color); }
-    .feature-box small { display: block; color: var(--pico-muted-color); }
-    .feature-icon { width: 24px; height: 24px; color: var(--pico-primary); flex-shrink: 0; }
-    @media (min-width: 992px) {
-      .feature-grid { grid-template-columns: repeat(5, 1fr); }
-      .feature-box { flex-direction: column; text-align: center; gap: 0.5rem; padding: 1.1rem 0.8rem; }
-      .feature-box + .feature-box { border-top: none; border-left: 1px solid var(--pico-border-color); }
-    }
+    /* VORTEILE: 5 kurze Fakten als schmale Zeile mit Häkchen */
+    .l8-vorteile { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 1.4rem; list-style: none; padding: 0; margin: 1rem 0 2rem; font-size: 0.92rem; font-weight: 500; }
+    .l8-vorteile li { display: inline-flex; align-items: center; gap: 0.4rem; list-style: none; margin: 0; white-space: nowrap; }
+    .l8-vorteile svg { width: 1.05rem; height: 1.05rem; color: #16a34a; flex-shrink: 0; }
 
     .section-padding { padding: 1.5rem 0; }
 

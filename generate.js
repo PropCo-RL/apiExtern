@@ -407,7 +407,6 @@ async function buildSite() {
   ${FAVICON_HTML}
   <meta name="description" content="Mieten Sie voll ausgestattete Monteurwohnungen & Monteurunterkünfte in über 20 Städten. Inklusive Küche, Bad, WLAN & Parkmöglichkeiten.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     ${SHARED_CSS}
   </style>
@@ -415,9 +414,9 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
-    <div class="l8-held" style="text-align: center; margin-top: 1rem; margin-bottom: 2rem;">
-      <h1 class="l8-titel" style="font-size: 2.2rem; font-weight: 700; margin-bottom: 0.5rem;"><span class="l8-nur-breit">Monteurunterkünfte &amp; </span>Monteurwohnungen</h1>
-      <p style="color: var(--pico-muted-color); font-size: 1.15rem;">Voll ausgestattete Apartments für Firmen, Handwerker & Teams direkt buchen.</p>
+    <div class="l8-held">
+      <h1 class="l8-titel">Monteurwohnungen für Firmen &amp; Teams</h1>
+      ${BEWERTUNG_KLEIN_HTML}
     </div>
 
     ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}
@@ -433,13 +432,6 @@ async function buildSite() {
   </main>
   ${FOOTER_HTML}
 
-  <script>
-    document.addEventListener("DOMContentLoaded", function() {
-      if (typeof lucide !== 'undefined') {
-        lucide.createIcons();
-      }
-    });
-  </script>
 </body>
 </html>`;
 

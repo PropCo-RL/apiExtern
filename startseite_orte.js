@@ -36,7 +36,7 @@ function startseiteOrteHtml(regionsMap, kachelnHtml) {
 }
 
 function startseiteKnoepfeHtml(schluessel, regionsMap) {
-  return schluessel.map(k => `<a href="/${k}/" class="sub-region-btn">📍 ${regionsMap[k].name}</a>`).join('\n');
+  return schluessel.map(k => `<a href="/${k}/" class="sub-region-btn">${regionsMap[k].name}</a>`).join('\n');
 }
 
 function startseiteOrtBlockHtml(schluessel, name, kachelnHtml, knoepfeHtml) {
@@ -44,7 +44,7 @@ function startseiteOrtBlockHtml(schluessel, name, kachelnHtml, knoepfeHtml) {
   return `
       <div class="cluster-card">
         <div class="l8-ort-kopf">
-          <a href="/${schluessel}/" class="cluster-main-link">📍 ${name}</a>
+          <a href="/${schluessel}/" class="cluster-main-link">${name}</a>
           <a href="/${schluessel}/" class="l8-ort-alle">Alle Wohnungen in ${name} anzeigen →</a>
         </div>
         ${kachelnHtml}
@@ -57,7 +57,7 @@ function startseiteWeitereHtml(schluessel, regionsMap) {
   if (schluessel.length === 0) return '';
   return `
       <div class="cluster-card">
-        <span class="cluster-main-link">📍 Weitere Orte</span>
+        <span class="cluster-main-link">Weitere Orte</span>
         <div class="l8-ort-naehe">
           ${startseiteKnoepfeHtml(schluessel, regionsMap)}
         </div>

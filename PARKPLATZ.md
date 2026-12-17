@@ -60,4 +60,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 14.12. (Keyword-Prüfung): „Monteurzimmer Ettlingen“ und „Monteurzimmer Malsch“ (Gruppe Karlsruhe) rund 81 € in 90 Tagen ohne Anfrage, Qualitätsfaktor 3 bzw. 1 – beobachten oder pausieren.
 - 14.12. (Keyword-Prüfung, Rest nach PR #62): prüfen, ob „Conversation started“ und „WhatsApp Click“ dieselbe Anfrage doppelt zählen – vor der Bewertung der „Nähe“-Kampagnen (Mitte Januar).
 - 17.12. Design: Block „Stuttgart“ auf der Startseite zeigt nur Wohnungen aus Renningen/Calw (Regionen im Sheet) – Inhaber: so lassen. Später im Sheet: „2.5 Zimmer“, uneinheitliche Straßennamen, Gera-PLZ vierstellig, bestes Foto zuerst (Bleichstraße beginnt mit schwarzem Balken).
-- 17.12. Design: Symbole der Vorteil-Kacheln laden weiter über `lucide@latest` (unpkg) – feste Version oder eingebaute SVGs wären stabiler.
+- Erledigt 17.12. (2): Vorteile als Häkchen-Zeile mit eingebautem Symbol – das Skript `lucide@latest` (unpkg) wird nicht mehr geladen.
+- 17.12. Design (Live-Prüfung #63): auf schmalen Handys bricht in der Wohnungskarte „pro Person/Nacht“ hinter dem Preis um; Bewertungszeile auf Stadt-/Wohnungsseite mittig statt linksbündig.

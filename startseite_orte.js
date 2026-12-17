@@ -19,8 +19,6 @@ const GROSSE_ORTE = [
   ['gera', ['jena']]
 ];
 
-const BLOCK_STIL = 'border: 1px solid var(--pico-border-color); border-radius: 12px; padding: 1.2rem; margin-bottom: 1.2rem; background: var(--pico-card-background-color);';
-
 // Orchestrator: alle Blöcke der Startseite
 function startseiteOrteHtml(regionsMap, kachelnHtml) {
   const vergeben = new Set();
@@ -42,17 +40,14 @@ function startseiteKnoepfeHtml(schluessel, regionsMap) {
 }
 
 function startseiteOrtBlockHtml(schluessel, name, kachelnHtml, knoepfeHtml) {
-  const naehe = knoepfeHtml
-    ? `<div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.8rem;">
-          <span style="font-size:0.8rem; color:var(--pico-muted-color); font-weight:600;">In der Nähe:</span>
-          ${knoepfeHtml}
-        </div>`
-    : '';
+  const naehe = knoepfeHtml ? `<div class="l8-ort-naehe"><span>In der Nähe:</span>${knoepfeHtml}</div>` : '';
   return `
-      <div class="cluster-card" style="${BLOCK_STIL}">
-        <a href="/${schluessel}/" class="cluster-main-link">📍 ${name}</a>
+      <div class="cluster-card">
+        <div class="l8-ort-kopf">
+          <a href="/${schluessel}/" class="cluster-main-link">📍 ${name}</a>
+          <a href="/${schluessel}/" class="l8-ort-alle">Alle Wohnungen in ${name} anzeigen →</a>
+        </div>
         ${kachelnHtml}
-        <a href="/${schluessel}/" role="button" class="outline" style="padding: 0.35rem 0.9rem; font-size: 0.85rem; width: auto; margin: 0.8rem 0 0;">Alle Wohnungen in ${name} anzeigen →</a>
         ${naehe}
       </div>
     `;
@@ -61,9 +56,9 @@ function startseiteOrtBlockHtml(schluessel, name, kachelnHtml, knoepfeHtml) {
 function startseiteWeitereHtml(schluessel, regionsMap) {
   if (schluessel.length === 0) return '';
   return `
-      <div class="cluster-card" style="${BLOCK_STIL}">
+      <div class="cluster-card">
         <span class="cluster-main-link">📍 Weitere Orte</span>
-        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem;">
+        <div class="l8-ort-naehe">
           ${startseiteKnoepfeHtml(schluessel, regionsMap)}
         </div>
       </div>

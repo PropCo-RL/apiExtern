@@ -14,7 +14,7 @@ const SHARED_CSS = `
       -webkit-overflow-scrolling: touch;
     }
 
-    @media (max-width: 767px) { .l8-nur-breit { display: none; } .l8-titel { font-size: min(2.2rem, 7.4vw) !important; } } /* Handy: Startseiten-Überschrift nur „Monteurwohnungen“, eine Zeile auch bei 320 px */
+    @media (max-width: 767px) { .l8-nur-breit { display: none; } .l8-titel { font-size: min(2.2rem, 7.4vw) !important; } .l8-held { margin-top: 0 !important; margin-bottom: 1rem !important; } header.container { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; } } /* Handy: Startseiten-Überschrift nur „Monteurwohnungen“, eine Zeile auch bei 320 px */
 
     main.container {
       max-width: 1200px !important;
@@ -26,231 +26,91 @@ const SHARED_CSS = `
       padding-bottom: 2rem !important;
     }
 
-    /* FEATURE GRID */
-    .feature-grid {
-      display: grid !important;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
-      gap: 1rem !important;
-      margin: 1.5rem 0 2.5rem 0 !important;
+    /* GRUNDTON (Inhaber 17.12.): heller Hintergrund, weiße Karten – alles über Pico-Variablen */
+    :root:not([data-theme=dark]), [data-theme=light] {
+      --pico-background-color: #f6f8fb;
+      --pico-card-background-color: #ffffff;
+      --pico-card-box-shadow: 0 1px 2px rgba(30, 41, 59, 0.05), 0 4px 16px rgba(30, 41, 59, 0.05);
+    }
+    h1, h2, h3, h4 { letter-spacing: -0.015em; }
+
+    /* KOPF: Nummer als WhatsApp-Knopf */
+    .l8-kopf-wa { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.45rem 0.9rem; border: 1px solid var(--pico-border-color);
+      border-radius: 999px; background: var(--pico-card-background-color); font-weight: 600; font-size: 0.95rem; text-decoration: none; white-space: nowrap; }
+    .l8-kopf-wa svg { width: 1.15rem; height: 1.15rem; fill: #16a34a; flex-shrink: 0; }
+    .l8-kopf-wa:hover { border-color: var(--pico-primary); }
+
+    /* COOKIE-HINWEIS: klein, beide Knöpfe gleich gut lesbar */
+    #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999; background: #1e293b; color: #fff; padding: 0.6rem 0; font-size: 0.8rem; line-height: 1.35; }
+    #cookie-banner .container { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+    #cookie-banner a { color: #cbd5e1; }
+    .l8-cookie-knoepfe { display: flex; gap: 0.5rem; }
+    #cookie-banner button { margin: 0; padding: 0.35rem 1rem; font-size: 0.85rem; font-weight: 600; width: auto; border: 1px solid #fff; }
+    #cookie-banner .l8-cookie-nein { background: transparent; color: #fff; }
+    #cookie-banner .l8-cookie-ja { background: #fff; color: #1e293b; }
+
+    /* VORTEILE: Desktop 5 in einer Zeile, Handy eine kompakte Liste in einer Karte */
+    .feature-grid { display: grid; grid-template-columns: 1fr; margin: 1.25rem 0 2rem; border: 1px solid var(--pico-border-color);
+      border-radius: var(--pico-border-radius); background: var(--pico-card-background-color); overflow: hidden; }
+    .feature-box { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1rem; font-size: 0.92rem; line-height: 1.3; }
+    .feature-box + .feature-box { border-top: 1px solid var(--pico-border-color); }
+    .feature-box small { display: block; color: var(--pico-muted-color); }
+    .feature-icon { width: 24px; height: 24px; color: var(--pico-primary); flex-shrink: 0; }
+    @media (min-width: 992px) {
+      .feature-grid { grid-template-columns: repeat(5, 1fr); }
+      .feature-box { flex-direction: column; text-align: center; gap: 0.5rem; padding: 1.1rem 0.8rem; }
+      .feature-box + .feature-box { border-top: none; border-left: 1px solid var(--pico-border-color); }
     }
 
-    .feature-box {
-      display: flex !important;
-      align-items: center !important;
-      gap: 0.8rem !important;
-      padding: 1rem 1.2rem !important;
-      border: 1px solid var(--pico-border-color, #e2e8f0) !important;
-      border-radius: 12px !important;
-      background: var(--pico-card-background-color, #ffffff) !important;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.02) !important;
-    }
+    .section-padding { padding: 1.5rem 0; }
 
-    .feature-icon {
-      width: 28px;
-      height: 28px;
-      color: var(--pico-primary, #1e293b);
-      flex-shrink: 0;
-    }
+    /* WOHNUNGSKARTEN */
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+    .catalog-grid.l8-gekuerzt .apt-card:nth-child(n+13) { display: none; }
+    .l8-mehr { display: block; margin: 1.25rem auto 0; width: auto; }
 
-    /* SEKTIONS-TRENNUNGEN UND WEICHE ÜBERGÄNGE */
-    .section-padding {
-      padding: 2rem 0;
-      border-bottom: 1px solid var(--pico-border-color, #f1f5f9);
-    }
+    .apt-card { position: relative; padding: 0; overflow: hidden; margin: 0; display: flex; flex-direction: column;
+      border: 1px solid var(--pico-border-color); border-radius: var(--pico-border-radius); background: var(--pico-card-background-color);
+      box-shadow: var(--pico-card-box-shadow); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .apt-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(30, 41, 59, 0.12); }
+    .apt-card img { width: 100%; aspect-ratio: 3 / 2; height: auto; max-height: 210px; object-fit: cover; background-color: #e2e8f0; }
+    .apt-card-content { padding: 0.9rem 1rem 1rem; display: flex; flex-direction: column; flex-grow: 1; }
+    .apt-card h4 { font-size: 1.05rem; line-height: 1.25; margin-bottom: 0.2rem; }
+    .apt-card .badge { position: absolute; top: 0.6rem; left: 0.6rem; margin: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+    .l8-karte-adresse { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.4rem; }
+    .l8-karte-daten { font-size: 0.85rem; margin: 0 0 0.6rem; }
+    .l8-karte-preis { font-size: 1.2rem; font-weight: 700; margin: auto 0 0; line-height: 1.2; }
+    .l8-karte-preis small { font-size: 0.75rem; font-weight: 500; color: var(--pico-muted-color); }
+    .l8-karte-preis-klein { font-size: 0.8rem; color: var(--pico-muted-color); margin: 0.1rem 0 0; }
+    .apt-card [role=button] { margin-top: 0.8rem; padding: 0.5rem; font-size: 0.9rem; text-align: center; }
 
-    .section-alt-bg {
-      background-color: #f8fafc;
-      margin-left: calc(-50vw + 50%);
-      margin-right: calc(-50vw + 50%);
-      padding-left: calc(50vw - 50%);
-      padding-right: calc(50vw - 50%);
-      border-top: 1px solid #e2e8f0;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
-    .catalog-grid { 
-      display: grid; 
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); 
-      gap: 1.5rem; 
-      margin-top: 1.5rem;
-    }
-
-    .apt-card { 
-      padding: 0; 
-      overflow: hidden; 
-      margin-bottom: 0; 
-      display: flex; 
-      flex-direction: column; 
-      border: 1px solid var(--pico-border-color); 
-      border-radius: var(--pico-border-radius);
-      background: var(--pico-card-background-color);
-    }
-
-    .apt-card img { 
-      width: 100%; 
-      height: 180px; 
-      object-fit: cover; 
-      background-color: #f1f5f9;
-    }
-
-    .apt-card-content { 
-      padding: 1rem; 
-      display: flex; 
-      flex-direction: column; 
-      flex-grow: 1; 
-    }
-
-    /* PLATFORM PILLS OBEN */
-    .platform-pills {
-      display: flex;
-      justify-content: center;
-      gap: 0.5rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .pill {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 0.25rem 0.65rem;
-      border-radius: 20px;
-      color: #fff;
-    }
-    .pill-booking { background: #003580; }
-    .pill-airbnb { background: #ff385c; }
-    .pill-google { background: #1a73e8; }
-
-    /* BEWERTUNGS-SLIDER */
-    .reviews-slider {
-      display: flex;
-      gap: 1.25rem;
-      overflow-x: auto;
-      padding: 0.8rem 0 1.2rem 0;
-      scroll-snap-type: x mandatory;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .elfsight-style-card {
-      flex: 0 0 300px;
-      scroll-snap-align: start;
-      margin-bottom: 0;
-      padding: 1.4rem;
-      border-radius: 16px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.04);
-      display: flex;
-      flex-direction: column;
-      position: relative;
-    }
-
-    .elfsight-style-card header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0;
-      margin-bottom: 0.6rem;
-      background: transparent;
-      border: none;
-    }
-
-    .review-author {
-      font-weight: 700;
-      font-size: 0.92rem;
-      color: #0f172a;
-    }
-
-    .review-quote {
-      font-size: 2rem;
-      line-height: 1;
-      color: var(--pico-primary, #1a73e8);
-      font-family: Georgia, serif;
-      margin-bottom: -0.5rem;
-    }
-
-    .badge-google { background: #e8f0fe; color: #1a73e8; font-weight: 600; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
-    .badge-airbnb { background: #ffe5e9; color: #ff385c; font-weight: 600; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
-    .badge-booking { background: #e6f0fa; color: #003580; font-weight: 600; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; }
-
-    .review-body {
-      font-size: 0.88rem;
-      color: #334155;
-      line-height: 1.45;
-      margin: 0;
-    }
-
-    /* STARTSEITE: freie Wohnungen je Standort als waagerecht scrollbare Reihe */
-    .kachel-reihe {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(240px, 280px);
-      gap: 1rem;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      padding-bottom: 0.5rem;
-    }
+    /* STARTSEITE: je Standort höchstens 4 freie Wohnungen – Handy waagerecht wischbar, Desktop eine Zeile */
+    .cluster-card { margin-bottom: 2.25rem; }
+    .l8-ort-kopf { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: 0.7rem; }
+    .l8-ort-alle { font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+    .l8-ort-naehe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.8rem; }
+    .l8-ort-naehe > span { font-size: 0.8rem; color: var(--pico-muted-color); font-weight: 600; }
+    .kachel-reihe { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 78%); gap: 1rem; overflow-x: auto;
+      scroll-snap-type: x mandatory; padding: 0.25rem 0.25rem 0.75rem; margin: 0 -0.25rem; }
     .kachel-reihe .apt-card { scroll-snap-align: start; }
-    @media (min-width: 768px) {
-      .kachel-reihe { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); overflow-x: visible; }
-    }
+    @media (min-width: 768px) { .kachel-reihe { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); overflow-x: visible; } }
+    @media (min-width: 992px) { .kachel-reihe { grid-template-columns: repeat(4, 1fr); } }
 
-    /* CLUSTER CARDS OPTIMIERUNG */
-    .cluster-main-link {
-      font-size: 1.25rem;
-      font-weight: 700;
-      text-decoration: none;
-      color: #0f172a;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      transition: color 0.2s ease;
-    }
-    .cluster-main-link:hover {
-      color: #1a73e8;
-    }
+    .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }
+    .cluster-main-link:hover { color: var(--pico-primary); }
 
-    .sub-region-btn {
-      font-size: 0.85rem;
-      padding: 0.3rem 0.75rem;
-      border-radius: 20px;
-      border: 1px solid var(--pico-border-color, #cbd5e1);
-      text-decoration: none;
-      color: var(--pico-color, #334155);
-      background: #ffffff;
-      display: inline-block;
-      transition: all 0.2s ease;
-    }
-    .sub-region-btn:hover {
-      border-color: #1a73e8;
-      color: #1a73e8;
-      background: #f0f7ff;
-    }
+    .sub-region-btn { font-size: 0.88rem; padding: 0.5rem 0.9rem; border-radius: 999px; border: 1px solid var(--pico-border-color);
+      text-decoration: none; color: var(--pico-color); background: var(--pico-card-background-color); display: inline-block; transition: border-color 0.2s ease; }
+    .sub-region-btn:hover { border-color: var(--pico-primary); color: var(--pico-primary); }
 
     /* BADGES */
-    .badge { 
-      display: inline-block; 
-      padding: 0.25rem 0.65rem; 
-      font-size: 0.75rem; 
-      font-weight: 700; 
-      border-radius: 20px; 
-      margin-bottom: 0.5rem; 
-    }
+    .badge { display: inline-block; padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 700; border-radius: 20px; margin-bottom: 0.5rem; }
     .badge-success { background-color: #dcfce7 !important; color: #15803d !important; }
     .badge-warning { background-color: #fef3c7 !important; color: #b45309 !important; }
     .badge-danger  { background-color: #fee2e2 !important; color: #991b1b !important; }
 
-    .trust-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin-top: 0.8rem;
-      font-size: 0.9rem;
-      color: var(--pico-muted-color);
-    }
-    .trust-item {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
+    .trust-badges { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.8rem; font-size: 0.9rem; color: var(--pico-muted-color); }
+    .trust-item { display: flex; align-items: center; gap: 0.4rem; }
 
     .hidden { display: none !important; }
 
@@ -339,6 +199,7 @@ const SHARED_CSS = `
     .step-item.active { color: var(--pico-color); }
     .step-item.completed .step-number { background: #15803d; color: #fff; }
     .step-buttons { display: flex; justify-content: space-between; margin-top: 1.5rem; gap: 10px; }
+    @media (max-width: 575px) { .step-buttons { flex-direction: column-reverse; } .step-buttons button { width: 100% !important; margin: 0; } }
 
     /* LIGHTBOX */
     .lightbox-modal { 

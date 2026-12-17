@@ -12,11 +12,10 @@ const GROSSE_ORTE = [
   [['mannheim', 'heidelberg', 'ludwigshafenamrhein'], ['ketsch', 'ladenburg', 'speyer', 'worms', 'stleonrot']],
   ['heilbronn', ['neckarsulm', 'cleebronn']],
   ['ludwigsburg', ['vaihingenanderenz', 'besigheim', 'bietigheimbissingen']],
-  ['reutlingen', ['tuebingen', 'metzingen']],
-  ['kaiserslautern', []],
-  ['aschaffenburg', ['hoesbach']],
-  ['gera', ['jena']]
+  ['reutlingen', ['tuebingen', 'metzingen']]
 ];
+// Inhaber 17.12.: ohne Vorschau auf der Startseite – nur Knopf unter „Weitere Orte“ (samt Nachbarorten), im Footer bleiben sie
+const FUSS_WEITERE = ['kaiserslautern', 'aschaffenburg', 'gera'];
 
 // Orchestrator: alle Blöcke der Startseite
 function startseiteOrteHtml(regionsMap, kachelnHtml) {
@@ -72,7 +71,7 @@ function startseiteOrtBlockHtml(schluessel, regionsMap, kachelnHtml, knoepfeHtml
 
 // Footer: Links nur auf große Orte, deren Stadtseite es gibt
 function startseiteFussOrteHtml(stadtSeiten) {
-  return GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).filter(k => stadtSeiten.has(k))
+  return GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).concat(FUSS_WEITERE).filter(k => stadtSeiten.has(k))
     .map(k => `<a href="/${k}/">${startseiteKurzName(k[0].toUpperCase() + k.slice(1)).replace(/amrhein$/, '')}</a>`).join(' ');
 }
 

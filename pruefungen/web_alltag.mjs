@@ -68,13 +68,17 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   // Gera: 14 Wohnungen (wie live über 12 je Stadt), eine mit nur einem Bett
   ...Array.from({ length: 14 }, (_, i) => ({ Apartment: `a/gera${i + 1}`, title: 'Monteurwohnung Gera', city: 'Gera', regions: '(Gera)',
     internalTitle: `GE${i + 1}`, displayAddress: `Gagarinstraße ${i + 1}, 07545 Gera`, images: FOTOS.slice(0, 2), pricePerNight: 49, beds: i === 0 ? 1 : 4, bedrooms: i === 0 ? 1 : 2 })),
+  // Heilbronn: 5 freie Wohnungen – die Startseite zeigt davon 4 (Gera hat seit 17.12. keine Vorschau mehr)
+  ...Array.from({ length: 5 }, (_, i) => ({ Apartment: `a/hn${i + 1}`, title: 'Monteurwohnung Heilbronn', city: 'Heilbronn', regions: '(Heilbronn)',
+    internalTitle: `HN${i + 1}`, displayAddress: `Neckarweg ${i + 1}, 74072 Heilbronn`, images: FOTOS.slice(0, 2), pricePerNight: 59, beds: 4, bedrooms: 2 })),
   // Zeile ohne Ort im Sheet: wird übersprungen, Bau darf nicht abbrechen
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
 export const WEB_ALLTAG_CAL = [['KF6', '01.12.2026', '17.12.2026'], ['kf6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
 export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
-  ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])) };
+  ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])),
+  ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`HN${i + 1}`, { isDirectlyAvailable: true }])) };
 
 // -----------------------------------------------------------------
 // 1. ORCHESTRATOR
@@ -477,8 +481,8 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
-  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Gera<')) || '';
-  if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Gera: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
+  const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Heilbronn<')) || '';
+  if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Heilbronn: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
   if (zahl(gera, /class="apt-card"/g) !== 14) liste.push('Stadtseite Gera: nicht alle 14 Wohnungen im Seiteninhalt.');
   if (!/class="catalog-grid l8-gekuerzt"/.test(gera) || !/Weitere 2 Wohnungen anzeigen/.test(gera)) liste.push('Stadtseite Gera: Kürzung auf 12 mit Knopf „Weitere 2 Wohnungen anzeigen“ fehlt.');

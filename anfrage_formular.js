@@ -40,7 +40,7 @@ function anfrageCss() {
     .l8-anfrage-raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.9rem 0.8rem; align-items: end; }
     .l8-anfrage-raster > * { grid-column: span 12; min-width: 0; }
     .l8-f-von, .l8-f-bis { grid-column: span 6; } .l8-f-pers { grid-column: span 4; } .l8-f-kontakt { grid-column: span 8; }
-    #angebot input::placeholder { color: #9aa3b2; opacity: 1; }
+    #angebot input::placeholder { color: #6b7280; opacity: 1; }
     #angebot label { margin-bottom: 0.25rem; font-size: 0.9rem; font-weight: 600; }
     #angebot input:not([type=checkbox]), #angebot button { margin-bottom: 0; }
     .l8-anfrage-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }

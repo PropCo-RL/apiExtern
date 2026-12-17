@@ -17,6 +17,7 @@ function anfrageFormularHtml(staedte, vorauswahl) {
     ${anfrageFelderHtml(staedte, vorauswahl)}
     <p id="anfrage-meldung" role="status"></p>
   </form>
+  <a href="#angebot" id="l8-fest" role="button" hidden>Angebot anfordern</a>
 </section>
 <script>${anfrageSkript()}</script>`;
 }
@@ -28,6 +29,13 @@ function anfrageCss() {
   return `#angebot { border: 1px solid var(--pico-border-color); border-radius: 14px; padding: 1.3rem 1.4rem 1.1rem; margin: 1.5rem 0;
       background: var(--pico-card-background-color); box-shadow: 0 6px 24px rgba(30, 41, 59, 0.08); }
     #angebot h3 { margin-bottom: 0.8rem; }
+    #angebot { scroll-margin-top: 1rem; }
+    #l8-fest { display: none; }
+    @media (max-width: 767px) {
+      #l8-fest:not([hidden]) { display: block; position: fixed; left: 12px; right: 12px; bottom: 10px; z-index: 900; margin: 0; padding: 0.7rem; text-align: center;
+        font-weight: 600; box-shadow: 0 6px 20px rgba(30, 41, 59, 0.28); }
+      body { padding-bottom: 4.2rem; }
+    }
     .l8-f-hinweis { order: 3; text-align: center; font-size: 0.85rem; color: var(--pico-muted-color); }
     .l8-anfrage-raster { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.9rem 0.8rem; align-items: end; }
     .l8-anfrage-raster > * { grid-column: span 12; min-width: 0; }
@@ -134,8 +142,15 @@ function anfrageSkript() {
     if (iso.test(von) && iso.test(bis) && bis > von) document.getElementById('anfrage-bis').value = bis;
     if (Number.isInteger(personen) && personen >= 1 && personen <= 50) document.getElementById('anfrage-personen').value = String(personen);
   }
+  // Fester Knopf am Handy (Inhaber 17.12.): erscheint erst, wenn das Formular aus dem Bild ist
+  function l8ZeigeFestenKnopf() {
+    const knopf = document.getElementById('l8-fest'), formular = document.getElementById('angebot');
+    if (!knopf || !formular || !window.IntersectionObserver) return;
+    new IntersectionObserver(e => { knopf.hidden = e[0].isIntersecting; }).observe(formular);
+  }
   l8BelegeAusLink();
-  l8BelegeDatumVor();`;
+  l8BelegeDatumVor();
+  l8ZeigeFestenKnopf();`;
 }
 
 module.exports = { anfrageFormularHtml, ANFRAGE_URL };

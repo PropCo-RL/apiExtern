@@ -2,15 +2,14 @@
 // STARTSEITE: große Orte als Block mit freien Wohnungen, kleine Orte als Knopf darunter (Inhaber 30.11.)
 // Reihenfolge = GROSSE_ORTE. Kleine Orte hängen am nächsten großen Ort; kleine Orte ohne großen Ort
 // (oder neue Orte aus dem Sheet) stehen unter „Weitere Orte“ – so geht kein Ort verloren.
+// Nachbarstädte (Inhaber 17.12.): mehrere Schlüssel = ein Block mit einer Überschrift und einer Wischreihe, jede Wohnung einmal.
 // Schlüssel wie stadtSchluessel() in generate.js (Umlaute als ae/oe/ue/ss, nur a-z0-9).
 // =================================================================
 const GROSSE_ORTE = [
-  ['stuttgart', ['stuttgartsued', 'esslingen', 'goeppingen', 'leonberg']],
-  ['sindelfingen', ['boeblingen', 'renningen', 'calw']],
+  [['stuttgart', 'sindelfingen'], ['stuttgartsued', 'esslingen', 'goeppingen', 'leonberg', 'boeblingen', 'renningen', 'calw']],
   ['pforzheim', ['birkenfeld', 'niefernoeschelbronn', 'muehlacker', 'moensheim', 'heimsheim', 'badwildbad']],
   ['karlsruhe', ['ettlingen', 'bretten']],
-  ['mannheim', ['ludwigshafenamrhein', 'ketsch', 'ladenburg', 'speyer', 'worms']],
-  ['heidelberg', ['stleonrot']],
+  [['mannheim', 'heidelberg', 'ludwigshafenamrhein'], ['ketsch', 'ladenburg', 'speyer', 'worms', 'stleonrot']],
   ['heilbronn', ['neckarsulm', 'cleebronn']],
   ['ludwigsburg', ['vaihingenanderenz', 'besigheim', 'bietigheimbissingen']],
   ['reutlingen', ['tuebingen', 'metzingen']],
@@ -23,34 +22,58 @@ const GROSSE_ORTE = [
 function startseiteOrteHtml(regionsMap, kachelnHtml) {
   const vergeben = new Set();
   let html = '';
-  GROSSE_ORTE.forEach(([schluessel, kleine]) => {
-    const ort = regionsMap[schluessel];
-    if (!ort) return;
+  GROSSE_ORTE.forEach(([haupt, kleine]) => {
+    const da = [].concat(haupt).filter(k => regionsMap[k]);
+    if (da.length === 0) return;
     const kleineDa = kleine.filter(k => regionsMap[k] && !vergeben.has(k));
-    [schluessel, ...kleineDa].forEach(k => vergeben.add(k));
-    html += startseiteOrtBlockHtml(schluessel, ort.name, kachelnHtml(ort), startseiteKnoepfeHtml(kleineDa, regionsMap));
+    [...da, ...kleineDa].forEach(k => vergeben.add(k));
+    html += startseiteOrtBlockHtml(da, regionsMap, kachelnHtml(startseiteRegion(da, regionsMap)), startseiteKnoepfeHtml(kleineDa, regionsMap));
   });
   const rest = Object.keys(regionsMap).filter(k => !vergeben.has(k))
     .sort((a, b) => regionsMap[a].name.localeCompare(regionsMap[b].name, 'de'));
   return html + startseiteWeitereHtml(rest, regionsMap);
 }
 
+// Ein Ort: wie er ist. Mehrere Orte: Wohnungen reihum (jeder Ort kommt vor), jede Wohnung nur einmal, bis zu 8 in der Wischreihe.
+function startseiteRegion(schluessel, regionsMap) {
+  if (schluessel.length === 1) return regionsMap[schluessel[0]];
+  const listen = schluessel.map(k => regionsMap[k].list), list = [];
+  const laenge = Math.max(...listen.map(l => l.length));
+  for (let i = 0; i < laenge; i++) {
+    listen.forEach(l => { if (l[i] && !list.some(item => item.apt === l[i].apt)) list.push(l[i]); });
+  }
+  return { name: regionsMap[schluessel[0]].name, list, max: 8 };
+}
+
+// Kurzer Name für Überschrift und Footer („Ludwigshafen am Rhein“ -> „Ludwigshafen“)
+function startseiteKurzName(name) {
+  return String(name).replace(/ am Rhein$/, '');
+}
+
 function startseiteKnoepfeHtml(schluessel, regionsMap) {
   return schluessel.map(k => `<a href="/${k}/" class="sub-region-btn">${regionsMap[k].name}</a>`).join('\n');
 }
 
-function startseiteOrtBlockHtml(schluessel, name, kachelnHtml, knoepfeHtml) {
+function startseiteOrtBlockHtml(schluessel, regionsMap, kachelnHtml, knoepfeHtml) {
   const naehe = knoepfeHtml ? `<div class="l8-ort-naehe"><span>In der Nähe:</span>${knoepfeHtml}</div>` : '';
+  const namen = schluessel.map(k => `<a href="/${k}/" class="cluster-main-link">${startseiteKurzName(regionsMap[k].name)}</a>`).join('<span class="l8-ort-trenner" aria-hidden="true">·</span>');
+  const alle = schluessel.length === 1 ? `<a href="/${schluessel[0]}/" class="l8-ort-alle">Alle Wohnungen in ${regionsMap[schluessel[0]].name} anzeigen →</a>` : '';
   return `
       <div class="cluster-card">
         <div class="l8-ort-kopf">
-          <a href="/${schluessel}/" class="cluster-main-link">${name}</a>
-          <a href="/${schluessel}/" class="l8-ort-alle">Alle Wohnungen in ${name} anzeigen →</a>
+          <span class="l8-ort-namen">${namen}</span>
+          ${alle}
         </div>
         ${kachelnHtml}
         ${naehe}
       </div>
     `;
+}
+
+// Footer: Links nur auf große Orte, deren Stadtseite es gibt
+function startseiteFussOrteHtml(stadtSeiten) {
+  return GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).filter(k => stadtSeiten.has(k))
+    .map(k => `<a href="/${k}/">${startseiteKurzName(k[0].toUpperCase() + k.slice(1)).replace(/amrhein$/, '')}</a>`).join(' ');
 }
 
 function startseiteWeitereHtml(schluessel, regionsMap) {
@@ -65,4 +88,4 @@ function startseiteWeitereHtml(schluessel, regionsMap) {
     `;
 }
 
-module.exports = { startseiteOrteHtml };
+module.exports = { startseiteOrteHtml, startseiteFussOrteHtml };

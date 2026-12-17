@@ -370,12 +370,10 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
     liste.push('Formular: Desktop-Raster fehlt (Ort halbe Breite, Knopf bündig unter Von/Bis).');
   if (!/\.l8-f-von, \.l8-f-bis\s*\{ grid-column: span 6; \}/.test(stadtseite) || !/\.l8-f-pers\s*\{ grid-column: span 4; \}/.test(stadtseite))
     liste.push('Formular: Handy-Raster fehlt (Von|Bis und Personen|Kontakt nebeneinander).');
-  // Inhaber 07.12.: Handy-Überschrift nur „Monteurwohnungen“ (3 Zeilen schoben das Formular nach unten), Desktop beides
-  // Screenshot-Prüfung #47: auf schmalen Handys (360 px) brach „Monteurwohnunge/n“ mitten im Wort um (auch mit breiter Ersatzschrift bei 390 px) -> Schrift passt sich der Breite an
-  if (!/<h1 class="l8-titel"/.test(startseite) || !/@media \(max-width: 767px\)\s*\{[^@]*\.l8-titel\s*\{ font-size: min\(2\.2rem, 7\.4vw\) !important; \}/.test(startseite))
-    liste.push('Startseite: Handy-Überschrift passt sich der Breite nicht an (Umbruch mitten im Wort).');
-  if (!/<h1[^>]*><span class="l8-nur-breit">Monteurunterkünfte &amp; <\/span>Monteurwohnungen<\/h1>/.test(startseite) || !/@media \(max-width: 767px\)\s*\{\s*\.l8-nur-breit\s*\{ display: none; \}/.test(startseite))
-    liste.push('Startseite: Überschrift auf dem Handy nicht auf „Monteurwohnungen“ gekürzt.');
+  // Inhaber 17.12.: eine Überschrift „Monteurwohnungen für Firmen & Teams“ (ersetzt die Handy-Kürzung vom 07.12.);
+  // Screenshot-Prüfung #47 gilt weiter: kein Umbruch mitten im Wort -> Schriftgröße passt sich der Breite an (clamp mit vw)
+  if (!/<h1 class="l8-titel"/.test(startseite) || !/\.l8-titel\s*\{ font-size: clamp\([\d.]+rem, [\d.]+vw, [\d.]+rem\);/.test(startseite))
+    liste.push('Startseite: Überschrift passt sich der Handy-Breite nicht an (Umbruch mitten im Wort).');
   // Inhaber 07.12.: Formular ruhiger – Von = heute, Bis = heute + 7 Tage vorbelegt; schon gefüllte Felder bleiben
   const tag = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const vor = (await web_alltag_sende_formular(stadtseite, { 'anfrage-von': '', 'anfrage-bis': '' }, 201)).gesendet[0]?.inhalt || {};

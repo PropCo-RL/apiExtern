@@ -48,7 +48,8 @@
 //     mit eigener Adresse, Kopf/Fuß und Kontaktweg; die Fußzeile verlinkt alle. FAQ nennt Anreise ab 16 Uhr / Abreise bis 10 Uhr
 //     (Check-in-Mail) und verweist für Storno auf die AGB statt eigene Fristen zu erfinden.
 //     Inhaber 18.12. (Screenshot /ueber-uns/): kein Knopf „Zurück zur Startseite“ mehr, das Logo oben ist ein echter Link
-//     auf die Startseite (wie Limehome); „Über uns“ nennt die Zahlen aus dem Monteurzimmer.de-Profil (über 150 Apartments, über 600 Betten).
+//     auf die Startseite (wie Limehome); Inhaber 18.12. „liebevoller formuliert analog zu Limehome“: jede Infoseite beginnt
+//     mit einem kurzen, persönlichen Einleitungssatz (Klasse l8-info-lead, größer gesetzt); „Über uns“ nennt die Zahlen aus dem Monteurzimmer.de-Profil (über 150 Apartments, über 600 Betten).
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -596,6 +597,7 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
     if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
     if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test((html.match(/<main[\s\S]*?<\/main>/) || [''])[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
     if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
+    if (!/<p class="l8-info-lead">[^<]{40,}/.test(html) || !/\.legal-content \.l8-info-lead \{ font-size: 1\.2rem/.test(html)) liste.push(`Infoseite /${o}/: persönlicher Einleitungssatz (l8-info-lead) fehlt.`);
   });
   ['impressum', ...WEB_ALLTAG_INFOSEITEN].forEach(o => {
     const datei = path.join(ziel, o, 'index.html');

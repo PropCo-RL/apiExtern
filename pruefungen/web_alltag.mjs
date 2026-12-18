@@ -403,8 +403,10 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (vor.von !== tag(0) || vor.bis !== tag(7)) liste.push(`Formular: Datum nicht vorbelegt (von ${vor.von}, bis ${vor.bis}; erwartet ${tag(0)} und ${tag(7)}).`);
   if (a.von !== '2026-12-01' || a.bis !== '2026-12-17') liste.push('Formular: Vorbelegung überschreibt eingegebenes Datum.');
   if ((stadtseite.match(/placeholder="Handy oder E-Mail"/g) || []).length) liste.push('Formular: Kontaktfeld wiederholt die Beschriftung als Platzhalter.');
+  // Inhaber 18.12.: E-Mail als Vorschlag (leichter zu bearbeiten als Handynummer); Handy bleibt erlaubt
+  if (!/<label for="anfrage-kontakt">E-Mail oder Handy<\/label><input[^>]*placeholder="z\. B\. info@firma\.de"[^>]*autocomplete="email"/.test(stadtseite)) liste.push('Formular: Kontaktfeld schlägt nicht „z. B. info@firma.de“ vor (E-Mail oder Handy).');
   const leer = await web_alltag_sende_formular(stadtseite, { 'anfrage-kontakt': '' }, 201);
-  if (leer.gesendet.length || !/Handynummer oder E-Mail/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
+  if (leer.gesendet.length || !/E-Mail-Adresse oder Handynummer/.test(leer.meldung)) liste.push('Formular: ohne Kontakt trotzdem gesendet.');
 }
 
 // -----------------------------------------------------------------

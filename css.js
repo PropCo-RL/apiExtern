@@ -21,15 +21,9 @@ const SHARED_CSS = `
     @media (max-width: 767px) { .l8-oben[style] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); border-radius: 0; padding: 1.4rem 12px 5rem; } }
     .l8-oben[style] .l8-titel { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45); }
     .l8-oben[style] .l8-bewertung-fest { background: #fff; border-radius: 999px; padding: 0.2rem 0.8rem; }
-    .l8-bewertung-fest { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0.3rem 0 1rem; color: #1f2937; text-decoration: none; font-size: 1rem; }
+    .l8-bewertung-fest { display: inline-flex; margin: 0.3rem 0 1rem; }
+    .l8-bewertung-fest img { display: block; width: 165px; height: auto; }
     .l8-held .l8-bewertung-fest { margin: 0; }
-    .l8-bw-logo { display: inline-flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border-radius: 4px; font-weight: 800; font-size: 0.8rem; line-height: 1; }
-    .l8-bw-booking { background: #003580; color: #fff; }
-    .l8-bw-airbnb { color: #ff385c; border: 2px solid #ff385c; border-radius: 50%; font-size: 0.75rem; }
-    .l8-bw-google { font-size: 1.05rem; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .l8-bewertung-fest strong { font-size: 1.1rem; margin-left: 0.15rem; }
-    .l8-bw-sterne { letter-spacing: 1px; background: linear-gradient(90deg, #f5b301 var(--l8-wert), #c4c4c4 var(--l8-wert)); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.1rem; }
-    .l8-bw-anzahl { color: var(--pico-muted-color); font-size: 0.9rem; }
     .l8-titel { font-size: clamp(1.55rem, 6.2vw, 2.2rem); font-weight: 700; margin-bottom: 0.4rem; text-wrap: balance; }
     a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
     @media (max-width: 767px) { .l8-held { margin-top: 0; } header.container { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; } }

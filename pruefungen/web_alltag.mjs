@@ -40,6 +40,9 @@
 //     Startseite hat EINE Überschrift mit Bewertung darunter, das Formular dort ohne eigene Überschrift/Erklärtext, nur „Unverbindlich & kostenlos“;
 //     Stadtseite behält die Formular-Überschrift (steht unten, Sprungziel); keine Stecknadel-Symbole; Vorteile als 5 kurze Fakten;
 //     Adressen am iPhone nicht mehr als gepunkteter Link; kein Symbol-Skript von unpkg mehr.
+// 16. Fußzeile wie Limehome (Inhaber 18.12., Screenshot limehome.com vs. a.l8street.com): grauer Grund über die ganze Breite,
+//     Spalten Marke · Monteurwohnungen · Kontakt, unten Leiste „© <Jahr> L8 Street GmbH“ + Impressum · Datenschutz · AGB · Cookies.
+//     Kleine Orte aus Spalte W (Böblingen, Mühlacker, Tübingen …) nur als kleiner Text darunter – kein großer Ort doppelt.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -486,6 +489,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
+  web_alltag_pruefe_fuss(start, liste);
   const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Heilbronn<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Heilbronn: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
@@ -554,4 +558,20 @@ export function web_alltag_pruefe_regionen(start, impressum, liste = fehler) {
   const weitere = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Weitere Orte<')) || '';
   if (/cluster-main-link">Gera</.test(start) || start.includes('Gagarinstraße')) liste.push('Startseite: Gera hat noch einen Block mit Wohnungskarten.');
   if (!/href="\/gera\/" class="sub-region-btn">Gera</.test(weitere)) liste.push('Startseite: Knopf „Gera“ fehlt unter „Weitere Orte“.');
+}
+
+// -----------------------------------------------------------------
+// 16. ALLTAGSFALL FUSSZEILE (Inhaber 18.12.): wie Limehome, kleine Orte aus Spalte W als kleiner Text
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_fuss(start, liste = fehler) {
+  const fuss = (start.match(/<footer[\s\S]*?<\/footer>/) || [''])[0];
+  const klein = (fuss.match(/class="l8-fuss-klein"[\s\S]*?<\/p>/) || [''])[0];
+  const kleinOrte = [...klein.matchAll(/<a href="\/[a-z0-9]+\/">([^<]+)<\/a>/g)].map(m => m[1]);
+  ['Böblingen', 'Mühlacker', 'Tübingen'].filter(o => !kleinOrte.includes(o)).forEach(o => liste.push(`Fußzeile: kleiner Ort „${o}“ fehlt.`));
+  ['Pforzheim', 'Stuttgart', 'Gera'].filter(o => kleinOrte.includes(o)).forEach(o => liste.push(`Fußzeile: großer Ort „${o}“ doppelt im kleinen Text.`));
+  if (kleinOrte.join() !== [...kleinOrte].sort((a, b) => a.localeCompare(b, 'de')).join()) liste.push('Fußzeile: kleine Orte nicht alphabetisch.');
+  if (!/<strong>Monteurwohnungen<\/strong>/.test(fuss) || !/<strong>Kontakt<\/strong>/.test(fuss) || !/class="l8-fuss-marke"/.test(fuss)) liste.push('Fußzeile: Spalten Marke, Monteurwohnungen, Kontakt fehlen.');
+  const jahr = String(new Date().getFullYear());
+  if (!new RegExp(`class="l8-fuss-leiste"[\\s\\S]*© ${jahr} L8 Street GmbH[\\s\\S]*Impressum`).test(fuss) || /L8_/.test(fuss)) liste.push('Fußzeile: untere Leiste „© Jahr L8 Street GmbH“ mit Rechtlichem fehlt.');
+  if (!/\.l8-fuss \{[^}]*background: #f5f5f4[^}]*box-shadow: 0 0 0 100vmax #f5f5f4/.test(start)) liste.push('Fußzeile: grauer Grund über die ganze Breite fehlt.');
 }

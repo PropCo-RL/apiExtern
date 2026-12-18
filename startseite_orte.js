@@ -69,12 +69,21 @@ function startseiteOrtBlockHtml(schluessel, regionsMap, kachelnHtml, knoepfeHtml
     `;
 }
 
-// Footer: Links nur auf große Orte, deren Stadtseite es gibt
-function startseiteFussOrteHtml(stadtSeiten) {
-  return GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).concat(FUSS_WEITERE).filter(k => stadtSeiten.has(k))
-    .map(k => [k, startseiteKurzName(k[0].toUpperCase() + k.slice(1)).replace(/amrhein$/, '')])
-    .sort((a, b) => a[1].localeCompare(b[1], 'de')) // Inhaber 17.12.: alphabetisch
-    .map(([k, name]) => `<a href="/${k}/">${name}</a>`).join(' ');
+// Footer (Inhaber 18.12.): große Orte als Spalte, alle übrigen Orte aus Spalte W nur als kleiner Text, Jahr in der Leiste.
+// stadtSeiten: Map Schlüssel -> Name (jede gebaute Stadtseite)
+function startseiteFussHtml(fussHtml, stadtSeiten, jahr) {
+  const gross = GROSSE_ORTE.flatMap(([haupt]) => [].concat(haupt)).concat(FUSS_WEITERE).filter(k => stadtSeiten.has(k));
+  const klein = [...stadtSeiten.keys()].filter(k => !gross.includes(k));
+  return fussHtml.replace('<!-- L8_ORTE -->', startseiteFussLinksHtml(gross, stadtSeiten, ''))
+    .replace('<!-- L8_ORTE_KLEIN -->', startseiteFussLinksHtml(klein, stadtSeiten, ' '))
+    .replace('<!-- L8_JAHR -->', String(jahr));
+}
+
+// Links alphabetisch (Inhaber 17.12.), Kurzname ohne „am Rhein“
+function startseiteFussLinksHtml(schluessel, stadtSeiten, trenner) {
+  return schluessel.map(k => [k, startseiteKurzName(stadtSeiten.get(k))])
+    .sort((a, b) => a[1].localeCompare(b[1], 'de'))
+    .map(([k, name]) => `<a href="/${k}/">${name}</a>`).join(trenner);
 }
 
 function startseiteWeitereHtml(schluessel, regionsMap) {
@@ -89,4 +98,4 @@ function startseiteWeitereHtml(schluessel, regionsMap) {
     `;
 }
 
-module.exports = { startseiteOrteHtml, startseiteFussOrteHtml };
+module.exports = { startseiteOrteHtml, startseiteFussHtml };

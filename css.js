@@ -103,15 +103,22 @@ const SHARED_CSS = `
     .l8-ort-namen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
     .l8-ort-trenner { color: var(--pico-muted-color); font-weight: 700; }
 
-    /* FOOTER (Inhaber 17.12.): kompakt, Orte als eine Zeile, Kontakt und Rechtliches nebeneinander */
-    .l8-fuss { max-width: 1200px; padding-left: 15px !important; padding-right: 15px !important; margin-top: 1rem; border-top: 1px solid var(--pico-border-color); padding-top: 1.1rem !important; padding-bottom: 1.1rem !important; font-size: 0.85rem; }
-    .l8-fuss a { color: inherit; }
-    .l8-fuss-orte { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-bottom: 0.9rem; }
-    .l8-fuss-orte strong { flex-basis: 100%; }
-    .l8-fuss-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .l8-fuss-spalten > div { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start; }
+    /* FOOTER (Inhaber 18.12.): wie Limehome – grauer Grund über die ganze Breite, Spalten, unten Leiste mit © und Rechtlichem */
+    .l8-fuss { max-width: 1200px; padding-left: 15px !important; padding-right: 15px !important; margin-top: 2.5rem; padding-top: 2.2rem !important; padding-bottom: 1.2rem !important; font-size: 0.9rem; background: #f5f5f4; box-shadow: 0 0 0 100vmax #f5f5f4; clip-path: inset(0 -100vmax -100vmax); color: #1f2937; }
+    .l8-fuss a { color: inherit; text-decoration: none; }
+    .l8-fuss a:hover { text-decoration: underline; }
+    .l8-fuss strong { font-size: 1rem; margin-bottom: 0.35rem; }
+    .l8-fuss-spalten { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 1.5rem; }
+    .l8-fuss-spalten > div { display: flex; flex-direction: column; gap: 0.45rem; align-items: flex-start; }
+    .l8-fuss-marke strong { font-size: 1.6rem; line-height: 1.2; }
+    .l8-fuss-orte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem 1rem; width: 100%; }
+    .l8-fuss-klein { margin: 1.5rem 0 0; font-size: 0.75rem; line-height: 1.7; color: var(--pico-muted-color); }
+    .l8-fuss-klein a { margin-right: 0.35rem; }
+    .l8-fuss-leiste { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid #e2e2e0; font-size: 0.8rem; }
     .l8-fuss-spalten a { white-space: nowrap; }
+    .l8-fuss-leiste a { white-space: nowrap; }
     @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
+    @media (max-width: 575px) { .l8-fuss-orte { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }
     .cluster-main-link:hover { color: var(--pico-primary); }

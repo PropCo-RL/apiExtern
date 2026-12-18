@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
-const { startseiteOrteHtml, startseiteFussOrteHtml } = require('./startseite_orte');
+const { startseiteOrteHtml, startseiteFussHtml } = require('./startseite_orte');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
@@ -248,8 +248,12 @@ async function buildSite() {
   const heute = process.env.L8_HEUTE || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const kiEintraege = []; // -> /llms.txt
   // Nur auf eine Stadtseite verlinken, die es auch gibt (Stadtseiten entstehen aus regions bzw. city)
-  const stadtSeiten = new Set(apartments.flatMap(a => parseApartmentRegions(a).regionList.map(stadtSchluessel)).filter(Boolean));
-  FOOTER_HTML = FOOTER_HTML.replace('<!-- L8_ORTE -->', startseiteFussOrteHtml(stadtSeiten));
+  const stadtSeiten = new Map(); // Schlüssel -> Name (Spalte W)
+  apartments.forEach(a => parseApartmentRegions(a).regionList.forEach(n => {
+    const k = stadtSchluessel(n);
+    if (k) stadtSeiten.set(k, stadtSeiten.has(k) ? bessererStadtName(stadtSeiten.get(k), n) : n);
+  }));
+  FOOTER_HTML = startseiteFussHtml(FOOTER_HTML, stadtSeiten, new Date().getFullYear());
 
   // 1. APARTMENT-DETAILSEITEN GENERIEREN (/a/...) (Favicon-Stelle 1)
   apartments.forEach(apt => {

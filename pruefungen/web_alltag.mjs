@@ -499,6 +499,8 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!karteOhne || /l8-karte-daten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
   const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];
   if (!/l8-cookie-nein/.test(banner) || !/l8-cookie-ja/.test(banner) || /secondary outline/.test(banner)) liste.push('Cookie-Hinweis: Knöpfe „Ablehnen“/„Akzeptieren“ nicht im lesbaren Stil.');
+  // Inhaber 18.12. (wie Limehome): „Akzeptieren“ zuerst, beide Knöpfe gleich groß und gleich gestaltet (kein Drängen)
+  if (banner.indexOf('l8-cookie-ja') > banner.indexOf('l8-cookie-nein') || !/#cookie-banner button \{[^}]*width: 100%/.test(start) || /\.l8-cookie-nein \{ background: transparent/.test(start)) liste.push('Cookie-Hinweis: „Akzeptieren“ nicht zuerst oder Knöpfe nicht gleich groß/gleich gestaltet.');
   if (!/Google Analytics/.test(banner) || !/Google Ads/.test(banner)) liste.push('Cookie-Hinweis nennt Google Analytics/Google Ads nicht mehr.');
   const kopf = (start.match(/<header[\s\S]*?<\/header>/) || [''])[0];
   if (!/<svg/.test(kopf) || !/wa\.me\/4917684801295/.test(kopf)) liste.push('Kopf: WhatsApp-Zeichen an der Nummer fehlt.');

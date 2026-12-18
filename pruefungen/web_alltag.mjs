@@ -541,9 +541,12 @@ export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
   if (!/aria-label="Angebot anfordern"/.test(formular(start))) liste.push('Startseite: Formular ohne Namen für Vorleseprogramme.');
   if (!/<h3>Angebot anfordern<\/h3>/.test(formular(stadt))) liste.push('Stadtseite: Formular-Überschrift „Angebot anfordern“ fehlt (Sprungziel unten).');
   [start, stadt].forEach((html, i) => { if (!/Unverbindlich (&amp;|&) kostenlos/.test(formular(html))) liste.push(`${i ? 'Stadtseite' : 'Startseite'}: Hinweis „Unverbindlich & kostenlos“ am Knopf fehlt.`); });
-  // Inhaber 18.12.: großes echtes Wohnungsfoto (KF6, erstes Bild) hinter Überschrift und Formular
-  const oben = (start.match(/<div class="l8-oben"[^>]*>/) || [''])[0];
-  if (!oben.includes(FOTOS[0]) || !/<div class="l8-oben"[\s\S]*?<div class="l8-held"[\s\S]*?<section id="angebot"/.test(start)) liste.push('Startseite: großes Wohnungsfoto (Wohnung a/kf6, im Sheet „Pforzheim KF F6“) über dem Formular fehlt.');
+  // Inhaber 18.12.: echtes Wohnungsfoto (Wohnung a/kf6) NEBEN dem Formular, nicht dahinter – das Formular verdeckte sonst das Zimmer
+  const oben = (start.match(/<div class="l8-oben[^>]*>/) || [''])[0];
+  if (/background-image/.test(oben)) liste.push('Startseite: Foto liegt noch hinter dem Formular (soll daneben stehen).');
+  const fotoNeben = (start.match(/<section id="angebot"[\s\S]{0,20000}?<\/div>\s*<img class="l8-oben-foto"[^>]*>/) || [''])[0];
+  if (!fotoNeben.includes(FOTOS[0]) || !/alt="[^"]{10,}"/.test(fotoNeben.slice(fotoNeben.lastIndexOf('<img')))) liste.push('Startseite: Wohnungsfoto (Wohnung a/kf6, im Sheet „Pforzheim KF F6“) neben dem Formular fehlt oder hat keinen Bildtext.');
+  if (!/--l8-foto:/.test(oben) || !/\.l8-oben-geteilt \.l8-held \{[^}]*var\(--l8-foto\)/.test(start)) liste.push('Startseite: Fotostreifen mit Überschrift am Handy fehlt.');
   // Inhaber 18.12.: fester Knopf erst nach etwas Scrollen – verdeckt beim ersten Aufruf keine Wohnung
   if (!/window\.scrollY > 500/.test(stadt)) liste.push('Stadtseite: fester Knopf erscheint schon ohne Scrollen und verdeckt die erste Wohnung.');
   if (/📍/.test(start) || /📍/.test(stadt)) liste.push('Stecknadel-Symbol 📍 noch auf Start- oder Stadtseite.');

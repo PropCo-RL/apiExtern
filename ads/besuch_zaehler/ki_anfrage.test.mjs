@@ -88,6 +88,8 @@ test('Schutz vor Flut: höchstens 30 KI-Anfragen je Stunde, danach 429 und nicht
 
 test('Mail: Empfänger benachrichtigung@l8street.com, Betreff mit Umlauten lesbar kodiert, Text als UTF-8', () => {
   assert.equal(MAIL_KONFIG.an, 'benachrichtigung@l8street.com');
+  // Inhaber 18.12.: dieselbe Freigabe wie die Jobs im Write-Repo (gmail.modify) – gmail.send ist für das Dienstkonto nicht freigegeben (401)
+  assert.equal(MAIL_KONFIG.scope, 'https://www.googleapis.com/auth/gmail.modify');
   const roh = Buffer.from(mail_baue_roh({ betreff: 'Neue Anfrage (Website): Mühlacker, 2 Personen', text: 'Größe: 2' }), 'base64url').toString('utf8');
   assert.match(roh, /^To: benachrichtigung@l8street\.com\r\n/m);
   assert.match(roh, new RegExp(`Subject: =\\?UTF-8\\?B\\?${Buffer.from('Neue Anfrage (Website): Mühlacker, 2 Personen').toString('base64')}\\?=`));

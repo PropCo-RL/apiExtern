@@ -49,7 +49,10 @@
 //     (Check-in-Mail) und verweist für Storno auf die AGB statt eigene Fristen zu erfinden.
 //     Inhaber 18.12. (Screenshot /ueber-uns/): kein Knopf „Zurück zur Startseite“ mehr, das Logo oben ist ein echter Link
 //     auf die Startseite (wie Limehome); Inhaber 18.12. „liebevoller formuliert analog zu Limehome“: jede Infoseite beginnt
-//     mit einem kurzen, persönlichen Einleitungssatz (Klasse l8-info-lead, größer gesetzt); „Über uns“ nennt die Zahlen aus dem Monteurzimmer.de-Profil (über 150 Apartments, über 600 Betten).
+//     mit einem kurzen Einleitungssatz (Klasse l8-info-lead, größer gesetzt); Inhaber 18.12. (Screenshot Limehome „Über uns“):
+//     sachlich statt werblich (keine Ausrufezeichen), oben ein aufgehelltes Wohnungsfoto mit Titel mittig (l8-info-held),
+//     kein abgesetzter weißer Kasten mehr („wirkt wie Pop-up“) – Inhalt direkt auf dem Seitenhintergrund;
+//     „Über uns“ mit zwei Kacheln (Ziel, Versprechen) und drei Zahlen (150 Apartments, 600 Betten, 10.000 Aufträge); „Über uns“ nennt die Zahlen aus dem Monteurzimmer.de-Profil (über 150 Apartments, über 600 Betten).
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -597,6 +600,9 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
     if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
     if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test((html.match(/<main[\s\S]*?<\/main>/) || [''])[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
     if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
+    const held = (html.match(/<section class="l8-info-held"[\s\S]*?<\/section>/) || [''])[0];
+    if (!/<h1>/.test(held) || !/l8-info-lead/.test(held)) liste.push(`Infoseite /${o}/: Kopfbereich mit Titel und Einleitung (l8-info-held) fehlt.`);
+    if (/!/.test(html.split('<main')[1]?.split('</main>')[0]?.replace(/<!--[\s\S]*?-->/g, '') || '')) liste.push(`Infoseite /${o}/: Ausrufezeichen im Text – bitte sachlich.`);
     if (!/<p class="l8-info-lead">[^<]{40,}/.test(html) || !/\.legal-content \.l8-info-lead \{ font-size: 1\.2rem/.test(html)) liste.push(`Infoseite /${o}/: persönlicher Einleitungssatz (l8-info-lead) fehlt.`);
   });
   ['impressum', ...WEB_ALLTAG_INFOSEITEN].forEach(o => {
@@ -606,6 +612,8 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
   if (!/<a href="\/" class="l8-logo"[^>]*>L8 Street<\/a>/.test(start)) liste.push('Kopf: Logo „L8 Street“ ist kein Link auf die Startseite.');
   const ueber = fs.existsSync(path.join(ziel, 'ueber-uns', 'index.html')) ? fs.readFileSync(path.join(ziel, 'ueber-uns', 'index.html'), 'utf8') : '';
   if (!/über 150 Apartments/.test(ueber) || !/über 600 Betten/.test(ueber)) liste.push('Über uns: Zahlen 150 Apartments / 600 Betten fehlen.');
+  if (!/\.legal-content \{ background: transparent; box-shadow: none; padding: 0;/.test(ueber)) liste.push('Unterseiten: Inhalt steht noch in einem abgesetzten Kasten (wirkt wie Pop-up).');
+  if ((ueber.match(/class="l8-info-kachel"/g) || []).length !== 2 || (ueber.match(/class="l8-info-zahl"/g) || []).length !== 3) liste.push('Über uns: zwei Kacheln (Ziel, Versprechen) und drei Zahlen fehlen.');
   const hilfe = fs.existsSync(path.join(ziel, 'hilfe', 'index.html')) ? fs.readFileSync(path.join(ziel, 'hilfe', 'index.html'), 'utf8') : '';
   if (!/ab 16 Uhr/.test(hilfe) || !/bis 10 Uhr/.test(hilfe) || !/href="\/agb\/"/.test(hilfe)) liste.push('Hilfe & FAQ: Anreise 16 Uhr, Abreise 10 Uhr oder Verweis auf die AGB fehlt.');
 }

@@ -120,6 +120,17 @@ const SHARED_CSS = `
     @media (max-width: 1023px) { .l8-fuss-spalten { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
     .legal-content .l8-info-lead { font-size: 1.2rem; line-height: 1.55; color: var(--pico-h3-color, #0f172a); margin-bottom: 1.2rem; }
+    .l8-info-held { text-align: center; padding: 3.5rem 1rem 3rem; margin: 0 0 2rem; border-radius: 12px; background-size: cover; background-position: center; }
+    .legal-content .l8-info-held h1 { border-bottom: none; font-size: 2.6rem; margin-bottom: 0.8rem; }
+    .l8-info-held .l8-info-lead { max-width: 640px; margin: 0 auto !important; }
+    .l8-info-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; text-align: center; margin: 0 0 1.5rem; }
+    .l8-info-zahl strong { display: block; font-size: 2rem; line-height: 1.1; }
+    .l8-info-zahl span { font-size: 0.9rem; color: var(--pico-muted-color); }
+    .l8-info-kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.5rem 0; }
+    .l8-info-kachel { border: 1px solid #d5d9e0; border-radius: 12px; padding: 1.2rem; }
+    .l8-info-kachel h3 { margin-bottom: 0.5rem; }
+    .l8-info-kachel p { margin: 0; }
+    @media (max-width: 575px) { .l8-info-kacheln { grid-template-columns: 1fr; } .legal-content .l8-info-held h1 { font-size: 2rem; } }
     .l8-info-kontakt { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.8rem; }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }

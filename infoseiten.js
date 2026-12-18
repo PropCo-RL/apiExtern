@@ -20,90 +20,101 @@ function infoFrageHtml(frage, antwort) {
   return `<details><summary>${frage}</summary><p>${antwort}</p></details>`;
 }
 
+// Kopfbereich wie Limehome: aufgehelltes Wohnungsfoto, Titel und Einleitung mittig (Inhaber 18.12.)
+function infoSeiteHtml(seite, fotoUrl) {
+  const stil = fotoUrl ? ` style="background-image: linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.8)), url('${fotoUrl}');"` : '';
+  return `<section class="l8-info-held"${stil}>
+        <h1>${seite.titel}</h1>
+        <p class="l8-info-lead">${seite.lead}</p>
+      </section>
+      ${seite.html}`;
+}
+
+function infoKachelHtml(titel, text) {
+  return `<div class="l8-info-kachel"><h3>${titel}</h3><p>${text}</p></div>`;
+}
+
+function infoZahlHtml(wert, text) {
+  return `<div class="l8-info-zahl"><strong>${wert}</strong><span>${text}</span></div>`;
+}
+
 const INFO_SEITEN = [
   {
     ordner: 'ueber-uns', titel: 'Über uns', linkText: 'Über uns',
-    html: `<h1>Über uns</h1>
-      <p class="l8-info-lead">Wer auf Montage ist, arbeitet hart – und hat abends ein richtiges Zuhause verdient. Genau dafür gibt es L8 Street.</p>
-      <p>Wir vermieten möblierte Monteurwohnungen an Firmen und ihre Teams: über 150 Apartments mit über 600 Betten. Seit 2020 haben wir über 10.000 Aufträge begleitet – vom einzelnen Techniker für eine Woche bis zum ganzen Bautrupp für mehrere Monate.</p>
-      <h2>Was uns wichtig ist</h2>
-      <ul>
-        <li><strong>Platz für sich:</strong> ganze Wohnungen mit eigener Küche und eigenem Bad statt geteilter Zimmer.</li>
-        <li><strong>Ankommen und wohlfühlen:</strong> WLAN und Waschmaschine sind immer dabei, ohne Aufpreis.</li>
-        <li><strong>Für Sie da:</strong> schnelle Antworten per WhatsApp und E-Mail, eine saubere Rechnung mit ausgewiesener MwSt.</li>
-      </ul>
-      <p>Alle unsere Orte finden Sie unten in der Fußzeile. Wir freuen uns auf Ihr Team!</p>
-      ${infoKontaktHtml('Hallo sagen')}`
+    lead: 'L8 Street vermietet möblierte Monteurwohnungen an Firmen und ihre Teams – ganze Wohnungen mit Küche, Bad, WLAN und Waschmaschine.',
+    html: `<div class="l8-info-zahlen">
+        ${infoZahlHtml('150+', 'Apartments')}
+        ${infoZahlHtml('600+', 'Betten')}
+        ${infoZahlHtml('10.000+', 'Aufträge seit 2020')}
+      </div>
+      <p>Wir betreuen über 150 Apartments mit über 600 Betten – für einzelne Techniker über eine Woche ebenso wie für ganze Bautrupps über mehrere Monate.</p>
+      <div class="l8-info-kacheln">
+        ${infoKachelHtml('Unser Ziel', 'Teams auf Montage sollen nah am Einsatzort in einer vollständigen Wohnung unterkommen – ohne geteilte Zimmer und ohne Aufpreis für WLAN oder Waschmaschine.')}
+        ${infoKachelHtml('Unser Versprechen', 'Schnelle Antwort per WhatsApp und E-Mail, ein klares Angebot mit Netto-Preis und eine Rechnung mit ausgewiesener MwSt.')}
+      </div>
+      <p>Alle Orte finden Sie unten in der Fußzeile.</p>
+      ${infoKontaktHtml('Fragen')}`
   },
   {
     ordner: 'nachhaltigkeit', titel: 'Nachhaltigkeit', linkText: 'Nachhaltigkeit',
-    html: `<h1>Nachhaltigkeit</h1>
-      <p class="l8-info-lead">Gut wohnen und dabei sorgsam mit Ressourcen umgehen – das passt für uns ganz selbstverständlich zusammen.</p>
-      <ul>
-        <li><strong>Vorhandener Wohnraum:</strong> Wir geben bestehenden Wohnungen ein neues Leben, statt neu zu bauen.</li>
-        <li><strong>Kurze Wege:</strong> Wer nah am Einsatzort wohnt, spart sich tägliche Pendelfahrten – und hat mehr Feierabend.</li>
-        <li><strong>Selbst kochen:</strong> Mit eigener Küche kocht Ihr Team, worauf es Lust hat, statt jeden Tag auswärts zu essen.</li>
+    lead: 'Unser Beitrag ist praktisch: vorhandenen Wohnraum nutzen, Wege kurz halten und Papier vermeiden.',
+    html: `<ul>
+        <li><strong>Vorhandener Wohnraum:</strong> Wir nutzen bestehende Wohnungen statt neu zu bauen.</li>
+        <li><strong>Kurze Wege:</strong> Wohnen nahe am Einsatzort spart tägliche Pendelfahrten.</li>
+        <li><strong>Eigene Küche:</strong> Selbst kochen statt täglich auswärts essen.</li>
         <li><strong>Digital statt Papier:</strong> Angebot, Rechnung und Zugangscode kommen per E-Mail oder WhatsApp.</li>
       </ul>
-      <p>Wir lernen gern dazu. Haben Sie eine Idee, was wir besser machen können?</p>
-      ${infoKontaktHtml('Idee teilen')}`
+      ${infoKontaktHtml('Vorschlag senden')}`
   },
   {
     ordner: 'hilfe', titel: 'Hilfe & FAQ', linkText: 'Hilfe & FAQ',
-    html: `<h1>Hilfe & FAQ</h1>
-      <p class="l8-info-lead">Hier finden Sie Antworten auf die Fragen, die uns am häufigsten erreichen. Und wenn etwas fehlt: Schreiben Sie uns einfach.</p>
-      ${infoFrageHtml('Wie buche ich?', 'Wohnung auswählen, Zeitraum wählen und „Jetzt verbindlich buchen“. Lieber erst ein Angebot? Dann fordern Sie es unverbindlich an oder schreiben uns per WhatsApp.')}
+    lead: 'Antworten auf die häufigsten Fragen zu Buchung, Anreise und Bezahlung. Fehlt etwas, schreiben Sie uns.',
+    html: `${infoFrageHtml('Wie buche ich?', 'Wohnung auswählen, Zeitraum wählen und „Jetzt verbindlich buchen“. Alternativ ein unverbindliches Angebot anfordern oder per WhatsApp anfragen.')}
       ${infoFrageHtml('Wann kann ich anreisen?', 'Anreise ab 16 Uhr, Abreise bis 10 Uhr vormittags.')}
-      ${infoFrageHtml('Wie bekomme ich den Zugangscode?', 'Sobald Ihre Zahlung da ist, schicken wir Adresse, Etage und Zugangscode per E-Mail.')}
+      ${infoFrageHtml('Wie bekomme ich den Zugangscode?', 'Nach Zahlungseingang senden wir Adresse, Etage und Zugangscode per E-Mail.')}
       ${infoFrageHtml('Wie wird bezahlt?', 'Per Überweisung auf Rechnung, vor der Anreise. Für Firmen gelten Netto-Preise pro Nacht für die ganze Wohnung, dazu einmalig die Endreinigung, zzgl. MwSt.')}
-      ${infoFrageHtml('Kann ich stornieren?', 'Ja, nach den Stornoregeln in unseren <a href="/agb/">AGB</a>.')}
+      ${infoFrageHtml('Kann ich stornieren?', 'Es gelten die Stornoregeln in unseren <a href="/agb/">AGB</a>.')}
       ${infoFrageHtml('Was ist in der Wohnung?', 'Eigene Küche und eigenes Bad, WLAN und Waschmaschine ohne Aufpreis. Betten und Zimmer stehen auf jeder Wohnungsseite.')}
-      ${infoFrageHtml('Brauche ich eine Wohnungsgeberbestätigung?', 'Für die Anmeldung beim Bürgeramt schicken wir sie Ihnen gern auf Anfrage per E-Mail.')}
-      ${infoFrageHtml('Etwas funktioniert nicht?', 'Das tut uns leid! Schreiben Sie uns per WhatsApp mit Wohnung und Foto – wir kümmern uns gemeinsam mit unserem Hausmeister darum.')}
+      ${infoFrageHtml('Brauche ich eine Wohnungsgeberbestätigung?', 'Für die Anmeldung beim Bürgeramt senden wir sie auf Anfrage per E-Mail.')}
+      ${infoFrageHtml('Etwas funktioniert nicht?', 'Schreiben Sie uns per WhatsApp mit Wohnung und Foto. Wir kümmern uns gemeinsam mit unserem Hausmeister darum.')}
       ${infoKontaktHtml('Frage stellen')}`
   },
   {
     ordner: 'gruppenbuchung', titel: 'Gruppenbuchung', linkText: 'Gruppenbuchung',
-    html: `<h1>Gruppenbuchung</h1>
-      <p class="l8-info-lead">Das ganze Team unterbringen, ohne lange zu suchen? Sagen Sie uns einfach, wo, wann und wie viele – den Rest übernehmen wir.</p>
-      <ul>
-        <li><strong>Alles aus einer Hand:</strong> mehrere Wohnungen am selben Ort, ein Ansprechpartner für alles.</li>
-        <li><strong>Passend zusammengestellt:</strong> wenn nötig auch mit Wohnungen in den Nachbarorten.</li>
-        <li><strong>Flexibel bleiben:</strong> verlängern oder Personenzahl ändern – kurz per WhatsApp.</li>
+    lead: 'Für Teams stellen wir mehrere Wohnungen zusammen. Nennen Sie Ort, Zeitraum und Personenzahl.',
+    html: `<ul>
+        <li><strong>Ein Ansprechpartner:</strong> mehrere Wohnungen am selben Ort, eine Anfrage.</li>
+        <li><strong>Nachbarorte:</strong> wenn nötig ergänzt um Wohnungen in der Nähe.</li>
+        <li><strong>Änderungen:</strong> Verlängerung oder andere Personenzahl per WhatsApp.</li>
       </ul>
       <p><a href="/#angebot" role="button">Angebot anfordern</a></p>
       ${infoKontaktHtml('Gruppe anfragen')}`
   },
   {
     ordner: 'kontakt', titel: 'Kontakt', linkText: 'Kontakt',
-    html: `<h1>Kontakt</h1>
-      <p class="l8-info-lead">Wir sind gern für Sie da – ob Anfrage, Buchung oder eine kurze Frage zwischendurch.</p>
-      <p>Am schnellsten erreichen Sie uns per WhatsApp unter <a href="${WHATSAPP}">+49 176 8480 1295</a>.</p>
+    lead: 'Für Anfragen, Buchungen und Fragen während des Aufenthalts erreichen Sie uns per WhatsApp oder E-Mail.',
+    html: `<p>WhatsApp: <a href="${WHATSAPP}">+49 176 8480 1295</a></p>
       <p>E-Mail: support@L8Street.com</p>
       <p>Anschrift und Firmendaten stehen im <a href="/impressum/">Impressum</a>.</p>
       ${infoKontaktHtml('Schreiben')}`
   },
   {
     ordner: 'vermieten', titel: 'An L8 Street vermieten', linkText: 'An L8 Street vermieten',
-    html: `<h1>An L8 Street vermieten</h1>
-      <p class="l8-info-lead">Ihre Wohnung verdient Mieter, die sie schätzen – und Sie einen Partner, der sich kümmert.</p>
-      <p>Sie haben eine Wohnung oder ein Haus in einer unserer Städte oder in der Nähe? Bieten Sie sie uns zur Anmietung an.</p>
-      <ul>
-        <li><strong>Verlässliche Gäste:</strong> Bei uns wohnen Firmen und ihre Teams.</li>
-        <li><strong>Weniger Aufwand für Sie:</strong> Reinigung und Hausmeister organisieren wir.</li>
-        <li><strong>Persönlich:</strong> ein fester Ansprechpartner für Sie.</li>
+    lead: 'Sie haben eine Wohnung oder ein Haus in einer unserer Städte oder in der Nähe? Bieten Sie es uns zur Anmietung an.',
+    html: `<ul>
+        <li><strong>Mieter:</strong> Firmen und ihre Teams.</li>
+        <li><strong>Betrieb:</strong> Reinigung und Hausmeister organisieren wir.</li>
+        <li><strong>Kontakt:</strong> ein fester Ansprechpartner.</li>
       </ul>
-      <p>Schicken Sie uns Adresse, Wohnfläche, Zimmerzahl, Wunschmiete und ein paar Fotos – wir melden uns bei Ihnen.</p>
+      <p>Senden Sie uns Adresse, Wohnfläche, Zimmerzahl, Wunschmiete und einige Fotos. Wir melden uns.</p>
       ${infoKontaktHtml('Wohnung anbieten')}`
   },
   {
     ordner: 'verkaufen', titel: 'An L8 Street verkaufen', linkText: 'An L8 Street verkaufen',
-    html: `<h1>An L8 Street verkaufen</h1>
-      <p class="l8-info-lead">Eine Immobilie zu verkaufen ist eine große Entscheidung. Wir hören zu und prüfen Ihr Angebot sorgfältig.</p>
-      <p>Sie möchten eine Wohnung oder ein Mehrfamilienhaus in unseren Regionen verkaufen? Erzählen Sie uns davon.</p>
-      <p>Schicken Sie uns Adresse, Baujahr, Wohnfläche, Preisvorstellung und ein paar Fotos – wir melden uns bei Ihnen.</p>
+    lead: 'Sie möchten eine Wohnung oder ein Mehrfamilienhaus in unseren Regionen verkaufen? Wir prüfen Ihr Angebot.',
+    html: `<p>Senden Sie uns Adresse, Baujahr, Wohnfläche, Preisvorstellung und einige Fotos. Wir melden uns.</p>
       ${infoKontaktHtml('Immobilie anbieten')}`
   }
 ];
 
-module.exports = { INFO_SEITEN };
+module.exports = { INFO_SEITEN, infoSeiteHtml };

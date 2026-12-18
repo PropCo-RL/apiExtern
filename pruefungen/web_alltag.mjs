@@ -2,7 +2,7 @@
 // WEB-ALLTAG – goldener Test der Website a.l8street.com mit realistischen Testdaten (kein Zugriff aufs echte Sheet)
 // Baut alle Seiten probeweise und prüft den Alltagsfall:
 //  1. Gleicher Ort in zwei Schreibweisen (Mühlacker / Muehlacker) ergibt EINEN Standort-Knopf, angezeigt mit Umlaut.
-//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf den Cent aufgerundet) und den Wohnungspreis.
+//  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf volle Euro abgerundet, Inhaber 18.12.) und den Wohnungspreis.
 //  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
 //  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
 //  5. Startseite: je Standort Überschrift „Pforzheim“, darunter die freien Wohnungen als Kacheln
@@ -172,8 +172,9 @@ export function web_alltag_pruefe_standorte(startseite, ziel, liste = fehler) {
 // -----------------------------------------------------------------
 export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
   const text = stadtseite.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  if (!text.includes('ab 11,13 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 11,13 € pro Person/Nacht“ fehlt.');
-  if (!text.includes('ab 14,84 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 14,84 € pro Person/Nacht“ fehlt.');
+  if (!text.includes('ab 11 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 11 € pro Person/Nacht“ (abgerundet) fehlt.');
+  if (!text.includes('ab 14 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 14 € pro Person/Nacht“ (abgerundet) fehlt.');
+  if (/\d,\d\d € pro Person/.test(text)) liste.push('Preis pro Person mit Cent statt volle Euro (Inhaber 18.12.: abrunden).');
   if (!text.includes('Ganze Wohnung ab 89 € / Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € / Nacht“ fehlt.');
   if (!text.includes('ab 70 € / Nacht')) liste.push('Wohnung ohne Bettenzahl: alte Anzeige „ab 70 € / Nacht“ fehlt.');
   if (/ab 70 € pro Person/.test(text)) liste.push('Wohnung ohne Bettenzahl zeigt geratenen Preis pro Person.');
@@ -469,7 +470,7 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   ['https://a.l8street.com/api/wohnungen.json', 'https://a.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
     if (!llms.includes(t)) liste.push(`llms.txt: „${t}“ fehlt (Schnittstelle für Assistenten).`);
   });
-  if (!/ab 11,13 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
+  if (!/ab 11 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
 
   // Copilot-Review #55: fehlt der Nachtpreis im Sheet, darf kein abgeleiteter Preis pro Person erscheinen (Ersatzpreis 49 € wäre geraten)
   const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-ki-'));
@@ -640,4 +641,13 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   if (!/<img src="\/bewertung_zeile\.png"[^>]*alt="[^"]*4,4[^"]*"/.test(zeile(start))) liste.push('Startseite: Bewertungszeile ist nicht das Bild /bewertung_zeile.png mit Alt-Text 4,4.');
   if (!fs.existsSync(path.join(WURZEL, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt im Repo.');
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
+  web_alltag_pruefe_wohnung_preis(wohnung, liste);
+}
+
+// Wohnungsseite KF6 (89 €, 8 Betten): zuerst groß „ab 11 € pro Person/Nacht“, darunter der Wohnungspreis (Inhaber 18.12.)
+export function web_alltag_pruefe_wohnung_preis(wohnung, liste = fehler) {
+  const text = wohnung.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const pp = text.indexOf('ab 11 € pro Person/Nacht'), ganz = text.indexOf('Ganze Wohnung 89 € pro Nacht');
+  if (!/<h3[^>]*>ab 11 € pro Person\/Nacht<\/h3>/.test(wohnung)) liste.push('Wohnungsseite KF6: „ab 11 € pro Person/Nacht“ nicht als große Zeile oben.');
+  if (ganz < 0 || pp < 0 || ganz < pp) liste.push('Wohnungsseite KF6: „Ganze Wohnung 89 € pro Nacht“ fehlt oder steht nicht unter dem Preis pro Person.');
 }

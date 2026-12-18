@@ -644,6 +644,20 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   if (!fs.existsSync(path.join(ziel, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt in der gebauten Seite.');
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
   web_alltag_pruefe_wohnung_preis(wohnung, liste);
+  web_alltag_pruefe_titelfoto(liste);
+}
+
+// Titelfoto der Karte (Inhaber 18.12.): für Wohnungen mit unschönem ersten Foto (schwarzer Rand, Grundriss, Außenansicht)
+// steht ein festes Innenfoto; fehlt es in der Liste oder ist die Wohnung nicht eingetragen, bleibt das erste Foto.
+export function web_alltag_pruefe_titelfoto(liste = fehler) {
+  const { titelfotoWaehle, TITELFOTOS } = createRequire(import.meta.url)(path.join(WURZEL, 'titelfotos.js'));
+  const fotos = ['https://lh3.googleusercontent.com/d/AAA', 'https://lh3.googleusercontent.com/d/12X4bHt9hxW5pYvLOl5Pc0FBsQUq_azn-'];
+  if (titelfotoWaehle('a/hsf3', fotos) !== fotos[1]) liste.push('Titelfoto HSF3: festes Innenfoto statt Grundriss wird nicht gewählt.');
+  if (titelfotoWaehle('/a/HSF3/', fotos) !== fotos[1]) liste.push('Titelfoto HSF3: Pfad mit Schrägstrichen/Großschreibung wird nicht erkannt.');
+  if (titelfotoWaehle('a/hsf3', [fotos[0]]) !== fotos[0]) liste.push('Titelfoto HSF3: fehlt das feste Foto, muss das erste Foto bleiben.');
+  if (titelfotoWaehle('a/kf6', fotos) !== fotos[0]) liste.push('Titelfoto KF6: nicht eingetragene Wohnung muss das erste Foto behalten.');
+  if (titelfotoWaehle('a/kf6', []) !== undefined) liste.push('Titelfoto: ohne Fotos muss leer bleiben.');
+  if (Object.keys(TITELFOTOS).length < 10) liste.push('Titelfotos: Liste der 10 geprüften Wohnungen unvollständig.');
 }
 
 // Wohnungsseite KF6 (89 €, 8 Betten): zuerst groß „ab 11 € pro Person/Nacht“, darunter der Wohnungspreis (Inhaber 18.12.)

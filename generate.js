@@ -4,6 +4,7 @@ const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml, startseiteFussHtml } = require('./startseite_orte');
 const { INFO_SEITEN, infoSeiteHtml } = require('./infoseiten');
+const { titelfotoWaehle } = require('./titelfotos');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
@@ -156,7 +157,7 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   const addressDisplay = apt.isAnonymous
     ? `${apt.city || ortName} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`
     : apt.displayAddress;
-  const firstImg = optimizeImageUrl(parseImages(apt.images)[0], 600);
+  const firstImg = optimizeImageUrl(titelfotoWaehle(cleanPath, parseImages(apt.images)), 600);
   const loadingAttr = index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
   const badgeHtml = info.isDirectlyAvailable ? `<span class="badge badge-success">Sofort verfügbar</span>`
     : info.availableFromDate ? `<span class="badge badge-warning">Frei ab: ${info.availableFromDate}</span>`

@@ -119,7 +119,7 @@ const SHARED_CSS = `
     .l8-fuss-leiste a { white-space: nowrap; }
     @media (max-width: 1023px) { .l8-fuss-spalten { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
-    .l8-info-lead { font-size: 1.2rem; line-height: 1.55; color: var(--pico-h3-color, #0f172a); margin-bottom: 1.2rem; }
+    .legal-content .l8-info-lead { font-size: 1.2rem; line-height: 1.55; color: var(--pico-h3-color, #0f172a); margin-bottom: 1.2rem; }
     .l8-info-kontakt { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.8rem; }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }

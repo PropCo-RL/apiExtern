@@ -597,7 +597,7 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
     if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
     if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test((html.match(/<main[\s\S]*?<\/main>/) || [''])[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
     if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
-    if (!/<p class="l8-info-lead">[^<]{40,}/.test(html)) liste.push(`Infoseite /${o}/: persönlicher Einleitungssatz (l8-info-lead) fehlt.`);
+    if (!/<p class="l8-info-lead">[^<]{40,}/.test(html) || !/\.legal-content \.l8-info-lead \{ font-size: 1\.2rem/.test(html)) liste.push(`Infoseite /${o}/: persönlicher Einleitungssatz (l8-info-lead) fehlt.`);
   });
   ['impressum', ...WEB_ALLTAG_INFOSEITEN].forEach(o => {
     const datei = path.join(ziel, o, 'index.html');

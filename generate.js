@@ -13,9 +13,16 @@ const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstel
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 
 let HEADER_HTML = "", FOOTER_HTML = "", FAVICON_HTML = "";
-// Kleines Bewertungs-Abzeichen (Elfsight, immer sichtbar – Inhaber 27.11.) für Stadt- und Wohnungsseiten
-const BEWERTUNG_KLEIN_HTML = `<style>:where(.l8-elfsight) :is(button,[role=button]){background-color:transparent;border:none;box-shadow:none;padding:0;margin:0;width:auto;color:inherit}</style><div class="l8-elfsight" style="margin: 0.5rem 0 1rem;"><script src="https://elfsightcdn.com/platform.js" async></script>
-<div class="elfsight-app-166ccf9b-cd91-45a4-851a-9611433f8055" data-elfsight-app-lazy></div></div>`;
+// Kleine Bewertungszeile oben (Inhaber 18.12.): fester Teil der Seite statt Elfsight-Widget, steht sofort da;
+// Klick springt zu den Bewertungen unten auf der Startseite. Werte = Stand Elfsight 18.12. – bei neuem Stand hier ändern.
+const BEWERTUNG_WERT = '4,4', BEWERTUNG_ANZAHL = '642', BEWERTUNG_STERNE_PROZENT = 88;
+function bewertungFestHtml(ziel) {
+  return `<a href="${ziel}" class="l8-bewertung-fest" aria-label="Bewertung ${BEWERTUNG_WERT} von 5 aus ${BEWERTUNG_ANZAHL} Bewertungen – zu den Bewertungen">
+    <span class="l8-bw-logo l8-bw-booking">B.</span><span class="l8-bw-logo l8-bw-airbnb">A</span><span class="l8-bw-logo l8-bw-google">G</span>
+    <strong>${BEWERTUNG_WERT}</strong><span class="l8-bw-sterne" style="--l8-wert: ${BEWERTUNG_STERNE_PROZENT}%">★★★★★</span><span class="l8-bw-anzahl">(${BEWERTUNG_ANZAHL})</span>
+  </a>`;
+}
+const BEWERTUNG_KLEIN_HTML = bewertungFestHtml('/#bewertungen');
 try {
   const hfContent = fs.readFileSync(path.join(__dirname, 'header_footer.html'), 'utf8');
   FAVICON_HTML = hfContent.split('<!-- FAVICON -->')[1]?.split('<!-- /FAVICON -->')[0]?.trim() || '';
@@ -440,7 +447,7 @@ async function buildSite() {
     <div class="l8-oben"${startseiteFotoStil(apartments)}>
     <div class="l8-held">
       <h1 class="l8-titel">Monteurwohnungen für Firmen &amp; Teams</h1>
-      ${BEWERTUNG_KLEIN_HTML}
+      ${bewertungFestHtml('#bewertungen')}
     </div>
 
     ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}

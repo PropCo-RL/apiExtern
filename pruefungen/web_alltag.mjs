@@ -132,7 +132,7 @@ function web_alltag_ende() {
 export function web_alltag_baue(ziel) {
   fs.mkdirSync(ziel, { recursive: true });
   for (const datei of fs.readdirSync(WURZEL)) {
-    if (/\.(js|html)$/.test(datei) || datei.startsWith('home_s_')) fs.copyFileSync(path.join(WURZEL, datei), path.join(ziel, datei));
+    if (/\.(js|html|png)$/.test(datei) || datei.startsWith('home_s_')) fs.copyFileSync(path.join(WURZEL, datei), path.join(ziel, datei));
   }
   const stub = path.join(ziel, 'fetch_stub.mjs');
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
@@ -639,7 +639,7 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   if (/elfsight-app-166ccf9b/.test(start)) liste.push('Startseite: kleines Elfsight-Widget noch eingebunden.');
   // Inhaber 18.12.: Zeile exakt wie sein Screenshot (echte Logos) – als Bild, nicht nachgebaut
   if (!/<img src="\/bewertung_zeile\.png"[^>]*alt="[^"]*4,4[^"]*"/.test(zeile(start))) liste.push('Startseite: Bewertungszeile ist nicht das Bild /bewertung_zeile.png mit Alt-Text 4,4.');
-  if (!fs.existsSync(path.join(WURZEL, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt im Repo.');
+  if (!fs.existsSync(path.join(ziel, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt in der gebauten Seite.');
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
   web_alltag_pruefe_wohnung_preis(wohnung, liste);
 }

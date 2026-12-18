@@ -64,7 +64,7 @@ function anfrageFelderHtml(staedte, vorauswahl) {
       <div class="l8-f-von"><label for="anfrage-von">Von</label><input type="date" id="anfrage-von" required></div>
       <div class="l8-f-bis"><div class="l8-anfrage-kopf"><label for="anfrage-bis">Bis</label><label class="l8-anfrage-offen"><input type="checkbox" id="anfrage-unbefristet" onchange="document.getElementById('anfrage-bis').disabled = this.checked"> unbefristet</label></div><input type="date" id="anfrage-bis"></div>
       <div class="l8-f-pers"><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
-      <div class="l8-f-kontakt"><label for="anfrage-kontakt">Handy oder E-Mail</label><input type="text" id="anfrage-kontakt" placeholder="z. B. 0176 1234567" autocomplete="tel" required></div>
+      <div class="l8-f-kontakt"><label for="anfrage-kontakt">E-Mail oder Handy</label><input type="text" id="anfrage-kontakt" placeholder="z. B. info@firma.de" autocomplete="email" required></div>
       <div class="l8-f-knopf"><button type="submit" id="anfrage-knopf">Angebot anfordern</button></div>
       <div class="l8-f-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a>. Ihre Angaben nutzen wir nur für Ihr Angebot (<a href="/datenschutz/">Datenschutz</a>).</label></div>
       <div class="l8-f-hinweis">Unverbindlich &amp; kostenlos</div>
@@ -96,7 +96,7 @@ function anfrageSkript() {
     if (!a.von) return 'Bitte das Anreisedatum angeben.';
     if (!a.unbefristet && (!a.bis || a.bis <= a.von)) return 'Bitte ein Abreisedatum nach der Anreise angeben oder „unbefristet“ wählen.';
     if (!(a.personen >= 1 && a.personen <= 50)) return 'Bitte die Anzahl Personen angeben.';
-    if (!l8AnfrageKontaktArt(a.kontakt)) return 'Bitte eine Handynummer oder E-Mail-Adresse angeben.';
+    if (!l8AnfrageKontaktArt(a.kontakt)) return 'Bitte eine E-Mail-Adresse oder Handynummer angeben.';
     if (!document.getElementById('anfrage-agb').checked) return 'Bitte die AGB bestätigen.';
     return '';
   }

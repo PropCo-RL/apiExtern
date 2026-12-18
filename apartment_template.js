@@ -51,7 +51,6 @@ function renderApartmentHtml({
   ${HEADER_HTML}
 
   <main class="container">
-    <button class="secondary outline" onclick="smartBack()" style="width: auto; margin-bottom: 1.5rem;">← Zurück zur Übersicht</button>
 
     <article>
       <div id="detail-gallery-grid" class="gallery-grid">${galleryItemsHtml}</div>
@@ -171,14 +170,6 @@ function renderApartmentHtml({
     const currentGalleryImages = ${JSON.stringify(images)};
     let currentImageIndex = 0; 
     let currentStep = 1;
-
-    function smartBack() {
-      if (document.referrer && document.referrer.includes(window.location.host)) { 
-        window.history.back(); 
-      } else { 
-        window.location.href = '/'; 
-      }
-    }
 
     // Reisedaten vollständig und frei? Keine Vorbelegung (sonst falsche Lead-Daten); Auswahl nur im Kalender
     function l8PruefeReisedaten() {

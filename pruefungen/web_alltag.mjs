@@ -53,6 +53,9 @@
 //     sachlich statt werblich (keine Ausrufezeichen), oben ein aufgehelltes Wohnungsfoto mit Titel mittig (l8-info-held),
 //     kein abgesetzter weißer Kasten mehr („wirkt wie Pop-up“) – Inhalt direkt auf dem Seitenhintergrund;
 //     „Über uns“ mit zwei Kacheln (Ziel, Versprechen) und drei Zahlen (150 Apartments, 600 Betten, 10.000 Aufträge); „Über uns“ nennt die Zahlen aus dem Monteurzimmer.de-Profil (über 150 Apartments, über 600 Betten).
+// 18. Bewertungszeile oben fest (Inhaber 18.12., Screenshot Startseite): Booking/Airbnb/Google, 4,4 Sterne, (642) steht sofort da
+//     (fester Teil der Seite statt Elfsight-Widget) und springt per Klick zu den Bewertungen unten (#bewertungen, großes
+//     Elfsight-Widget bleibt). Auf Stadt- und Wohnungsseiten führt sie zu /#bewertungen. Wohnungsseiten ohne „Zurück zur Übersicht“.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -501,6 +504,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
   web_alltag_pruefe_fuss(start, liste);
   web_alltag_pruefe_infoseiten(ziel, start, liste);
+  web_alltag_pruefe_bewertung_fest(ziel, liste);
   const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Heilbronn<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Heilbronn: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
@@ -528,7 +532,7 @@ export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
   const held = (start.match(/<div class="l8-held"[\s\S]*?<section id="angebot"/) || [''])[0];
   if (!/<h1[^>]*>Monteurwohnungen für Firmen (&amp;|&) Teams<\/h1>/.test(held)) liste.push('Startseite: Überschrift „Monteurwohnungen für Firmen & Teams“ fehlt.');
   if (/<p/.test(held.replace(/<p[^>]*class="l8-held-bewertung"/, ''))) liste.push('Startseite: zusätzlicher Text unter der Überschrift (nur Bewertung erlaubt).');
-  if (!/elfsight-app-/.test(held)) liste.push('Startseite: Bewertung direkt unter der Überschrift fehlt.');
+  if (!/class="l8-bewertung-fest"/.test(held)) liste.push('Startseite: Bewertung direkt unter der Überschrift fehlt.');
   const formular = (html) => (html.match(/<section id="angebot"[\s\S]*?<\/section>/) || [''])[0];
   if (/<h3|l8-anfrage-unter|wir melden uns schnell/.test(formular(start))) liste.push('Startseite: Formular hat noch eigene Überschrift oder Erklärtext.');
   if (!/aria-label="Angebot anfordern"/.test(formular(start))) liste.push('Startseite: Formular ohne Namen für Vorleseprogramme.');
@@ -616,4 +620,21 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
   if ((ueber.match(/class="l8-info-kachel"/g) || []).length !== 2 || (ueber.match(/class="l8-info-zahl"/g) || []).length !== 3) liste.push('Über uns: zwei Kacheln (Ziel, Versprechen) und drei Zahlen fehlen.');
   const hilfe = fs.existsSync(path.join(ziel, 'hilfe', 'index.html')) ? fs.readFileSync(path.join(ziel, 'hilfe', 'index.html'), 'utf8') : '';
   if (!/ab 16 Uhr/.test(hilfe) || !/bis 10 Uhr/.test(hilfe) || !/href="\/agb\/"/.test(hilfe)) liste.push('Hilfe & FAQ: Anreise 16 Uhr, Abreise 10 Uhr oder Verweis auf die AGB fehlt.');
+}
+
+// -----------------------------------------------------------------
+// 18. ALLTAGSFALL BEWERTUNG FEST (Inhaber 18.12.): kleine Bewertungszeile ohne Widget, Klick springt zu den Bewertungen
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
+  const lies = (d) => fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8');
+  const start = lies('.'), stadt = lies('pforzheim'), wohnung = lies('a/kf6');
+  const zeile = (html) => (html.match(/<a [^>]*class="l8-bewertung-fest"[\s\S]*?<\/a>/) || [''])[0];
+  if (!/href="#bewertungen"/.test(zeile(start)) || !/4,4/.test(zeile(start)) || !/\(642\)/.test(zeile(start))) liste.push('Startseite: feste Bewertungszeile (4,4, 642, Link #bewertungen) fehlt.');
+  if (!/<section id="bewertungen"[^>]*>[\s\S]*?elfsight-app-e9d907f2/.test(start)) liste.push('Startseite: großes Bewertungs-Widget mit Sprungziel #bewertungen fehlt.');
+  [['Stadtseite', stadt], ['Wohnungsseite', wohnung]].forEach(([name, html]) => {
+    if (!/href="\/#bewertungen"/.test(zeile(html))) liste.push(`${name}: Bewertungszeile führt nicht zu /#bewertungen.`);
+    if (/elfsight-app-166ccf9b/.test(html)) liste.push(`${name}: kleines Elfsight-Widget noch eingebunden.`);
+  });
+  if (/elfsight-app-166ccf9b/.test(start)) liste.push('Startseite: kleines Elfsight-Widget noch eingebunden.');
+  if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
 }

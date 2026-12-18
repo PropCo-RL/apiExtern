@@ -68,10 +68,12 @@ function startseiteFotoUrl(apartments) {
   return url.includes('googleusercontent.com') && !url.includes('=w') ? `${url}=w1600` : url;
 }
 
-function startseiteFotoStil(apartments) {
+// Inhaber 18.12.: Foto NEBEN dem Formular (Computer) bzw. als Streifen hinter der Überschrift (Handy) – nie hinter dem Formular
+function startseiteObenTeile(apartments) {
   const gross = startseiteFotoUrl(apartments);
-  if (!gross) return '';
-  return ` style="background-image: linear-gradient(rgba(15, 23, 42, 0.30), rgba(15, 23, 42, 0.45)), url('${gross}');"`;
+  if (!gross) return { klasse: 'l8-oben', stil: '', bild: '' };
+  const bild = `<img class="l8-oben-foto" src="${gross}" alt="Schlafzimmer mit zwei Einzelbetten in einer L8 Street Monteurwohnung" width="1600" height="1200" fetchpriority="high">`;
+  return { klasse: 'l8-oben l8-oben-geteilt', stil: ` style="--l8-foto: url('${gross}');"`, bild };
 }
 
 function parseImages(rawImages) {
@@ -426,6 +428,7 @@ async function buildSite() {
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
   const homepageClustersHtml = startseiteOrteHtml(regionsMap, region => startseiteKachelnHtml(region, availMap));
 
+  const oben = startseiteObenTeile(apartments);
   const homepageContent = `<!DOCTYPE html>
 <html lang="de" data-theme="light">
 <head>
@@ -443,13 +446,16 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
-    <div class="l8-oben"${startseiteFotoStil(apartments)}>
+    <div class="${oben.klasse}"${oben.stil}>
+    <div class="l8-oben-links">
     <div class="l8-held">
       <h1 class="l8-titel">Monteurwohnungen für Firmen &amp; Teams</h1>
       ${bewertungFestHtml('#bewertungen')}
     </div>
 
     ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}
+    </div>
+    ${oben.bild}
     </div>
 
     ${FEATURE_GRID_HTML}

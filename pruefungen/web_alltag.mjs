@@ -647,4 +647,7 @@ export function web_alltag_pruefe_wohnung_preis(wohnung, liste = fehler) {
   const pp = text.indexOf('ab 11 € pro Person/Nacht'), ganz = text.indexOf('Ganze Wohnung 89 € pro Nacht');
   if (!/<h3[^>]*>ab 11 € pro Person\/Nacht<\/h3>/.test(wohnung)) liste.push('Wohnungsseite KF6: „ab 11 € pro Person/Nacht“ nicht als große Zeile oben.');
   if (ganz < 0 || pp < 0 || ganz < pp) liste.push('Wohnungsseite KF6: „Ganze Wohnung 89 € pro Nacht“ fehlt oder steht nicht unter dem Preis pro Person.');
+  // Inhaber 18.12.: Text logisch – „bei 8 Personen“ gehört zum Preis pro Person, kein doppeltes „gesamt für alle Personen“
+  if (!text.includes('ab 11 € pro Person/Nacht bei 8 Personen')) liste.push('Wohnungsseite KF6: „bei 8 Personen“ steht nicht beim Preis pro Person.');
+  if (/gesamt für alle Personen|unabhängig von Anzahl/.test(text)) liste.push('Wohnungsseite KF6: doppelter Hinweis „gesamt für alle Personen“ noch da.');
 }

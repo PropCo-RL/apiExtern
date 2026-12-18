@@ -15,23 +15,6 @@ const SHARED_CSS = `
 
     /* STARTSEITE OBEN: eine Überschrift, Bewertung direkt darunter */
     .l8-held { text-align: center; margin: 1rem 0 1.25rem; }
-    .l8-oben-foto { display: none; }
-    .l8-oben-geteilt .l8-held { background-image: linear-gradient(rgba(15, 23, 42, 0.25), rgba(15, 23, 42, 0.5)), var(--l8-foto); background-size: cover; background-position: center 62%;
-      margin: 0 calc(50% - 50vw) 1rem; padding: 2.6rem 12px 1.2rem; }
-    .l8-oben-geteilt .l8-held .l8-titel { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45); }
-    .l8-oben-geteilt .l8-held .l8-bewertung-fest { background: #fff; border-radius: 999px; padding: 0.2rem 0.8rem; }
-    .l8-oben-geteilt #angebot { margin: 0 0 1.25rem; }
-    @media (min-width: 1024px) {
-      .l8-oben-geteilt { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2rem; align-items: stretch; margin: 1rem 0 1.5rem; }
-      .l8-oben-geteilt .l8-oben-links { display: flex; flex-direction: column; justify-content: center; }
-      .l8-oben-geteilt .l8-held { background: none; margin: 0 0 1rem; padding: 0; text-align: left; }
-      .l8-oben-geteilt .l8-held .l8-titel { color: inherit; text-shadow: none; }
-      .l8-oben-geteilt .l8-held .l8-bewertung-fest { background: none; padding: 0; }
-      .l8-oben-geteilt #angebot { margin: 0; }
-      .l8-oben-geteilt .l8-oben-foto { display: block; width: 100%; height: 100%; min-height: 420px; object-fit: cover; object-position: center 60%; border-radius: 16px; }
-      .l8-oben-geteilt .l8-f-ort, .l8-oben-geteilt #angebot .l8-f-knopf, .l8-oben-geteilt #angebot .l8-f-agb, .l8-oben-geteilt .l8-f-hinweis { grid-column: span 12; }
-      .l8-oben-geteilt .l8-f-von, .l8-oben-geteilt .l8-f-bis { grid-column: span 6; } .l8-oben-geteilt .l8-f-pers { grid-column: span 4; } .l8-oben-geteilt .l8-f-kontakt { grid-column: span 8; }
-    }
     .l8-bewertung-fest { display: inline-flex; margin: 0.3rem 0 1rem; }
     .l8-bewertung-fest img { display: block; width: 250px; max-width: 100%; height: auto; }
     .l8-held .l8-bewertung-fest { margin: 0; }

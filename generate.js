@@ -56,7 +56,7 @@ function optimizeImageUrl(url, width = 600) {
   return url;
 }
 
-// Großes Foto oben auf der Startseite (Inhaber 18.12.): helles Schlafzimmer mit Einzelbetten der Wohnung KF6
+// Kopf-Foto der Infoseiten (Startseite seit 18.12. abends ohne Foto): helles Schlafzimmer mit Einzelbetten der Wohnung KF6
 // (Pforzheim, Bertholdstraße); fehlt es im Sheet, das erste KF6-Bild
 const START_FOTO_ID = '1DGSXuffx96ZB_bAGkeLTakKQ9TW_Hx6m';
 function startseiteFotoUrl(apartments) {
@@ -66,14 +66,6 @@ function startseiteFotoUrl(apartments) {
   const url = bilder.find(b => b.includes(START_FOTO_ID)) || bilder[0] || '';
   if (!url || url.includes('placeholder')) return '';
   return url.includes('googleusercontent.com') && !url.includes('=w') ? `${url}=w1600` : url;
-}
-
-// Inhaber 18.12.: Foto NEBEN dem Formular (Computer) bzw. als Streifen hinter der Überschrift (Handy) – nie hinter dem Formular
-function startseiteObenTeile(apartments) {
-  const gross = startseiteFotoUrl(apartments);
-  if (!gross) return { klasse: 'l8-oben', stil: '', bild: '' };
-  const bild = `<img class="l8-oben-foto" src="${gross}" alt="Schlafzimmer mit zwei Einzelbetten in einer L8 Street Monteurwohnung" width="1600" height="1200" fetchpriority="high">`;
-  return { klasse: 'l8-oben l8-oben-geteilt', stil: ` style="--l8-foto: url('${gross}');"`, bild };
 }
 
 function parseImages(rawImages) {
@@ -428,7 +420,6 @@ async function buildSite() {
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
   const homepageClustersHtml = startseiteOrteHtml(regionsMap, region => startseiteKachelnHtml(region, availMap));
 
-  const oben = startseiteObenTeile(apartments);
   const homepageContent = `<!DOCTYPE html>
 <html lang="de" data-theme="light">
 <head>
@@ -446,16 +437,13 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
-    <div class="${oben.klasse}"${oben.stil}>
-    <div class="l8-oben-links">
+    <div class="l8-oben">
     <div class="l8-held">
       <h1 class="l8-titel">Monteurwohnungen für Firmen &amp; Teams</h1>
       ${bewertungFestHtml('#bewertungen')}
     </div>
 
     ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}
-    </div>
-    ${oben.bild}
     </div>
 
     ${FEATURE_GRID_HTML}

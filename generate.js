@@ -131,13 +131,12 @@ function bessererStadtName(bisher, neu) {
   return /[äöüß]/i.test(neu) && !/[äöüß]/i.test(bisher) ? neu : bisher;
 }
 
-// Preis pro Person = Nachtpreis ÷ echte Bettenzahl (auf den Cent aufgerundet, z. B. „14,84“); ohne Bettenzahl im Sheet leer (nicht raten)
+// Preis pro Person = Nachtpreis ÷ echte Bettenzahl, auf volle Euro abgerundet (Inhaber 18.12., z. B. 89 € / 6 = „14“); ohne Bettenzahl im Sheet leer (nicht raten)
 function preisProPerson(apt, price) {
   const betten = Number(apt.beds || apt.Betten);
   const preis = Number(String(price).replace(',', '.'));
   if (!(betten >= 2) || !(preis > 0)) return '';
-  const cent = Math.ceil(Math.round(preis * 100) / betten);
-  return (cent / 100).toFixed(2).replace('.', ',');
+  return String(Math.floor(preis / betten));
 }
 
 const STADTSEITE_ZUERST = 12; // teilbar durch 2, 3 und 4 Spalten – keine einzelne Kachel in der letzten Zeile

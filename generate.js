@@ -19,7 +19,7 @@ let HEADER_HTML = "", FOOTER_HTML = "", FAVICON_HTML = "";
 const BEWERTUNG_WERT = '4,4', BEWERTUNG_ANZAHL = '642';
 function bewertungFestHtml(ziel) {
   // Bild = Ausschnitt aus dem Screenshot des Inhabers (18.12.), echte Logos von Booking, Airbnb und Google
-  return `<a href="${ziel}" class="l8-bewertung-fest"><img src="/bewertung_zeile.png" width="165" height="21" alt="Bewertung ${BEWERTUNG_WERT} von 5 aus ${BEWERTUNG_ANZAHL} Bewertungen auf Booking.com, Airbnb und Google – zu den Bewertungen"></a>`;
+  return `<a href="${ziel}" class="l8-bewertung-fest"><img src="/bewertung_zeile.png" width="250" height="26" alt="Bewertung ${BEWERTUNG_WERT} von 5 aus ${BEWERTUNG_ANZAHL} Bewertungen auf Booking.com, Airbnb und Google – zu den Bewertungen"></a>`;
 }
 const BEWERTUNG_KLEIN_HTML = bewertungFestHtml('/#bewertungen');
 try {

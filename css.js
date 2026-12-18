@@ -22,7 +22,7 @@ const SHARED_CSS = `
     .l8-oben[style] .l8-titel { color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45); }
     .l8-oben[style] .l8-bewertung-fest { background: #fff; border-radius: 999px; padding: 0.2rem 0.8rem; }
     .l8-bewertung-fest { display: inline-flex; margin: 0.3rem 0 1rem; }
-    .l8-bewertung-fest img { display: block; width: 165px; height: auto; }
+    .l8-bewertung-fest img { display: block; width: 250px; max-width: 100%; height: auto; }
     .l8-held .l8-bewertung-fest { margin: 0; }
     .l8-titel { font-size: clamp(1.55rem, 6.2vw, 2.2rem); font-weight: 700; margin-bottom: 0.4rem; text-wrap: balance; }
     a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }

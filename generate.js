@@ -3,6 +3,7 @@ const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml, startseiteFussHtml } = require('./startseite_orte');
+const { INFO_SEITEN } = require('./infoseiten');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
@@ -496,6 +497,7 @@ async function buildSite() {
   generateLegalPage('impressum', 'Impressum', IMPRESSUM_BODY);
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
+  INFO_SEITEN.forEach(seite => generateLegalPage(seite.ordner, seite.titel, seite.html)); // Inhaber 18.12.: kurze Infoseiten
 
   seoSchreibeSitemap(process.cwd());
   kiSchreibeLlmsTxt(process.cwd(), kiEintraege, heute);

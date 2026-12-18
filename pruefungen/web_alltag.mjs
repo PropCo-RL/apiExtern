@@ -642,6 +642,11 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   // Inhaber 18.12.: Zeile exakt wie sein Screenshot (echte Logos) – als Bild, nicht nachgebaut
   if (!/<img src="\/bewertung_zeile\.png"[^>]*alt="[^"]*4,4[^"]*"/.test(zeile(start))) liste.push('Startseite: Bewertungszeile ist nicht das Bild /bewertung_zeile.png mit Alt-Text 4,4.');
   if (!fs.existsSync(path.join(ziel, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt in der gebauten Seite.');
+  // Inhaber 18.12.: Zeile wieder so groß wie vorher (rund 250 px breit) und scharf (Bild mindestens 3-fach aufgelöst)
+  const breite = Number((zeile(start).match(/<img[^>]*width="(\d+)"/) || [])[1]);
+  const bild = fs.readFileSync(path.join(ziel, 'bewertung_zeile.png'));
+  if (!(breite >= 240 && breite <= 270)) liste.push(`Startseite: Bewertungszeile ${breite} px breit statt rund 250 px.`);
+  if (bild.readUInt32BE(16) < breite * 3) liste.push('Bewertungsbild zu klein aufgelöst – wird auf dem Handy unscharf.');
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
   web_alltag_pruefe_wohnung_preis(wohnung, liste);
   web_alltag_pruefe_titelfoto(liste);

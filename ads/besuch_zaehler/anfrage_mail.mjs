@@ -1,14 +1,14 @@
 // =================================================================
 // ANFRAGE-MAIL (Inhaber 09.12.): jede neue Anfrage (Formular /anfrage und Assistent /ki-anfrage) meldet sich
 // per Mail an benachrichtigung@l8street.com. Versand über Gmail im Namen von support@l8street.com
-// (Dienstkonto mit Freigabe für gmail.send). Scheitert die Mail, bleibt die Anfrage gespeichert (besuch_zaehler.mjs).
+// (Dienstkonto mit Freigabe für gmail.modify – dieselbe wie die Jobs im Write-Repo; gmail.send ist nicht freigegeben). Scheitert die Mail, bleibt die Anfrage gespeichert (besuch_zaehler.mjs).
 // Prüfung ohne Versand: node anfrage_mail.mjs --pruefe (holt nur den Zugang).
 // =================================================================
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const MAIL_KONFIG = { an: 'benachrichtigung@l8street.com', absender: 'support@l8street.com',
-  scope: 'https://www.googleapis.com/auth/gmail.send' };
+  scope: 'https://www.googleapis.com/auth/gmail.modify' };
 
 // ---------- reine Logik (getestet) ----------
 // Zeile aus website_anfragen -> { betreff, text }
@@ -55,6 +55,6 @@ export async function mail_sende(zeile) {
 
 // Vorabprüfung im Workflow: nur Zugang holen, nichts senden
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.includes('--pruefe')) {
-  mail_hole_token().then(() => console.log('Mail-Zugang: OK (gmail.send im Namen von ' + MAIL_KONFIG.absender + ')'))
+  mail_hole_token().then(() => console.log('Mail-Zugang: OK (gmail.modify im Namen von ' + MAIL_KONFIG.absender + ')'))
     .catch((fehler) => console.log(`::warning::Benachrichtigungs-Mail nicht möglich – ${fehler.message}`));
 }

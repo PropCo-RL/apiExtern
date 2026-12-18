@@ -54,10 +54,10 @@ const SHARED_CSS = `
     #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999; background: #1e293b; color: #fff; padding: 0.6rem 0; font-size: 0.8rem; line-height: 1.35; }
     #cookie-banner .container { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
     #cookie-banner a { color: #cbd5e1; }
-    .l8-cookie-knoepfe { display: flex; gap: 0.5rem; }
-    #cookie-banner button { margin: 0; padding: 0.35rem 1rem; font-size: 0.85rem; font-weight: 600; width: auto; border: 1px solid #fff; }
-    #cookie-banner .l8-cookie-nein { background: transparent; color: #fff; }
-    #cookie-banner .l8-cookie-ja { background: #fff; color: #1e293b; }
+    /* Inhaber 18.12. (wie Limehome): Akzeptieren zuerst, beide Knöpfe gleich groß und gleich gestaltet */
+    .l8-cookie-knoepfe { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+    #cookie-banner button { margin: 0; padding: 0.7rem 1rem; font-size: 0.95rem; font-weight: 600; width: 100%; border: 1px solid #fff; background: #fff; color: #1e293b; }
+    @media (min-width: 768px) { .l8-cookie-knoepfe { flex-direction: row; width: auto; } #cookie-banner button { width: 100%; min-width: 11rem; } }
 
     /* VORTEILE: 5 kurze Fakten als schmale Zeile mit Häkchen */
     .l8-vorteile { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 1.4rem; list-style: none; padding: 0; margin: 1rem 0 2rem; font-size: 0.92rem; font-weight: 500; }

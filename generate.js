@@ -483,7 +483,6 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
-    <button class="secondary outline" onclick="window.location.href='/'" style="width: auto; margin-bottom: 1.5rem;">← Zurück zur Startseite</button>
     <article class="legal-content">
       ${bodyHtml}
     </article>

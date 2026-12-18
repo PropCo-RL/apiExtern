@@ -111,14 +111,13 @@ const SHARED_CSS = `
     .l8-fuss-spalten { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 1.5rem; }
     .l8-fuss-spalten > div { display: flex; flex-direction: column; gap: 0.45rem; align-items: flex-start; }
     .l8-fuss-marke strong { font-size: 1.6rem; line-height: 1.2; }
-    .l8-fuss-orte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem 1rem; width: 100%; }
+    .l8-fuss-orte { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.45rem 1rem; width: 100%; }
     .l8-fuss-klein { margin: 1.5rem 0 0; font-size: 0.75rem; line-height: 1.7; color: var(--pico-muted-color); }
     .l8-fuss-klein a { margin-right: 0.35rem; }
     .l8-fuss-leiste { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid #e2e2e0; font-size: 0.8rem; }
     .l8-fuss-spalten a { white-space: nowrap; }
     .l8-fuss-leiste a { white-space: nowrap; }
     @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
-    @media (max-width: 575px) { .l8-fuss-orte { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     .cluster-main-link { font-size: 1.3rem; font-weight: 700; text-decoration: none; color: var(--pico-h3-color, #0f172a); }
     .cluster-main-link:hover { color: var(--pico-primary); }

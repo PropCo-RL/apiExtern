@@ -592,7 +592,7 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
     if (!fs.existsSync(datei)) return liste.push(`Infoseite /${o}/ fehlt.`);
     const html = fs.readFileSync(datei, 'utf8');
     if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
-    if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test(html.split('<footer')[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
+    if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test((html.match(/<main[\s\S]*?<\/main>/) || [''])[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
     if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
   });
   const hilfe = fs.existsSync(path.join(ziel, 'hilfe', 'index.html')) ? fs.readFileSync(path.join(ziel, 'hilfe', 'index.html'), 'utf8') : '';

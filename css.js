@@ -117,7 +117,7 @@ const SHARED_CSS = `
     .l8-fuss-leiste { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid #e2e2e0; font-size: 0.8rem; }
     .l8-fuss-spalten a { white-space: nowrap; }
     .l8-fuss-leiste a { white-space: nowrap; }
-    @media (max-width: 899px) { .l8-fuss-spalten { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 1023px) { .l8-fuss-spalten { grid-template-columns: 1fr 1fr; } }
     @media (max-width: 575px) { .l8-fuss-spalten { grid-template-columns: 1fr; } }
     .l8-info-kontakt { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.8rem; }
 

@@ -1,7 +1,9 @@
 // =================================================================
 // INFOSEITEN (Inhaber 18.12., Vorbild Limehome-Fußzeile): kurze Seiten Über uns, Nachhaltigkeit, Hilfe & FAQ,
-// Gruppenbuchung, Kontakt, An L8 Street vermieten/verkaufen. Texte bewusst kurz; nur belegte Fakten
-// (Check-in-Mail: ab 16 Uhr / bis 10 Uhr, AGB, Startseite: 10.000 Aufträge seit 2020, WLAN & Waschmaschine gratis).
+// Gruppenbuchung, Kontakt, An L8 Street vermieten/verkaufen. Texte bewusst kurz; nur belegte Fakten:
+// Startseite (10.000 Aufträge seit 2020, WLAN & Waschmaschine gratis), AGB (Preise netto zzgl. MwSt. und Endreinigung),
+// AppScripts_Write BUSINESS_REGELN.md Abschnitt 3 (Code-Mail nach „Bezahlt“, ab 16 Uhr / bis 10 Uhr, Vorkasse,
+// Endreinigung einmalig) sowie die Abläufe Wohnungsgeberbestätigung (09.3_WGB) und Hausmeister-Meldungen.
 // Jede Seite endet mit dem Kontaktweg (WhatsApp, E-Mail). Gebaut über generateLegalPage in generate.js.
 // =================================================================
 const WHATSAPP = 'https://wa.me/4917684801295';
@@ -22,7 +24,7 @@ const INFO_SEITEN = [
   {
     ordner: 'ueber-uns', titel: 'Über uns', linkText: 'Über uns',
     html: `<h1>Über uns</h1>
-      <p>L8 Street vermietet möblierte Monteurwohnungen an Firmen und ihre Teams – in Baden-Württemberg, Rheinland-Pfalz, Bayern und Thüringen.</p>
+      <p>L8 Street vermietet möblierte Monteurwohnungen an Firmen und ihre Teams. Alle Orte finden Sie unten in der Fußzeile.</p>
       <p>Seit 2020 haben wir über 10.000 Aufträge abgewickelt: vom einzelnen Techniker für eine Woche bis zum ganzen Bautrupp für mehrere Monate.</p>
       <h2>Was uns wichtig ist</h2>
       <ul>
@@ -80,7 +82,7 @@ const INFO_SEITEN = [
   {
     ordner: 'vermieten', titel: 'An L8 Street vermieten', linkText: 'An L8 Street vermieten',
     html: `<h1>An L8 Street vermieten</h1>
-      <p>Sie haben eine Wohnung oder ein Haus in einer unserer Städte oder in der Nähe? Wir suchen Wohnraum zur langfristigen Anmietung.</p>
+      <p>Sie haben eine Wohnung oder ein Haus in einer unserer Städte oder in der Nähe? Bieten Sie sie uns zur Anmietung an.</p>
       <ul>
         <li>Mieter sind Firmen und ihre Teams.</li>
         <li>Reinigung und Hausmeister organisieren wir.</li>

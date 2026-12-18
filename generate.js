@@ -49,6 +49,18 @@ function optimizeImageUrl(url, width = 600) {
   return url;
 }
 
+// Großes Foto oben auf der Startseite (Inhaber 18.12.): helles Schlafzimmer mit Einzelbetten der Wohnung KF6
+// (Pforzheim, Bertholdstraße); fehlt es im Sheet, das erste KF6-Bild
+const START_FOTO_ID = '1DGSXuffx96ZB_bAGkeLTakKQ9TW_Hx6m';
+function startseiteFotoStil(apartments) {
+  const kf6 = apartments.find(a => String(a.internalTitle || '').trim().toUpperCase() === 'KF6');
+  const bilder = kf6 ? parseImages(kf6.images) : [];
+  const url = bilder.find(b => b.includes(START_FOTO_ID)) || bilder[0] || '';
+  if (!url || url.includes('placeholder')) return '';
+  const gross = url.includes('googleusercontent.com') && !url.includes('=w') ? `${url}=w1600` : url;
+  return ` style="background-image: linear-gradient(rgba(15, 23, 42, 0.30), rgba(15, 23, 42, 0.45)), url('${gross}');"`;
+}
+
 function parseImages(rawImages) {
   let images = rawImages;
   if (typeof images === 'string') {
@@ -415,12 +427,14 @@ async function buildSite() {
 <body>
   ${HEADER_HTML}
   <main class="container">
+    <div class="l8-oben"${startseiteFotoStil(apartments)}>
     <div class="l8-held">
       <h1 class="l8-titel">Monteurwohnungen für Firmen &amp; Teams</h1>
       ${BEWERTUNG_KLEIN_HTML}
     </div>
 
     ${anfrageFormularHtml(Object.values(regionsMap).map(r => r.name).sort((a, b) => a.localeCompare(b, 'de')), '')}
+    </div>
 
     ${FEATURE_GRID_HTML}
 

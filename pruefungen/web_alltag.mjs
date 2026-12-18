@@ -478,8 +478,8 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   const start = lies('.'), gera = lies('gera'), ohne = lies('a/mu1'), einBett = lies('a/gera1');
   const zahl = (html, muster) => (html.match(muster) || []).length;
   if (zahl(start, /class="l8-vorteil"/g) !== 6) liste.push(`Startseite: ${zahl(start, /class="l8-vorteil"/g)} Vorteile (erwartet 6 kurze Fakten).`);
-  // Inhaber 17.12.: Vertrauen ohne Firmennamen (Lexware: über 1.300 Firmen seit 07/2020)
-  if (!/Über 1\.300 Firmen seit 2020/.test(start)) liste.push('Startseite: Vertrauens-Fakt „Über 1.300 Firmen seit 2020“ fehlt.');
+  // Inhaber 17.12.: Vertrauen ohne Firmennamen (Lexware: 10.125 nicht stornierte Rechnungen seit 07/2020)
+  if (!/Über 10\.000 Aufträge seit 2020/.test(start) || /1\.300 Firmen/.test(start)) liste.push('Startseite: Vertrauens-Fakt „Über 10.000 Aufträge seit 2020“ fehlt.');
   // Sheet schreibt halbe Zimmer mit Punkt – die Seite zeigt deutsches Komma
   const heilbronn = lies('heilbronn');
   if (/2\.5 Zimmer/.test(heilbronn) || !/2,5 Zimmer/.test(heilbronn)) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
@@ -517,6 +517,11 @@ export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
   if (!/aria-label="Angebot anfordern"/.test(formular(start))) liste.push('Startseite: Formular ohne Namen für Vorleseprogramme.');
   if (!/<h3>Angebot anfordern<\/h3>/.test(formular(stadt))) liste.push('Stadtseite: Formular-Überschrift „Angebot anfordern“ fehlt (Sprungziel unten).');
   [start, stadt].forEach((html, i) => { if (!/Unverbindlich (&amp;|&) kostenlos/.test(formular(html))) liste.push(`${i ? 'Stadtseite' : 'Startseite'}: Hinweis „Unverbindlich & kostenlos“ am Knopf fehlt.`); });
+  // Inhaber 18.12.: großes echtes Wohnungsfoto (KF6, erstes Bild) hinter Überschrift und Formular
+  const oben = (start.match(/<div class="l8-oben"[^>]*>/) || [''])[0];
+  if (!oben.includes(FOTOS[0]) || !/<div class="l8-oben"[\s\S]*?<div class="l8-held"[\s\S]*?<section id="angebot"/.test(start)) liste.push('Startseite: großes Wohnungsfoto (KF6) über dem Formular fehlt.');
+  // Inhaber 18.12.: fester Knopf erst nach etwas Scrollen – verdeckt beim ersten Aufruf keine Wohnung
+  if (!/window\.scrollY > 500/.test(stadt)) liste.push('Stadtseite: fester Knopf erscheint schon ohne Scrollen und verdeckt die erste Wohnung.');
   if (/📍/.test(start) || /📍/.test(stadt)) liste.push('Stecknadel-Symbol 📍 noch auf Start- oder Stadtseite.');
   if (!/name="format-detection" content="[^"]*address=no/.test(start) || !/name="format-detection"/.test(stadt)) liste.push('Adressen werden am iPhone weiter als Link erkannt (format-detection fehlt).');
   if (/unpkg\.com/.test(start)) liste.push('Startseite lädt noch das Symbol-Skript von unpkg.');

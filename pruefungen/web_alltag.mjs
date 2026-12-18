@@ -41,8 +41,12 @@
 //     Stadtseite behält die Formular-Überschrift (steht unten, Sprungziel); keine Stecknadel-Symbole; Vorteile als 5 kurze Fakten;
 //     Adressen am iPhone nicht mehr als gepunkteter Link; kein Symbol-Skript von unpkg mehr.
 // 16. Fußzeile wie Limehome (Inhaber 18.12., Screenshot limehome.com vs. a.l8street.com): grauer Grund über die ganze Breite,
-//     Spalten Marke · Monteurwohnungen · Kontakt, unten Leiste „© <Jahr> L8 Street GmbH“ + Impressum · Datenschutz · AGB · Cookies.
+//     Spalten Marke · Monteurwohnungen · L8 Street · Hilfe (mit Kontakt), unten Leiste „© <Jahr> L8 Street GmbH“ + Impressum · Datenschutz · AGB · Cookies.
 //     Kleine Orte aus Spalte W (Böblingen, Mühlacker, Tübingen …) nur als kleiner Text darunter – kein großer Ort doppelt.
+// 17. Kleine Infoseiten (Inhaber 18.12., wie Limehome „About us · Sustainability · Help & FAQs · Group booking · Contact · Lease to“):
+//     Über uns, Nachhaltigkeit, Hilfe & FAQ, Gruppenbuchung, Kontakt, An L8 Street vermieten/verkaufen – je eine kurze Seite
+//     mit eigener Adresse, Kopf/Fuß und Kontaktweg; die Fußzeile verlinkt alle. FAQ nennt Anreise ab 16 Uhr / Abreise bis 10 Uhr
+//     (Check-in-Mail) und verweist für Storno auf die AGB statt eigene Fristen zu erfinden.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -490,6 +494,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
   web_alltag_pruefe_fuss(start, liste);
+  web_alltag_pruefe_infoseiten(ziel, start, liste);
   const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Heilbronn<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Heilbronn: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
@@ -570,8 +575,26 @@ export function web_alltag_pruefe_fuss(start, liste = fehler) {
   ['Böblingen', 'Mühlacker', 'Tübingen'].filter(o => !kleinOrte.includes(o)).forEach(o => liste.push(`Fußzeile: kleiner Ort „${o}“ fehlt.`));
   ['Pforzheim', 'Stuttgart', 'Gera'].filter(o => kleinOrte.includes(o)).forEach(o => liste.push(`Fußzeile: großer Ort „${o}“ doppelt im kleinen Text.`));
   if (kleinOrte.join() !== [...kleinOrte].sort((a, b) => a.localeCompare(b, 'de')).join()) liste.push('Fußzeile: kleine Orte nicht alphabetisch.');
-  if (!/<strong>Monteurwohnungen<\/strong>/.test(fuss) || !/<strong>Kontakt<\/strong>/.test(fuss) || !/class="l8-fuss-marke"/.test(fuss)) liste.push('Fußzeile: Spalten Marke, Monteurwohnungen, Kontakt fehlen.');
+  if (!/<strong>Monteurwohnungen<\/strong>/.test(fuss) || !/<strong>Hilfe<\/strong>/.test(fuss) || !/class="l8-fuss-marke"/.test(fuss)) liste.push('Fußzeile: Spalten Marke, Monteurwohnungen, Hilfe fehlen.');
   const jahr = String(new Date().getFullYear());
   if (!new RegExp(`class="l8-fuss-leiste"[\\s\\S]*© ${jahr} L8 Street GmbH[\\s\\S]*Impressum`).test(fuss) || /L8_/.test(fuss)) liste.push('Fußzeile: untere Leiste „© Jahr L8 Street GmbH“ mit Rechtlichem fehlt.');
   if (!/\.l8-fuss \{[^}]*background: #f5f5f4[^}]*box-shadow: 0 0 0 100vmax #f5f5f4/.test(start)) liste.push('Fußzeile: grauer Grund über die ganze Breite fehlt.');
+}
+
+// -----------------------------------------------------------------
+// 17. ALLTAGSFALL INFOSEITEN (Inhaber 18.12.): kurze Seiten wie bei Limehome, alle in der Fußzeile verlinkt
+// -----------------------------------------------------------------
+export const WEB_ALLTAG_INFOSEITEN = ['ueber-uns', 'nachhaltigkeit', 'hilfe', 'gruppenbuchung', 'kontakt', 'vermieten', 'verkaufen'];
+export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
+  const fuss = (start.match(/<footer[\s\S]*?<\/footer>/) || [''])[0];
+  WEB_ALLTAG_INFOSEITEN.forEach(o => {
+    const datei = path.join(ziel, o, 'index.html');
+    if (!fs.existsSync(datei)) return liste.push(`Infoseite /${o}/ fehlt.`);
+    const html = fs.readFileSync(datei, 'utf8');
+    if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
+    if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test(html.split('<footer')[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
+    if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
+  });
+  const hilfe = fs.existsSync(path.join(ziel, 'hilfe', 'index.html')) ? fs.readFileSync(path.join(ziel, 'hilfe', 'index.html'), 'utf8') : '';
+  if (!/ab 16 Uhr/.test(hilfe) || !/bis 10 Uhr/.test(hilfe) || !/href="\/agb\/"/.test(hilfe)) liste.push('Hilfe & FAQ: Anreise 16 Uhr, Abreise 10 Uhr oder Verweis auf die AGB fehlt.');
 }

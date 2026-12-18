@@ -132,7 +132,7 @@ function web_alltag_ende() {
 export function web_alltag_baue(ziel) {
   fs.mkdirSync(ziel, { recursive: true });
   for (const datei of fs.readdirSync(WURZEL)) {
-    if (/\.(js|html)$/.test(datei) || datei.startsWith('home_s_')) fs.copyFileSync(path.join(WURZEL, datei), path.join(ziel, datei));
+    if (/\.(js|html|png)$/.test(datei) || datei.startsWith('home_s_')) fs.copyFileSync(path.join(WURZEL, datei), path.join(ziel, datei));
   }
   const stub = path.join(ziel, 'fetch_stub.mjs');
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
@@ -630,13 +630,16 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   const lies = (d) => fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8');
   const start = lies('.'), stadt = lies('pforzheim'), wohnung = lies('a/kf6');
   const zeile = (html) => (html.match(/<a [^>]*class="l8-bewertung-fest"[\s\S]*?<\/a>/) || [''])[0];
-  if (!/href="#bewertungen"/.test(zeile(start)) || !/4,4/.test(zeile(start)) || !/\(642\)/.test(zeile(start))) liste.push('Startseite: feste Bewertungszeile (4,4, 642, Link #bewertungen) fehlt.');
+  if (!/href="#bewertungen"/.test(zeile(start)) || !/4,4/.test(zeile(start)) || !/642/.test(zeile(start))) liste.push('Startseite: feste Bewertungszeile (4,4, 642, Link #bewertungen) fehlt.');
   if (!/<section id="bewertungen"[^>]*>[\s\S]*?elfsight-app-e9d907f2/.test(start)) liste.push('Startseite: großes Bewertungs-Widget mit Sprungziel #bewertungen fehlt.');
   [['Stadtseite', stadt], ['Wohnungsseite', wohnung]].forEach(([name, html]) => {
     if (!/href="\/#bewertungen"/.test(zeile(html))) liste.push(`${name}: Bewertungszeile führt nicht zu /#bewertungen.`);
     if (/elfsight-app-166ccf9b/.test(html)) liste.push(`${name}: kleines Elfsight-Widget noch eingebunden.`);
   });
   if (/elfsight-app-166ccf9b/.test(start)) liste.push('Startseite: kleines Elfsight-Widget noch eingebunden.');
+  // Inhaber 18.12.: Zeile exakt wie sein Screenshot (echte Logos) – als Bild, nicht nachgebaut
+  if (!/<img src="\/bewertung_zeile\.png"[^>]*alt="[^"]*4,4[^"]*"/.test(zeile(start))) liste.push('Startseite: Bewertungszeile ist nicht das Bild /bewertung_zeile.png mit Alt-Text 4,4.');
+  if (!fs.existsSync(path.join(ziel, 'bewertung_zeile.png'))) liste.push('Bild bewertung_zeile.png fehlt in der gebauten Seite.');
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
   web_alltag_pruefe_wohnung_preis(wohnung, liste);
 }

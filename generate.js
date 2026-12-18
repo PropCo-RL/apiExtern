@@ -3,7 +3,7 @@ const path = require('path');
 const { SHARED_CSS } = require('./css');
 const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml, startseiteFussHtml } = require('./startseite_orte');
-const { INFO_SEITEN } = require('./infoseiten');
+const { INFO_SEITEN, infoSeiteHtml } = require('./infoseiten');
 const { belegungLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
@@ -53,12 +53,17 @@ function optimizeImageUrl(url, width = 600) {
 // Großes Foto oben auf der Startseite (Inhaber 18.12.): helles Schlafzimmer mit Einzelbetten der Wohnung KF6
 // (Pforzheim, Bertholdstraße); fehlt es im Sheet, das erste KF6-Bild
 const START_FOTO_ID = '1DGSXuffx96ZB_bAGkeLTakKQ9TW_Hx6m';
-function startseiteFotoStil(apartments) {
+function startseiteFotoUrl(apartments) {
   const kf6 = apartments.find(a => String(a.internalTitle || '').trim().toUpperCase() === 'KF6');
   const bilder = kf6 ? parseImages(kf6.images) : [];
   const url = bilder.find(b => b.includes(START_FOTO_ID)) || bilder[0] || '';
   if (!url || url.includes('placeholder')) return '';
-  const gross = url.includes('googleusercontent.com') && !url.includes('=w') ? `${url}=w1600` : url;
+  return url.includes('googleusercontent.com') && !url.includes('=w') ? `${url}=w1600` : url;
+}
+
+function startseiteFotoStil(apartments) {
+  const gross = startseiteFotoUrl(apartments);
+  if (!gross) return '';
   return ` style="background-image: linear-gradient(rgba(15, 23, 42, 0.30), rgba(15, 23, 42, 0.45)), url('${gross}');"`;
 }
 
@@ -473,7 +478,7 @@ async function buildSite() {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>
     ${SHARED_CSS}
-    .legal-content { line-height: 1.6; }
+    .legal-content { background: transparent; box-shadow: none; padding: 0; line-height: 1.6; } /* Inhaber 18.12.: kein Kasten (wirkte wie Pop-up) */
     .legal-content h1 { font-size: 1.8rem; margin-bottom: 1rem; border-bottom: 2px solid var(--pico-border-color); padding-bottom: 0.5rem; }
     .legal-content h2 { font-size: 1.3rem; margin-top: 1.8rem; margin-bottom: 0.5rem; }
     .legal-content p, .legal-content li { font-size: 0.95rem; color: var(--pico-color); }
@@ -496,7 +501,10 @@ async function buildSite() {
   generateLegalPage('impressum', 'Impressum', IMPRESSUM_BODY);
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
-  INFO_SEITEN.forEach(seite => generateLegalPage(seite.ordner, seite.titel, seite.html)); // Inhaber 18.12.: kurze Infoseiten
+  // Foto für den Kopf der Infoseiten: wie Startseite (KF6), sonst erstes echtes Wohnungsfoto
+  const ersatzFoto = apartments.map(a => parseImages(a.images)[0] || '').find(u => u && !u.includes('placeholder')) || '';
+  const infoFoto = startseiteFotoUrl(apartments) || (ersatzFoto.includes('googleusercontent.com') && !ersatzFoto.includes('=w') ? `${ersatzFoto}=w1600` : ersatzFoto);
+  INFO_SEITEN.forEach(seite => generateLegalPage(seite.ordner, seite.titel, infoSeiteHtml(seite, infoFoto))); // Inhaber 18.12.: kurze Infoseiten
 
   seoSchreibeSitemap(process.cwd());
   kiSchreibeLlmsTxt(process.cwd(), kiEintraege, heute);

@@ -60,7 +60,8 @@ function optimizeImageUrl(url, width = 600) {
 // (Pforzheim, Bertholdstraße); fehlt es im Sheet, das erste KF6-Bild
 const START_FOTO_ID = '1DGSXuffx96ZB_bAGkeLTakKQ9TW_Hx6m';
 function startseiteFotoUrl(apartments) {
-  const kf6 = apartments.find(a => String(a.internalTitle || '').trim().toUpperCase() === 'KF6');
+  // über den Pfad a/kf6 suchen – der Name im Sheet lautet „Pforzheim KF F6“, nicht „KF6“ (deshalb fehlte das Foto live)
+  const kf6 = apartments.find(a => String(a.Apartment || a.apartmentPath || a.apartment || '').replace(/^\/+|\/+$/g, '').toLowerCase() === 'a/kf6');
   const bilder = kf6 ? parseImages(kf6.images) : [];
   const url = bilder.find(b => b.includes(START_FOTO_ID)) || bilder[0] || '';
   if (!url || url.includes('placeholder')) return '';

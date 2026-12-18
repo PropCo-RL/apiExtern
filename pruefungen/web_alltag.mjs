@@ -74,7 +74,7 @@ const FOTOS = ["https://lh3.googleusercontent.com/d/13JNAlcBwMUorsIO9-NFWfoxTwkW
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
 export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker, Niefern-Öschelbronn, Teubingen',
-    internalTitle: 'KF6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4 },
+    internalTitle: 'Pforzheim KF F6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4 },
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
@@ -91,8 +91,8 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
-export const WEB_ALLTAG_CAL = [['KF6', '01.12.2026', '17.12.2026'], ['kf6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
-export const WEB_ALLTAG_VERFUEGBAR = { KF6: { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
+export const WEB_ALLTAG_CAL = [['Pforzheim KF F6', '01.12.2026', '17.12.2026'], ['pforzheim kf f6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
+export const WEB_ALLTAG_VERFUEGBAR = { 'Pforzheim KF F6': { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
   ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])),
   ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`HN${i + 1}`, { isDirectlyAvailable: true }])) };
 
@@ -543,7 +543,7 @@ export function web_alltag_pruefe_oben(start, stadt, liste = fehler) {
   [start, stadt].forEach((html, i) => { if (!/Unverbindlich (&amp;|&) kostenlos/.test(formular(html))) liste.push(`${i ? 'Stadtseite' : 'Startseite'}: Hinweis „Unverbindlich & kostenlos“ am Knopf fehlt.`); });
   // Inhaber 18.12.: großes echtes Wohnungsfoto (KF6, erstes Bild) hinter Überschrift und Formular
   const oben = (start.match(/<div class="l8-oben"[^>]*>/) || [''])[0];
-  if (!oben.includes(FOTOS[0]) || !/<div class="l8-oben"[\s\S]*?<div class="l8-held"[\s\S]*?<section id="angebot"/.test(start)) liste.push('Startseite: großes Wohnungsfoto (KF6) über dem Formular fehlt.');
+  if (!oben.includes(FOTOS[0]) || !/<div class="l8-oben"[\s\S]*?<div class="l8-held"[\s\S]*?<section id="angebot"/.test(start)) liste.push('Startseite: großes Wohnungsfoto (Wohnung a/kf6, im Sheet „Pforzheim KF F6“) über dem Formular fehlt.');
   // Inhaber 18.12.: fester Knopf erst nach etwas Scrollen – verdeckt beim ersten Aufruf keine Wohnung
   if (!/window\.scrollY > 500/.test(stadt)) liste.push('Stadtseite: fester Knopf erscheint schon ohne Scrollen und verdeckt die erste Wohnung.');
   if (/📍/.test(start) || /📍/.test(stadt)) liste.push('Stecknadel-Symbol 📍 noch auf Start- oder Stadtseite.');

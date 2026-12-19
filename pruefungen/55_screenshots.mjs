@@ -54,7 +54,7 @@ async function screens_starte() {
   if (!bilder) return;
   console.log(`${bilder.length} Screenshot(s) in ${AUSGABE}`);
   const messung = design_bewerte(bilder.map(b => b.messung).filter(Boolean));
-  if (process.env.OHNE_KI === '1') return screens_ende(design_bericht(messung), messung.pflicht.length ? 1 : 0);
+  if (process.env.OHNE_KI === '1') return screens_ende(design_bericht(messung), messung.pflicht.length ? 1 : (messung.technisch.length ? 2 : 0));
   const dienste = await ablage_dienste().catch(f => console.log(`::warning::Design-Ablage: ${f.message}`));
   const bericht = await screens_bewerte(bilder, await ablage_lade_referenzen(dienste));
   const urteil = /^\s*\**URTEIL:\s*KRITISCH/im.test(bericht) ? 'KRITISCH' : (/^\s*\**URTEIL:\s*OK/im.test(bericht) ? 'OK' : '');
@@ -166,11 +166,11 @@ async function screens_fotografiere(basis, seiten) {
         const antwort = await seite.goto(basis + url, { waitUntil: 'load', timeout: 30000 });
         const fehlt = antwort && antwort.status() >= 400 ? ` (Seite nicht gefunden: HTTP ${antwort.status()}!)` : '';
         await seite.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+        const messung = await design_messe(seite, url, geraet); // vor dem Ausblenden: Cookie-Banner wird mitgeprüft
         await seite.addStyleTag({ content: '#cookie-banner{display:none!important}' }); // fester Banner verdeckt sonst die Ganzseiten-Aufnahme
         const hoehe = Math.min(await seite.evaluate(() => document.documentElement.scrollHeight), MAX_HOEHE);
         const datei = path.join(AUSGABE, `${name}_${geraet}.png`);
         await seite.screenshot({ path: datei, fullPage: true, clip: { x: 0, y: 0, width: viewport.width, height: hoehe } });
-        const messung = await design_messe(seite, url, geraet);
         bilder.push({ name: `${name}_${geraet}${fehlt}${messung.breit ? ' (Seite breiter als der Bildschirm – horizontales Scrollen!)' : ''}`, kennung: `${name}_${geraet}`, url, geraet, datei, messung });
       }
       await seite.close();

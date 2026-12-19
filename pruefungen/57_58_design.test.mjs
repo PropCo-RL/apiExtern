@@ -54,6 +54,8 @@ test('Bestand: /a/*/ gilt für jede Wohnungsseite (live wechselnd), nicht für a
   assert.ok(design_im_bestand(BESTAND, 'scrollable-region-focusable', '/a/renningen/'));
   assert.ok(!design_im_bestand(BESTAND, 'scrollable-region-focusable', '/pforzheim/'));
   assert.ok(!design_im_bestand(BESTAND, 'color-contrast', '/a/kf6/'));
+  assert.ok(!design_im_bestand(BESTAND, 'scrollable-region-focusable', '/a/renningen/', 2), 'mehr Elemente als bekannt = neuer Fund');
+  assert.ok(design_im_bestand(['target-size@/*/#3'], 'target-size', '/pforzheim/', 3));
 });
 
 test('Ablage: neueste Inhaber-Urteile je gut/schlecht, ohne Urteil oder Bild übersprungen', () => {

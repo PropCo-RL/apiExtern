@@ -3,7 +3,7 @@
 // Läuft in 55_screenshots.mjs je Seite und Gerät: Barrierefreiheit (axe-core, WCAG 2.2 AA, Wirkung serious/critical),
 // Layout-Springen (CLS > 0,1), horizontales Scrollen am Handy. Ladezeit des Hauptinhalts (LCP) nur als Hinweis
 // (Probe-Bau läuft lokal, echte Ladezeit misst erst die Live-Seite).
-// Bekannte Altfunde stehen in pruefungen/design_bestand.json („<Regel>@<Seite>“) und bleiben Hinweis – Neues ist Pflicht.
+// Bekannte Altfunde stehen in pruefungen/design_bestand.json („<Regel>@<Seite>#<Anzahl>“) und bleiben Hinweis – Neues ist Pflicht.
 // =================================================================
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,7 +60,7 @@ export function design_bewerte(messungen, bestand = design_lade_bestand()) {
     if (m.fehler) technisch.push(`${ort}: ${m.fehler}`);
     for (const v of m.axe || []) {
       const text = `${ort}: Barrierefreiheit ${v.regel} – ${v.text} (${v.anzahl}×)`;
-      const hart = HARTE_WIRKUNG.includes(v.wirkung) && !design_im_bestand(bestand, v.regel, m.url);
+      const hart = HARTE_WIRKUNG.includes(v.wirkung) && !design_im_bestand(bestand, v.regel, m.url, v.anzahl);
       (hart ? pflicht : hinweis).push(text);
     }
     if (m.cls > GRENZEN.cls) pflicht.push(`${ort}: Layout springt beim Laden (CLS ${m.cls.toFixed(2)}, erlaubt ${GRENZEN.cls})`);
@@ -70,11 +70,13 @@ export function design_bewerte(messungen, bestand = design_lade_bestand()) {
   return { pflicht, hinweis, technisch };
 }
 
-// Bestand „<Regel>@<Seite>“; „*“ steht für einen Pfadteil (z. B. /a/*/ = jede Wohnungsseite, auch live)
-export function design_im_bestand(bestand, regel, url) {
+// Bestand „<Regel>@<Seite>#<Anzahl>“; „*“ = ein Pfadteil (/a/*/ = jede Wohnungsseite, auch live);
+// mehr betroffene Elemente als die bekannte Anzahl (ohne Angabe: 1) = neuer Fund → Pflicht
+export function design_im_bestand(bestand, regel, url, anzahl = 1) {
   return bestand.some(eintrag => {
-    const [r, muster] = eintrag.split('@');
-    if (r !== regel || !muster) return false;
+    const [r, rest] = eintrag.split('@');
+    const [muster, erlaubt] = (rest || '').split('#');
+    if (r !== regel || !muster || anzahl > (Number(erlaubt) || 1)) return false;
     const regex = new RegExp(`^${muster.split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`);
     return regex.test(url);
   });

@@ -5,7 +5,8 @@
 // 2. Nach der Bewertung: legt jeden Screenshot im Drive-Ordner „Website_Design_Screenshots“ ab und hängt je Bild eine
 //    Zeile an (B leer – der Inhaber trägt „gut“/„schlecht“ ein). Schlüssel je Lauf/Commit/Bild: ein erneuter Lauf
 //    desselben Commits legt nichts doppelt an.
-// Zugang: GAPPSCRIPT_SA_CREDENTIALS_WRITE (Dienstkonto, handelt als support@ – Inhaber von Sheet und Ordner).
+// Zugang: Datei DESIGN_ZUGANG_DATEI (Secret Manager kunden-kontext-zugang, wie AppScripts_Write) oder GAPPSCRIPT_SA_CREDENTIALS_WRITE;
+//   Dienstkonto handelt als support@ (Inhaber von Sheet und Ordner).
 // Fehlt der Zugang oder klappt die Ablage nicht: nur Warnung, die Prüfung selbst läuft weiter.
 // =================================================================
 import fs from 'node:fs';
@@ -24,7 +25,9 @@ export const KONFIG = {
 export async function ablage_dienste() {
   let zugang = null;
   try {
-    zugang = JSON.parse(process.env.GAPPSCRIPT_SA_CREDENTIALS_WRITE || 'null');
+    const datei = process.env.DESIGN_ZUGANG_DATEI; // aus Secret Manager (kunden-kontext-zugang), Vorrang vor dem Repo-Secret
+    const text = datei && fs.existsSync(datei) ? fs.readFileSync(datei, 'utf8') : process.env.GAPPSCRIPT_SA_CREDENTIALS_WRITE;
+    zugang = JSON.parse(text || 'null');
   } catch (f) {
     console.log(`::warning::Design-Ablage: Zugang ist kein gültiges JSON (${f.message}).`);
   }

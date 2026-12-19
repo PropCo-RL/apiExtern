@@ -1,0 +1,82 @@
+name: Design-Urteil eintragen (Website)
+
+# Inhaber 19.12.: Claude trägt die Antwort des Inhabers aus dem Chat zu den Screenshots eines PRs ein
+# (Sheet 08.1 Tab 'Website_Design', Spalten Entscheidung + Begründung) und startet danach den Check design-urteil-pflicht neu.
+# Der Inhaber trägt nichts von Hand ein.
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'PR-Nummer'
+        required: true
+      commit:
+        description: 'Commit (SHA), dessen Screenshots der Inhaber gesehen hat – weicht er vom aktuellen Stand des PRs ab, bricht der Lauf ab'
+        required: true
+      urteil:
+        description: 'Urteil für alle Screenshots des aktuellen Commits: gut oder schlecht'
+        required: true
+      begruendung:
+        description: 'Antwort des Inhabers im Wortlaut'
+        required: false
+        default: ''
+      einzeln:
+        description: 'Abweichende Urteile je Screenshot als JSON, z. B. {"startseite_handy":"schlecht"}'
+        required: false
+        default: '{}'
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: read
+
+jobs:
+  eintragen:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Google anmelden (für den Zugang aus Secret Manager)
+        id: zugang
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: ${{ steps.zugang.outcome == 'success' }}
+      - name: Design-Zugang holen (kunden-kontext-zugang wie AppScripts_Write, sonst Repo-Secret)
+        if: ${{ steps.zugang.outcome == 'success' }}
+        run: |
+          DATEI="$RUNNER_TEMP/design_zugang.json"
+          if gcloud secrets versions access latest --secret=kunden-kontext-zugang --project l8-datenspeicherung-langzeit > "$DATEI" 2>/dev/null; then
+            echo "DESIGN_ZUGANG_DATEI=$DATEI" >> "$GITHUB_ENV"; echo "Zugang aus Secret Manager."
+          else rm -f "$DATEI"; echo "::warning::kunden-kontext-zugang nicht lesbar – Repo-Secret wird genutzt."; fi
+      - name: googleapis installieren
+        run: npm install --no-save --no-audit --no-fund googleapis@144
+      - name: Bewerteter Commit = aktueller Stand des PRs?
+        env:
+          PR: ${{ inputs.pr }}
+          GESEHEN: ${{ inputs.commit }}
+        run: |
+          KOPF=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          case "$KOPF" in
+            "$GESEHEN"*) [ ${#GESEHEN} -ge 7 ] && echo "COMMIT=$KOPF" >> "$GITHUB_ENV" && exit 0 ;;
+          esac
+          echo "::error::Inhaber hat Commit '$GESEHEN' gesehen, der PR steht auf $KOPF – neue Screenshots zeigen und neu fragen."; exit 1
+      - name: Urteil eintragen
+        env:
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.DESIGN_ABLAGE_ZUGANG || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          PR_NUMMER: ${{ inputs.pr }}
+          URTEIL: ${{ inputs.urteil }}
+          BEGRUENDUNG: ${{ inputs.begruendung }}
+          EINZELN: ${{ inputs.einzeln }}
+        run: node pruefungen/59_design_urteil.mjs eintragen
+      - name: Check design-urteil-pflicht neu starten
+        run: |
+          LAUF=$(gh api "repos/$REPO/actions/workflows/screenshots.yml/runs?head_sha=$COMMIT&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [ -z "$LAUF" ]; then echo "::warning::Kein Screenshot-Lauf für $COMMIT gefunden."; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/runs/$LAUF/rerun-failed-jobs" && echo "Neu gestartet: Lauf $LAUF"

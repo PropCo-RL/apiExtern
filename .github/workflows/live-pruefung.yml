@@ -14,6 +14,11 @@ on:
       - 'legal.html'
       - 'home_s_*'
       - 'pruefungen/55_screenshots.mjs'
+      - 'pruefungen/57_design_messung.mjs'
+      - 'pruefungen/58_design_ablage.mjs'
+      - 'pruefungen/60_ladezeit_live.mjs'
+      - 'pruefungen/design_bestand.json'
+      - 'DESIGN_GRUNDLAGEN.md'
       - '.github/workflows/live-pruefung.yml'
   workflow_dispatch:
 
@@ -58,23 +63,49 @@ jobs:
 
       - name: Playwright + Anthropic SDK installieren
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk axe-core@4.10.2 googleapis@144 lighthouse@12
           npx playwright install --with-deps chromium
 
+      - name: Google anmelden (für den Zugang aus Secret Manager)
+        id: zugang
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: ${{ steps.zugang.outcome == 'success' }}
+      - name: Design-Zugang holen (kunden-kontext-zugang wie AppScripts_Write, sonst Repo-Secret)
+        if: ${{ steps.zugang.outcome == 'success' }}
+        run: |
+          DATEI="$RUNNER_TEMP/design_zugang.json"
+          if gcloud secrets versions access latest --secret=kunden-kontext-zugang --project l8-datenspeicherung-langzeit > "$DATEI" 2>/dev/null; then
+            echo "DESIGN_ZUGANG_DATEI=$DATEI" >> "$GITHUB_ENV"; echo "Zugang aus Secret Manager."
+          else rm -f "$DATEI"; echo "::warning::kunden-kontext-zugang nicht lesbar – Repo-Secret wird genutzt."; fi
       - name: Screenshots der Live-Seite + KI-Bewertung
         id: pruefung
         env:
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: live.md
+          PAGESPEED_API_KEY: ${{ secrets.PAGESPEED_API_KEY }} # optional: echte Nutzerdaten von Google
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.DESIGN_ABLAGE_ZUGANG || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }} # Ablage in Drive + Tab 'Website_Design'
+          COMMIT: ${{ github.sha }}
         # 1 = Website KRITISCH, 2 = Prüfung selbst ausgefallen (nur Warnung, kein Issue)
         # Jeder Fehler wird einmal nach 2 Min. wiederholt (kurzer Pages-/KI-Aussetzer). Danach: 1 = Issue, sonst roter Check ohne Issue
         run: |
           set +e
-          node pruefungen/55_screenshots.mjs; CODE=$?
+          # Ladezeit (DESIGN_GRUNDLAGEN.md A6): Pflicht-Verstoß zählt wie KRITISCH (1), Ausfall wie „Prüfung ausgefallen“ (2)
+          pruefe() {
+            node pruefungen/55_screenshots.mjs; local S=$?
+            node pruefungen/60_ladezeit_live.mjs "$LIVE_URL/"; local L=$?
+            if [ "$S" = "1" ] || [ "$L" = "1" ]; then return 1; fi
+            if [ "$S" != "0" ]; then return $S; fi
+            return $L
+          }
+          pruefe; CODE=$?
           if [ "$CODE" != "0" ]; then
             ERSTER=$CODE; cp live.md live_erster.md 2>/dev/null; rm -f live.md; sleep 120
-            node pruefungen/55_screenshots.mjs; CODE=$?
+            pruefe; CODE=$?
             # 2. Versuch ausgefallen, 1. war KRITISCH -> den echten Fund behalten
             if [ "$ERSTER" = "1" ] && [ "$CODE" != "0" ] && [ "$CODE" != "1" ]; then CODE=1; mv live_erster.md live.md 2>/dev/null; fi
           fi

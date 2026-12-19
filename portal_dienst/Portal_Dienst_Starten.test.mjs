@@ -1,0 +1,54 @@
+// Alltagsfall Dienst (Inhaber 20.12.): Kunde gibt E-Mail ein -> Mail; klickt Knopf -> angemeldet; Seite zeigt sofort den Stand.
+import test from 'node:test';
+import assert from 'node:assert';
+import { RE, D, OUTPUT } from './Portal_Testdaten.mjs';
+import { dienst_bearbeite } from './Portal_Dienst_Starten.mjs';
+import { anmeldung_leite_schluessel_ab } from './Portal_Anmeldung_Pruefen.mjs';
+
+const HERKUNFT = { origin: 'https://a.l8street.com' };
+function umgebung() {
+  const mails = [];
+  return { mails, jetzt: () => new Date('2026-12-20T08:00:00+01:00'), schluessel: anmeldung_leite_schluessel_ab('TEST'),
+    tabellen: async () => ({ re: RE, vl: [RE[0]], d: D, output: OUTPUT, archiv: [OUTPUT[0]], hinweise: [] }),
+    sendeMail: async (email, marke, code) => mails.push({ email, marke, code }), verbraucht: new Set(), versuche: new Map(), mailZeiten: [] };
+}
+const post = (u, pfad, daten) => dienst_bearbeite({ methode: 'POST', pfad, kopf: HERKUNFT, text: JSON.stringify(daten) }, u);
+
+test('Ganzer Weg: E-Mail -> Mail -> Knopf -> Stand mit Code', async () => {
+  const u = umgebung();
+  assert.strictEqual((await post(u, '/anmelden', { email: 'Kunde2@beispiel.de' })).status, 202);
+  assert.strictEqual(u.mails.length, 1);
+  const angemeldet = await post(u, '/bestaetigen', { marke: u.mails[0].marke });
+  assert.strictEqual(angemeldet.status, 200);
+  const stand = await dienst_bearbeite({ methode: 'GET', pfad: '/stand', kopf: { ...HERKUNFT, authorization: `Bearer ${angemeldet.daten.sitzung}` } }, u);
+  assert.strictEqual(stand.status, 200);
+  assert.strictEqual(stand.daten.buchungen[0].checkin.code, 'CODE-besigheim0');
+  assert.ok(stand.daten.sitzung, 'Sitzung verlängert');
+});
+
+test('Anmeldung mit Code auf anderem Gerät', async () => {
+  const u = umgebung();
+  await post(u, '/anmelden', { email: 'kunde3@beispiel.de' });
+  assert.strictEqual((await post(u, '/bestaetigen', { email: 'kunde3@beispiel.de', code: u.mails[0].code })).status, 200);
+  assert.strictEqual((await post(u, '/bestaetigen', { email: 'kunde3@beispiel.de', code: '999999' })).status, 401);
+});
+
+test('Unbekannte Adresse: gleiche Antwort, aber keine Mail', async () => {
+  const u = umgebung();
+  assert.strictEqual((await post(u, '/anmelden', { email: 'fremd@beispiel.de' })).status, 202);
+  assert.strictEqual(u.mails.length, 0);
+});
+
+test('Höchstens 3 Mails je Adresse in 15 Minuten', async () => {
+  const u = umgebung();
+  for (let i = 0; i < 5; i++) await post(u, '/anmelden', { email: 'kunde3@beispiel.de' });
+  assert.strictEqual(u.mails.length, 3);
+});
+
+test('Fremde Herkunft, ohne Sitzung, falsche Eingabe', async () => {
+  const u = umgebung();
+  assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/anmelden', kopf: { origin: 'https://boese.de' }, text: '{}' }, u)).status, 403);
+  assert.strictEqual((await dienst_bearbeite({ methode: 'GET', pfad: '/stand', kopf: HERKUNFT }, u)).status, 401);
+  assert.strictEqual((await post(u, '/anmelden', { email: 'kein mail' })).status, 400);
+  assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/anmelden', kopf: HERKUNFT, text: '{kaputt' }, u)).status, 400);
+});

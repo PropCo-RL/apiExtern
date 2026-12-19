@@ -1,0 +1,56 @@
+name: Portal-Dienst (Cloud Run, Kundenportal)
+
+# Inhaber 20.12.: Rückseite des Kundenportals a.l8street.com/portal/ (portal_dienst/). Daten live aus 01.1 und 07.2 (nur lesen),
+# Anmelde-Mail im Namen von support@ (Entscheidung 1a), immer wach (min-instances 1, Entscheidung 5a).
+# Branch: Tests + Vorabprüfung (nur lesen: Zugang zu den Sheets und zu Gmail). Nach dem Merge: Dienst hochladen.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['portal_dienst/**', '.github/workflows/portal-dienst.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-dienst-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJEKT: l8-datenspeicherung-langzeit
+  REGION: europe-west3
+  DIENST: portal-dienst
+
+jobs:
+  hochladen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests (ohne Netz)
+        run: node --test portal_dienst/*.test.mjs
+      - name: Bei Google anmelden
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          project_id: l8-datenspeicherung-langzeit
+      - uses: google-github-actions/setup-gcloud@v2
+      # Prüft das Konto aus GAPPSCRIPT_SA_CREDENTIALS_WRITE (= Secret Manager kunden-kontext-zugang, das der Dienst nutzt); nur Zeilenzahlen
+      - name: Zugang zu den Sheets prüfen (nur lesen)
+        env:
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+        run: node portal_dienst/Portal_Daten_Lesen.mjs --pruefe
+      - name: Dienst-Adresse
+        run: |
+          gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
+      - name: Dienst hochladen
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          gcloud run deploy "$DIENST" --project "$PROJEKT" --region "$REGION" --source portal_dienst \
+            --set-secrets GAPPSCRIPT_SA_CREDENTIALS_WRITE=kunden-kontext-zugang:latest \
+            --no-invoker-iam-check --min-instances 1 --max-instances 1 --memory 512Mi --concurrency 80 --quiet
+          gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)'

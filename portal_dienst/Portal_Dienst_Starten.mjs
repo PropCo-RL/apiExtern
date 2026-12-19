@@ -1,0 +1,103 @@
+// =================================================================
+// PORTAL DIENST (Cloud Run Dienst 'portal-dienst', Inhaber 20.12.): Rückseite des Kundenportals a.l8street.com/portal/
+//   POST /anmelden   {email}             -> Mail mit Knopf + Code (nur wenn es zu der Adresse eine Buchung gibt; Antwort immer gleich)
+//   POST /bestaetigen {marke}|{email,code} -> {sitzung}
+//   GET  /stand      (Authorization: Bearer <sitzung>) -> Buchungen, Zahlung, Code (nach Freigabe) + verlängerte Sitzung
+// Daten live aus den Sheets (Portal_Daten_Lesen.mjs, ≤ 60 s alt). Kein Tracking, keine Kundendaten im Protokoll.
+// =================================================================
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import * as anmeldung from './Portal_Anmeldung_Pruefen.mjs';
+import { portal_stand_baue, portal_stand_als_objekte, portal_stand_hat_email } from './Portal_Stand_Bauen.mjs';
+import { daten_lies_tabellen } from './Portal_Daten_Lesen.mjs';
+import { mail_sende_anmeldung } from './Portal_Anmeldung_Mail.mjs';
+import { zugang_lies_konto } from './Portal_Google_Zugang.mjs';
+
+export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 2048, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
+
+// ---------- Orchestrator ----------
+export async function dienst_bearbeite(anfrage, u) {
+  if (anfrage.methode === 'OPTIONS') return { status: 204 };
+  if (anfrage.kopf.origin !== DIENST_KONFIG.herkunft) return { status: 403 };
+  const route = String(anfrage.pfad || '').split('?')[0];
+  if (anfrage.methode === 'GET' && route === '/stand') return dienst_stand(anfrage.kopf, u);
+  if (anfrage.methode !== 'POST') return { status: 404 };
+  const daten = dienst_lies_json(anfrage.text);
+  if (!daten) return { status: 400 };
+  if (route === '/anmelden') return dienst_anmelden(daten, u);
+  if (route === '/bestaetigen') return dienst_bestaetigen(daten, u);
+  return { status: 404 };
+}
+
+async function dienst_anmelden(daten, u) {
+  const email = anmeldung.anmeldung_normalisiere_email(daten.email);
+  if (!email) return { status: 400, daten: { fehler: 'Bitte eine gültige E-Mail-Adresse eingeben.' } };
+  const jetztMs = u.jetzt().getTime();
+  if (!dienst_mail_erlaubt(u.mailZeiten, email, jetztMs)) return { status: 202 };
+  const tabellen = await u.tabellen();
+  const bekannt = portal_stand_als_objekte(tabellen.re).concat(portal_stand_als_objekte(tabellen.vl)).some(z => portal_stand_hat_email(z['e-mail'], email));
+  if (!bekannt) return { status: 202 };
+  u.mailZeiten.push({ email, zeit: jetztMs });
+  await u.sendeMail(email, anmeldung.anmeldung_baue_link_token(email, u.schluessel, jetztMs), anmeldung.anmeldung_baue_code(email, u.schluessel, jetztMs));
+  return { status: 202 };
+}
+
+function dienst_mail_erlaubt(mailZeiten, email, jetztMs) {
+  const stunde = mailZeiten.filter(m => jetztMs - m.zeit < 3600000);
+  mailZeiten.splice(0, mailZeiten.length, ...stunde);
+  const proAdresse = stunde.filter(m => m.email === email && jetztMs - m.zeit < DIENST_KONFIG.mailFensterMs).length;
+  return proAdresse < DIENST_KONFIG.mailsJeAdresse && stunde.length < DIENST_KONFIG.mailsJeStunde;
+}
+
+function dienst_bestaetigen(daten, u) {
+  const jetztMs = u.jetzt().getTime();
+  let email = '';
+  if (daten.marke) email = anmeldung.anmeldung_pruefe_link_token(daten.marke, u.schluessel, jetztMs, u.verbraucht);
+  else {
+    const kandidat = anmeldung.anmeldung_normalisiere_email(daten.email);
+    if (kandidat && anmeldung.anmeldung_pruefe_code(kandidat, daten.code, u.schluessel, jetztMs, u.versuche)) email = kandidat;
+  }
+  if (!email) return { status: 401, daten: { fehler: 'Link oder Code ungültig oder abgelaufen. Bitte neu anfordern.' } };
+  return { status: 200, daten: { sitzung: anmeldung.anmeldung_baue_sitzung(email, u.schluessel, jetztMs) } };
+}
+
+async function dienst_stand(kopf, u) {
+  const jetzt = u.jetzt();
+  const marke = String(kopf.authorization || '').replace(/^Bearer\s+/i, '');
+  const email = anmeldung.anmeldung_pruefe_sitzung(marke, u.schluessel, jetzt.getTime());
+  if (!email) return { status: 401 };
+  const tabellen = await u.tabellen();
+  const stand = portal_stand_baue(tabellen, email, jetzt);
+  return { status: 200, daten: { ...stand, gelesen: tabellen.gelesen || stand.stand, sitzung: anmeldung.anmeldung_baue_sitzung(email, u.schluessel, jetzt.getTime()) } };
+}
+
+function dienst_lies_json(text) {
+  if (String(text || '').length > DIENST_KONFIG.maxBytes) return null;
+  try {
+    const daten = JSON.parse(text || '{}');
+    return daten && typeof daten === 'object' ? daten : null;
+  } catch (fehler) {
+    return null;
+  }
+}
+
+// ---------- HTTP ----------
+function dienst_antworte(antwort, ergebnis) {
+  antwort.writeHead(ergebnis.status, { 'Access-Control-Allow-Origin': DIENST_KONFIG.herkunft, 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  antwort.end(ergebnis.daten ? JSON.stringify(ergebnis.daten) : '');
+}
+
+export function dienst_starte(port = Number(process.env.PORT || 8080)) {
+  const u = { jetzt: () => new Date(), schluessel: anmeldung.anmeldung_leite_schluessel_ab(zugang_lies_konto().private_key), tabellen: () => daten_lies_tabellen(),
+    sendeMail: mail_sende_anmeldung, verbraucht: new Set(), versuche: new Map(), mailZeiten: [] };
+  http.createServer((anfrage, antwort) => {
+    let text = '';
+    anfrage.on('data', teil => { text += teil; if (text.length > DIENST_KONFIG.maxBytes) anfrage.destroy(); });
+    anfrage.on('end', () => dienst_bearbeite({ methode: anfrage.method, pfad: anfrage.url, kopf: anfrage.headers, text }, u)
+      .then(ergebnis => dienst_antworte(antwort, ergebnis))
+      .catch(fehler => { console.error(`Portal: ${String(fehler.message || fehler).slice(0, 200)}`); dienst_antworte(antwort, { status: 503, daten: { fehler: 'Gerade nicht erreichbar. Bitte in einer Minute neu laden oder per WhatsApp melden.' } }); }));
+  }).listen(port, () => console.log(`Portal-Dienst läuft auf Port ${port}`));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) dienst_starte();

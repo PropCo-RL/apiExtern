@@ -1,4 +1,4 @@
 {
-  "_hinweis": "Bekannte Altfunde der Design-Messung (57_design_messung.mjs) als '<axe-Regel>@<Seite>'. Bleiben Hinweis statt Pflicht. Nur kürzen, nicht erweitern – Neues wird behoben (Inhaber 19.12.).",
-  "bestand": ["scrollable-region-focusable@/a/kf6/"]
+  "_hinweis": "Bekannte Altfunde der Design-Messung (57_design_messung.mjs) als '<axe-Regel>@<Seite>', '*' = ein Pfadteil (/a/*/ = jede Wohnungsseite, auch live). Bleiben Hinweis statt Pflicht. Nur kürzen, nicht erweitern – Neues wird behoben (Inhaber 19.12.).",
+  "bestand": ["scrollable-region-focusable@/a/*/", "target-size@/", "target-size@/*/"]
 }

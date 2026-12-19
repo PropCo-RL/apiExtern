@@ -55,18 +55,27 @@ async function screens_starte() {
   console.log(`${bilder.length} Screenshot(s) in ${AUSGABE}`);
   const messung = design_bewerte(bilder.map(b => b.messung).filter(Boolean));
   if (process.env.OHNE_KI === '1') return screens_ende(design_bericht(messung), messung.pflicht.length ? 1 : 0);
-  if (!process.env.ANTHROPIC_API_KEY) return screens_ende('::error::ANTHROPIC_API_KEY fehlt – KI-Bewertung nicht möglich.', 2);
   const dienste = await ablage_dienste().catch(f => console.log(`::warning::Design-Ablage: ${f.message}`));
   const bericht = await screens_bewerte(bilder, await ablage_lade_referenzen(dienste));
-  if (bericht.startsWith('KI-Bewertung fehlgeschlagen')) return screens_ende(`::error::${bericht}`, 2);
-  const titel = LIVE_URL ? `<!-- ki-live -->\n## Live-Prüfung nach Veröffentlichung (${LIVE_URL}, Desktop + Handy)` : '<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)';
-  fs.writeFileSync(OUT_FILE, `${titel}\n\n${design_bericht(messung)}\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs; dazu Drive „Website_Design_Screenshots“ + Sheet 08.1 Tab 'Website_Design' (dort gut/schlecht eintragen)._`);
   const urteil = /^\s*\**URTEIL:\s*KRITISCH/im.test(bericht) ? 'KRITISCH' : (/^\s*\**URTEIL:\s*OK/im.test(bericht) ? 'OK' : '');
-  await ablage_speichere(dienste, bilder, { pr: process.env.PR_NUMMER || '', commit: process.env.COMMIT || '', urteil, bericht });
-  if (messung.pflicht.length) return screens_ende('::error::Design-Messung: Pflicht-Regel verletzt (DESIGN_GRUNDLAGEN.md Teil A).', 1);
-  if (urteil === 'KRITISCH') return screens_ende('::error::Screenshots: kritischer Darstellungsfehler.', 1);
-  if (!urteil) return screens_ende('::error::Screenshots: KI-Antwort ohne Urteil – Prüfung ausgefallen.', 2);
-  screens_ende('Screenshots: URTEIL OK.');
+  screens_schreibe_bericht(messung, bericht);
+  await ablage_speichere(dienste, bilder, { art: LIVE_URL ? 'live' : 'probe', pr: process.env.PR_NUMMER || '', commit: process.env.COMMIT || '', urteil, bericht });
+  screens_ende(...screens_ergebnis(messung, urteil, bericht));
+}
+
+// Pflicht-Verstoß der Messung oder KRITISCH = 1 (echter Fund, auch wenn die KI ausfällt); Ausfall von Messung/KI = 2
+export function screens_ergebnis(messung, urteil, bericht) {
+  if (messung.pflicht.length) return ['::error::Design-Messung: Pflicht-Regel verletzt (DESIGN_GRUNDLAGEN.md Teil A).', 1];
+  if (urteil === 'KRITISCH') return ['::error::Screenshots: kritischer Darstellungsfehler.', 1];
+  if (messung.technisch?.length) return ['::error::Design-Messung ausgefallen – Prüfung unvollständig.', 2];
+  if (String(bericht).startsWith('KI-Bewertung fehlgeschlagen')) return [`::error::${bericht}`, 2];
+  if (!urteil) return ['::error::Screenshots: KI-Antwort ohne Urteil – Prüfung ausgefallen.', 2];
+  return ['Screenshots: URTEIL OK.', 0];
+}
+
+function screens_schreibe_bericht(messung, bericht) {
+  const titel = LIVE_URL ? `<!-- ki-live -->\n## Live-Prüfung nach Veröffentlichung (${LIVE_URL}, Desktop + Handy)` : '<!-- ki-screenshots -->\n## KI-Bewertung der Screenshots (Desktop + Handy)';
+  fs.writeFileSync(OUT_FILE, `${titel}\n\n${design_bericht(messung)}\n\n${bericht}\n\n_Bilder: Artefakt „screenshots“ dieses Laufs; dazu Drive „Website_Design_Screenshots“ + Sheet 08.1 Tab 'Website_Design'._`);
 }
 
 // Teil B der Grundlagen (Regeln für die KI); fehlt die Datei -> Bewertung wie bisher
@@ -176,6 +185,7 @@ async function screens_fotografiere(basis, seiten) {
 // 4. KI-BEWERTUNG
 // -----------------------------------------------------------------
 async function screens_bewerte(bilder, referenzen = []) {
+  if (!process.env.ANTHROPIC_API_KEY) return 'KI-Bewertung fehlgeschlagen: ANTHROPIC_API_KEY fehlt.';
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const kopf = process.env.ANTHROPIC_WORKSPACE_ID ? { defaultHeaders: { 'anthropic-workspace-id': process.env.ANTHROPIC_WORKSPACE_ID } } : {};
   const client = new Anthropic(kopf);

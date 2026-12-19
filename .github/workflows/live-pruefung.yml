@@ -16,6 +16,8 @@ on:
       - 'pruefungen/55_screenshots.mjs'
       - 'pruefungen/57_design_messung.mjs'
       - 'pruefungen/58_design_ablage.mjs'
+      - 'pruefungen/design_bestand.json'
+      - 'DESIGN_GRUNDLAGEN.md'
       - '.github/workflows/live-pruefung.yml'
   workflow_dispatch:
 

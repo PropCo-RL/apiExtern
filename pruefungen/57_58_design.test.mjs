@@ -4,10 +4,11 @@
 // bewertet -> die neuesten je Urteil gehen als Vergleich an die KI; ein zweiter Lauf desselben Commits legt nichts doppelt ab.
 import test from 'node:test';
 import assert from 'node:assert';
-import { design_bewerte, design_bericht } from './57_design_messung.mjs';
+import { design_bewerte, design_bericht, design_im_bestand } from './57_design_messung.mjs';
+import { screens_ergebnis } from './55_screenshots.mjs';
 import { ablage_waehle_referenzen, ablage_datei_id, ablage_schluessel, ablage_baue_zeile, ablage_referenz_inhalt } from './58_design_ablage.mjs';
 
-const BESTAND = ['scrollable-region-focusable@/a/kf6/'];
+const BESTAND = ['scrollable-region-focusable@/a/*/'];
 
 test('Messung: neuer schwerer Verstoß rot, Altfund aus Bestand und leichte Verstöße nur Hinweis', () => {
   const m = [{ url: '/a/kf6/', geraet: 'handy', cls: 0.02, lcp: 900, breit: false, axe: [
@@ -32,9 +33,27 @@ test('Messung: Layout-Springen und Handy-Querscrollen rot, langsamer Hauptinhalt
   assert.match(design_bericht({ pflicht: [], hinweis: [] }), /Alle harten Regeln erfüllt/);
 });
 
-test('Messung: axe nicht ausführbar ist kein stilles Grün', () => {
+test('Messung: axe nicht ausführbar ist Ausfall (2), kein Website-Fehler und kein stilles Grün', () => {
   const e = design_bewerte([{ url: '/', geraet: 'desktop', cls: 0, lcp: 0, axe: [], fehler: 'axe-core nicht ausführbar: x' }], []);
-  assert.strictEqual(e.pflicht.length, 1);
+  assert.strictEqual(e.pflicht.length, 0);
+  assert.strictEqual(e.technisch.length, 1);
+  assert.strictEqual(screens_ergebnis(e, 'OK', 'ok')[1], 2);
+});
+
+test('Ergebnis: Pflicht-Verstoß bleibt 1, auch wenn die KI ausfällt; KRITISCH 1; ohne Urteil 2; sonst 0', () => {
+  const rot = { pflicht: ['x'], hinweis: [], technisch: [] };
+  const gruen = { pflicht: [], hinweis: [], technisch: [] };
+  assert.strictEqual(screens_ergebnis(rot, '', 'KI-Bewertung fehlgeschlagen: Netz')[1], 1);
+  assert.strictEqual(screens_ergebnis(gruen, 'KRITISCH', 'b')[1], 1);
+  assert.strictEqual(screens_ergebnis(gruen, '', 'KI-Bewertung fehlgeschlagen: Netz')[1], 2);
+  assert.strictEqual(screens_ergebnis(gruen, '', 'ohne Urteil')[1], 2);
+  assert.strictEqual(screens_ergebnis(gruen, 'OK', 'b')[1], 0);
+});
+
+test('Bestand: /a/*/ gilt für jede Wohnungsseite (live wechselnd), nicht für andere Seiten oder Regeln', () => {
+  assert.ok(design_im_bestand(BESTAND, 'scrollable-region-focusable', '/a/renningen/'));
+  assert.ok(!design_im_bestand(BESTAND, 'scrollable-region-focusable', '/pforzheim/'));
+  assert.ok(!design_im_bestand(BESTAND, 'color-contrast', '/a/kf6/'));
 });
 
 test('Ablage: neueste Inhaber-Urteile je gut/schlecht, ohne Urteil oder Bild übersprungen', () => {
@@ -54,7 +73,8 @@ test('Ablage: Drive-ID aus Link, Schlüssel je PR/Commit/Bild, Zeile mit leerer 
   assert.strictEqual(ablage_datei_id('https://drive.google.com/open?id=1AbCdEfGhIjKlm'), '1AbCdEfGhIjKlm');
   assert.strictEqual(ablage_datei_id('kein Link'), '');
   assert.strictEqual(ablage_schluessel({ pr: '86', commit: 'abcdef1234' }, 'wohnungsseite_handy'), 'PR86_abcdef1_wohnungsseite_handy');
-  assert.strictEqual(ablage_schluessel({ commit: '1234567890' }, 'startseite_desktop'), 'live_1234567_startseite_desktop');
+  assert.strictEqual(ablage_schluessel({ art: 'live', pr: '', commit: '1234567890' }, 'startseite_desktop'), 'live_1234567_startseite_desktop');
+  assert.strictEqual(ablage_schluessel({ art: 'probe', commit: '1234567890' }, 'startseite_desktop'), 'probe_1234567_startseite_desktop');
   const z = ablage_baue_zeile('PR86_x', 'L', { pr: '86', urteil: 'OK', bericht: 'b' }, { url: '/a/kf6/', geraet: 'handy', name: 'wohnungsseite_handy' }, new Date('2026-12-19T10:00:00Z'));
   assert.deepStrictEqual(z.slice(0, 5), ['PR86_x', '', '', 'L', '2026-12-19T10:00:00.000Z']);
   assert.strictEqual(JSON.parse(z[5]).seite, '/a/kf6/');

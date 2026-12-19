@@ -17,8 +17,12 @@ const HARTE_WIRKUNG = ['serious', 'critical'];
 const FREMD_WIDGETS = ['[class*="elfsight-app"]']; // Bewertungs-Widget von Elfsight: fremder Code, bewusst immer geladen (CLAUDE.md)
 
 // Vor dem Laden der Seite einhängen: sammelt Layout-Verschiebungen und LCP
-export const DESIGN_BEOBACHTER = `window.__l8Design = { cls: 0, lcp: 0 };
-new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window.__l8Design.cls += e.value; })).observe({ type: 'layout-shift', buffered: true });
+// CLS wie Google: größtes Sitzungsfenster (Abstand < 1 s, Fenster ≤ 5 s), nicht die Summe aller Verschiebungen
+export const DESIGN_BEOBACHTER = `window.__l8Design = { cls: 0, lcp: 0 }; let l8Fenster = { wert: 0, start: 0, letzte: 0 };
+new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.hadRecentInput) return;
+  const neu = !l8Fenster.wert || e.startTime - l8Fenster.letzte >= 1000 || e.startTime - l8Fenster.start >= 5000;
+  l8Fenster = neu ? { wert: e.value, start: e.startTime, letzte: e.startTime } : { ...l8Fenster, wert: l8Fenster.wert + e.value, letzte: e.startTime };
+  window.__l8Design.cls = Math.max(window.__l8Design.cls, l8Fenster.wert); })).observe({ type: 'layout-shift', buffered: true });
 new PerformanceObserver(l => l.getEntries().forEach(e => { window.__l8Design.lcp = e.startTime; })).observe({ type: 'largest-contentful-paint', buffered: true });`;
 
 // -----------------------------------------------------------------
@@ -45,28 +49,41 @@ function design_axe_pfad() {
 
 // -----------------------------------------------------------------
 // 2. BEWERTEN (reine Logik, getestet)
+// technisch = Messung selbst ausgefallen (Exit 2, kein Website-Fehler)
 // -----------------------------------------------------------------
 export function design_bewerte(messungen, bestand = design_lade_bestand()) {
   const pflicht = [];
   const hinweis = [];
+  const technisch = [];
   for (const m of messungen) {
     const ort = `${m.url} (${m.geraet})`;
-    if (m.fehler) pflicht.push(`${ort}: ${m.fehler}`);
+    if (m.fehler) technisch.push(`${ort}: ${m.fehler}`);
     for (const v of m.axe || []) {
       const text = `${ort}: Barrierefreiheit ${v.regel} – ${v.text} (${v.anzahl}×)`;
-      const hart = HARTE_WIRKUNG.includes(v.wirkung) && !bestand.includes(`${v.regel}@${m.url}`);
+      const hart = HARTE_WIRKUNG.includes(v.wirkung) && !design_im_bestand(bestand, v.regel, m.url);
       (hart ? pflicht : hinweis).push(text);
     }
     if (m.cls > GRENZEN.cls) pflicht.push(`${ort}: Layout springt beim Laden (CLS ${m.cls.toFixed(2)}, erlaubt ${GRENZEN.cls})`);
     if (m.breit && m.geraet === 'handy') pflicht.push(`${ort}: Seite breiter als der Handy-Bildschirm (horizontales Scrollen)`);
     if (m.lcp > GRENZEN.lcpMs) hinweis.push(`${ort}: Hauptinhalt erst nach ${Math.round(m.lcp)} ms sichtbar (Ziel ≤ ${GRENZEN.lcpMs} ms)`);
   }
-  return { pflicht, hinweis };
+  return { pflicht, hinweis, technisch };
+}
+
+// Bestand „<Regel>@<Seite>“; „*“ steht für einen Pfadteil (z. B. /a/*/ = jede Wohnungsseite, auch live)
+export function design_im_bestand(bestand, regel, url) {
+  return bestand.some(eintrag => {
+    const [r, muster] = eintrag.split('@');
+    if (r !== regel || !muster) return false;
+    const regex = new RegExp(`^${muster.split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`);
+    return regex.test(url);
+  });
 }
 
 export function design_bericht(ergebnis) {
   const zeilen = ['## Messung (DESIGN_GRUNDLAGEN.md, Teil A)'];
-  if (!ergebnis.pflicht.length && !ergebnis.hinweis.length) return `${zeilen[0]}\n\nAlle harten Regeln erfüllt.`;
+  if (ergebnis.technisch?.length) zeilen.push('', '**Messung ausgefallen (kein Website-Fehler):**', ...ergebnis.technisch.map(t => `- ${t}`));
+  if (!ergebnis.pflicht.length && !ergebnis.hinweis.length && zeilen.length === 1) return `${zeilen[0]}\n\nAlle harten Regeln erfüllt.`;
   if (ergebnis.pflicht.length) zeilen.push('', '**Pflicht verletzt (PR rot):**', ...ergebnis.pflicht.map(t => `- ${t}`));
   if (ergebnis.hinweis.length) zeilen.push('', '**Hinweise:**', ...ergebnis.hinweis.map(t => `- ${t}`));
   return zeilen.join('\n');

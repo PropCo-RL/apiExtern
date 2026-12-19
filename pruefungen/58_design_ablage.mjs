@@ -110,7 +110,11 @@ export async function ablage_speichere(dienste, bilder, lauf) {
   }
 }
 
+// Datei mit diesem Schlüssel schon in Drive (Abbruch vor dem Sheet-Eintrag)? Dann wiederverwenden statt doppelt hochladen
 async function ablage_lade_hoch(dienste, datei, schluessel) {
+  const vorhanden = await dienste.drive.files.list({ q: `'${KONFIG.ORDNER_ID}' in parents and name = '${schluessel}.png' and trashed = false`, fields: 'files(id, webViewLink)', pageSize: 1 });
+  const alt = vorhanden.data.files?.[0];
+  if (alt) return alt.webViewLink || `https://drive.google.com/file/d/${alt.id}/view`;
   const { Readable } = await import('node:stream');
   const antwort = await dienste.drive.files.create({
     requestBody: { name: `${schluessel}.png`, parents: [KONFIG.ORDNER_ID] },
@@ -121,7 +125,7 @@ async function ablage_lade_hoch(dienste, datei, schluessel) {
 }
 
 export function ablage_schluessel(lauf, kennung) {
-  const herkunft = lauf.pr ? `PR${lauf.pr}` : 'live';
+  const herkunft = lauf.art === 'live' ? 'live' : (lauf.pr ? `PR${lauf.pr}` : 'probe');
   return `${herkunft}_${String(lauf.commit || 'ohne').slice(0, 7)}_${kennung}`;
 }
 

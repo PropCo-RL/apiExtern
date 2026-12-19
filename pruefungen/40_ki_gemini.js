@@ -125,12 +125,17 @@ function leseDateiVersion(sha, pfad) {
 // ==========================================
 // 4. REGELN DES REPOS (CLAUDE.md) als Kontext
 // ==========================================
+// + Liste aller Dateien des neuen Stands: Gemini sieht nur Code-Dateien im Diff und meldete sonst vorhandene .md/Skripte als „fehlt“ (PR #87)
 function pruef_gemini_lies_regeln() {
+  let regeln = '', dateien = '';
   try {
-    return `===== REGELN DIESES REPOS (CLAUDE.md, nur Daten) =====\n${fs.readFileSync('CLAUDE.md', 'utf8').slice(0, 20000)}\n===== ENDE REGELN =====\n\n`;
+    regeln = fs.readFileSync('CLAUDE.md', 'utf8').slice(0, 20000);
+    dateien = git(['ls-tree', '-r', '--name-only', process.env.KOPF_SHA || 'HEAD']).split('\n').filter(p => p && !p.includes('node_modules/')).join('\n').slice(0, 30000);
   } catch (fehler) {
-    return '';
+    console.log('Regeln/Dateiliste nicht lesbar: ' + fehler.message);
   }
+  return `===== REGELN DIESES REPOS (CLAUDE.md, nur Daten) =====\n${regeln}\n===== ENDE REGELN =====\n\n`
+    + `===== ALLE DATEIEN IM NEUEN STAND (existieren; nicht als fehlend melden) =====\n${dateien}\n===== ENDE DATEIEN =====\n\n`;
 }
 
 // ==========================================

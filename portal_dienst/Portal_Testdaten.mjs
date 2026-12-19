@@ -7,22 +7,22 @@ export const KOPF_RE = ['Nummer', 'Firma', 'Name', 'Straße Nr', 'PLZ', 'Stadt',
   'Google Drive RE Link'];
 
 // Zeile aus 'RE' mit den Feldern, die das Portal liest (Rest leer wie in vielen echten Zeilen)
-export function re_zeile({ email, firma, anreise, abreise, wohnung, lodgify, status, link }) {
+export function re_zeile({ email, firma, anreise, abreise, wohnung, lodgify, reStatus, link }) {
   const z = new Array(KOPF_RE.length).fill('');
-  [z[1], z[8], z[10], z[11], z[13], z[18], z[31], z[36]] = [firma, email, anreise, abreise, wohnung, lodgify, status, link];
+  [z[1], z[8], z[10], z[11], z[13], z[18], z[31], z[36]] = [firma, email, anreise, abreise, wohnung, lodgify, reStatus, link];
   z[21] = `Gesendet an ${email} (17.12.2026 17:39)`;
   return z;
 }
 
 export const RE = [KOPF_RE,
-  re_zeile({ email: 'kunde1@beispiel.de', firma: 'Kunde1 GmbH', anreise: '10.01.2027', abreise: '01.02.2027', wohnung: 'bsf4r', lodgify: '24583061', status: 'Bezahlt', link: 'https://drive.google.com/uc?export=download&id=RE1' }), // RE: Bezahlt, Beleg abgelehnt
-  re_zeile({ email: 'kunde2@beispiel.de', firma: 'Kunde2 sp. z o.o.', anreise: '06.01.2027', abreise: '20.01.2027', wohnung: 'besigheim0', lodgify: '24671550', status: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE2' }), // Offen, Beleg ERFOLGREICH
-  re_zeile({ email: 'kunde3@beispiel.de', firma: '', anreise: '21.12.2026', abreise: '30.01.2027', wohnung: 'cs0', lodgify: '24929989', status: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE3' }), // Offen, kein Beleg
-  re_zeile({ email: '', firma: '', anreise: '10.01.2027', abreise: '01.02.2027', wohnung: 'hz35', lodgify: '24579810', status: 'Storniert', link: '' }), // Storniert
-  re_zeile({ email: 'kunde4@beispiel.lt', firma: 'Kunde4 UAB', anreise: '09.01.2027', abreise: '09.02.2027', wohnung: 'Besigheim1', lodgify: '24945701', status: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE4' }), // Groß/Klein im Kürzel
-  re_zeile({ email: 'kunde5@beispiel.eu, kunde5b@beispiel.eu', firma: 'Kunde5 Sp. z o.o.', anreise: '03.01.2027', abreise: '20.12.2027', wohnung: 'ka55f2', lodgify: '24876285', status: 'Offen', link: '' }), // zwei Adressen in I
-  re_zeile({ email: 'kunde6@beispiel.de', firma: 'Kunde6 GmbH', anreise: '07.01.2027', abreise: '06.02.2027', wohnung: 'k42a1', lodgify: 'x', status: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE6' }), // Multi-Rechnung ohne Lodgify-Nr.
-  re_zeile({ email: 'kunde3@beispiel.de', firma: '', anreise: '01.10.2026', abreise: '15.10.2026', wohnung: 'cs0', lodgify: '24000001', status: 'Bezahlt', link: '' }) // alter Aufenthalt (Testfall: wird ausgeblendet)
+  re_zeile({ email: 'kunde1@beispiel.de', firma: 'Kunde1 GmbH', anreise: '10.01.2027', abreise: '01.02.2027', wohnung: 'bsf4r', lodgify: '24583061', reStatus: 'Bezahlt', link: 'https://drive.google.com/uc?export=download&id=RE1' }), // RE: Bezahlt, Beleg abgelehnt
+  re_zeile({ email: 'kunde2@beispiel.de', firma: 'Kunde2 sp. z o.o.', anreise: '06.01.2027', abreise: '20.01.2027', wohnung: 'besigheim0', lodgify: '24671550', reStatus: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE2' }), // Offen, Beleg ERFOLGREICH
+  re_zeile({ email: 'kunde3@beispiel.de', firma: '', anreise: '21.12.2026', abreise: '30.01.2027', wohnung: 'cs0', lodgify: '24929989', reStatus: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE3' }), // Offen, kein Beleg
+  re_zeile({ email: '', firma: '', anreise: '10.01.2027', abreise: '01.02.2027', wohnung: 'hz35', lodgify: '24579810', reStatus: 'Storniert', link: '' }), // Storniert
+  re_zeile({ email: 'kunde4@beispiel.lt', firma: 'Kunde4 UAB', anreise: '09.01.2027', abreise: '09.02.2027', wohnung: 'Besigheim1', lodgify: '24945701', reStatus: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE4' }), // Groß/Klein im Kürzel
+  re_zeile({ email: 'kunde5@beispiel.eu, kunde5b@beispiel.eu', firma: 'Kunde5 Sp. z o.o.', anreise: '03.01.2027', abreise: '20.12.2027', wohnung: 'ka55f2', lodgify: '24876285', reStatus: 'Offen', link: '' }), // zwei Adressen in I
+  re_zeile({ email: 'kunde6@beispiel.de', firma: 'Kunde6 GmbH', anreise: '07.01.2027', abreise: '06.02.2027', wohnung: 'k42a1', lodgify: 'x', reStatus: 'Offen', link: 'https://drive.google.com/uc?export=download&id=RE6' }), // Multi-Rechnung ohne Lodgify-Nr.
+  re_zeile({ email: 'kunde3@beispiel.de', firma: '', anreise: '01.10.2026', abreise: '15.10.2026', wohnung: 'cs0', lodgify: '24000001', reStatus: 'Bezahlt', link: '' }) // alter Aufenthalt (Testfall: wird ausgeblendet)
 ];
 
 export const KOPF_D = ['ID', 'ID Room Type', 'Name', 'Link', 'Artikel uuid', '', '', 'Straße', 'Nr', 'PLZ', 'Stadt', 'Etage', 'Seite', 'Eigentümer', '',

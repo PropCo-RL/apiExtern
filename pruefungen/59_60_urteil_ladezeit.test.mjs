@@ -41,6 +41,7 @@ test('Ladezeit: Messwerte 19.12. sind OK, Blockierzeit nur Hinweis; LCP > 2,5 s 
   assert.strictEqual(e.hinweis.length, 1);
   assert.strictEqual(ladezeit_bewerte({ lcp: 3100, cls: 0.2 }).pflicht.length, 2);
   assert.strictEqual(ladezeit_median([]), null);
+  assert.strictEqual(ladezeit_median([{ lcp: 2000, cls: 0, tbt: 0 }, { lcp: 2800, cls: 0, tbt: 0 }]).lcp, 2400, 'ein Lauf ausgefallen: Mittel der beiden');
 });
 
 test('Ladezeit: echte Nutzerdaten (Seite vor Domain), INP Pflicht, ohne LCP/CLS keine Aussage', () => {

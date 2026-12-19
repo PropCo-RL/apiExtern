@@ -38,5 +38,6 @@ Quellen Teil B: [Baymard – Formularfelder](https://baymard.com/blog/checkout-f
 ## Teil C – Entscheidungen des Inhabers (Maßstab mit Vorrang)
 - Jeder Screenshot der Prüfung landet im Drive-Ordner „Website_Design_Screenshots“ (neben dem Sheet 08.1) und als Zeile im Sheet „08.1_API GitHub Site - Extern“, Tab `Website_Design`.
 - Der Inhaber trägt nichts von Hand ein (Inhaber 19.12.): Vor jedem Merge zeigt Claude ihm die Screenshots des PRs im Chat und trägt seine Antwort per Workflow `design-urteil.yml` ein – **Entscheidung** „gut“/„schlecht“, **Begründung** = Wortlaut. Der Check `design-urteil-pflicht` bleibt rot, bis jeder Screenshot des aktuellen Commits ein Urteil hat.
+- Solange `design-urteil.yml` noch nicht auf `main` liegt (erster PR), trägt Claude das Urteil direkt im Tab ein (Google-Sheets-Zugang im Chat) und startet den Check neu.
 - Schickt der Inhaber selbst Screenshots, legt Claude sie ebenso mit seinem Urteil in Ordner und Tab ab.
 - Jede Prüfung gibt der KI die letzten 3 „gut“- und 3 „schlecht“-Bilder mit Begründung als Vergleich mit (`pruefungen/58_design_ablage.mjs`). Wiederholt eine Änderung eine als „schlecht“ markierte Schwäche → KRITISCH.

@@ -9,6 +9,9 @@ on:
       pr:
         description: 'PR-Nummer'
         required: true
+      commit:
+        description: 'Commit (SHA), dessen Screenshots der Inhaber gesehen hat – weicht er vom aktuellen Stand des PRs ab, bricht der Lauf ab'
+        required: true
       urteil:
         description: 'Urteil für alle Screenshots des aktuellen Commits: gut oder schlecht'
         required: true
@@ -54,10 +57,16 @@ jobs:
           else rm -f "$DATEI"; echo "::warning::kunden-kontext-zugang nicht lesbar – Repo-Secret wird genutzt."; fi
       - name: googleapis installieren
         run: npm install --no-save --no-audit --no-fund googleapis@144
-      - name: Aktuellen Commit des PRs ermitteln
+      - name: Bewerteter Commit = aktueller Stand des PRs?
         env:
           PR: ${{ inputs.pr }}
-        run: echo "COMMIT=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)" >> "$GITHUB_ENV"
+          GESEHEN: ${{ inputs.commit }}
+        run: |
+          KOPF=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          case "$KOPF" in
+            "$GESEHEN"*) [ ${#GESEHEN} -ge 7 ] && echo "COMMIT=$KOPF" >> "$GITHUB_ENV" && exit 0 ;;
+          esac
+          echo "::error::Inhaber hat Commit '$GESEHEN' gesehen, der PR steht auf $KOPF – neue Screenshots zeigen und neu fragen."; exit 1
       - name: Urteil eintragen
         env:
           GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.DESIGN_ABLAGE_ZUGANG || secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}

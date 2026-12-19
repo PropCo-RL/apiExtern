@@ -31,7 +31,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 const GRUNDLAGEN = screens_lies_grundlagen();
 const SYSTEM_PROMPT = `Du prüfst Screenshots der Website a.l8street.com (Monteurwohnungen) nach einer Code-Änderung.
-Die Seiten sind mit Testdaten gebaut: Platzhalterbilder, Testadressen und eine leere Karte sind normal und kein Fund.
+Die Seiten sind mit Testdaten gebaut: Platzhalterbilder, Testadressen und eine leere Karte sind normal und kein Fund (auch kein Verstoß gegen B3).
 Bewerte je Screenshot, ob die Seite sauber aussieht: überlappende oder abgeschnittene Texte, kaputtes Layout,
 horizontales Scrollen auf dem Handy, unlesbare Preise, doppelte oder leere Bereiche, fehlender Kopf/Fuß, Knöpfe außerhalb des Bildschirms.
 Format (Markdown, Deutsch, knapp): ## Ergebnis (1–3 Sätze) · ## Funde (je Screenshot-Name, nur echte Darstellungsfehler).

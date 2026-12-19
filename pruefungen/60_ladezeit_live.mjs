@@ -26,7 +26,7 @@ async function ladezeit_starte(url) {
   if (!werte) return ladezeit_ende('::error::Ladezeit-Messung ausgefallen (weder Google-Daten noch Lighthouse).', 2);
   const ergebnis = ladezeit_bewerte(werte);
   const bericht = ladezeit_bericht(url, werte, ergebnis);
-  if (process.env.OUT_FILE) fs.appendFileSync(process.env.OUT_FILE, `\n\n${bericht}\n`);
+  if (process.env.OUT_FILE && fs.existsSync(process.env.OUT_FILE)) fs.appendFileSync(process.env.OUT_FILE, `\n\n${bericht}\n`);
   console.log(bericht);
   ladezeit_ende(ergebnis.pflicht.length ? '::error::Ladezeit: Pflicht-Grenze überschritten (DESIGN_GRUNDLAGEN.md A6).' : 'Ladezeit OK.', ergebnis.pflicht.length ? 1 : 0);
 }
@@ -80,7 +80,11 @@ function ladezeit_miss_labor(url) {
 
 export function ladezeit_median(laeufe) {
   if (!laeufe.length) return null;
-  const mitte = feld => [...laeufe].map(l => l[feld]).sort((a, b) => a - b)[Math.floor(laeufe.length / 2)];
+  const mitte = feld => {
+    const werte = laeufe.map(l => l[feld]).sort((a, b) => a - b);
+    const m = Math.floor(werte.length / 2);
+    return werte.length % 2 ? werte[m] : (werte[m - 1] + werte[m]) / 2;
+  };
   return { art: `Testmessung Lighthouse (Handy, Median aus ${laeufe.length})`, lcp: mitte('lcp'), cls: mitte('cls'), tbt: mitte('tbt') };
 }
 

@@ -65,3 +65,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - Vertrauen: echte Firmen als Referenz nur mit deren Zustimmung (Kandidaten liegen in Lexware) – Inhaber 17.12. erst neutraler Satz.
 - 19.12. Design-Prüfung: echte Ladezeit (LCP/INP der Live-Seite, z. B. PageSpeed-Insights-API) als harte Regel A6 in der Live-Prüfung – lokal im Probe-Bau nicht aussagekräftig.
 - 19.12. Design-Messung Altfund: Fotogalerie der Wohnungsseite (`#detail-gallery-grid`) am Handy per Tastatur nicht scrollbar – beheben und aus `pruefungen/design_bestand.json` streichen.
+- Ladezeit live (Lighthouse-Labor ohne PAGESPEED_API_KEY) liegt mit LCP ~2,0 s nah an der Grenze 2,5 s – bei Fehlalarmen Felddaten-Schlüssel anlegen oder Wiederholung erhöhen (Claude-Prüfer 19.12.).

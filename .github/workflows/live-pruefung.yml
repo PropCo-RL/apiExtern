@@ -14,6 +14,8 @@ on:
       - 'legal.html'
       - 'home_s_*'
       - 'pruefungen/55_screenshots.mjs'
+      - 'pruefungen/57_design_messung.mjs'
+      - 'pruefungen/58_design_ablage.mjs'
       - '.github/workflows/live-pruefung.yml'
   workflow_dispatch:
 
@@ -58,7 +60,7 @@ jobs:
 
       - name: Playwright + Anthropic SDK installieren
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk axe-core@4.10.2 googleapis@144
           npx playwright install --with-deps chromium
 
       - name: Screenshots der Live-Seite + KI-Bewertung
@@ -67,6 +69,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: live.md
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }} # Ablage in Drive + Tab 'Website_Design'
+          COMMIT: ${{ github.sha }}
         # 1 = Website KRITISCH, 2 = Prüfung selbst ausgefallen (nur Warnung, kein Issue)
         # Jeder Fehler wird einmal nach 2 Min. wiederholt (kurzer Pages-/KI-Aussetzer). Danach: 1 = Issue, sonst roter Check ohne Issue
         run: |

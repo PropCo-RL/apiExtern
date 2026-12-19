@@ -1,7 +1,9 @@
 name: Screenshots + KI-Bewertung (Website)
 
 # Je PR mit Website-Änderung (Inhaber 29.11.): Probe-Bau mit Testdaten, Screenshots Desktop + Handy,
-# Claude bewertet die Darstellung. Rot bei "URTEIL: KRITISCH". Bilder als Artefakt "screenshots", Bericht als PR-Kommentar.
+# Claude bewertet die Darstellung. Rot bei "URTEIL: KRITISCH".
+# Design (Inhaber 19.12.): Messung nach DESIGN_GRUNDLAGEN.md Teil A (rot bei Pflicht-Verstoß), KI mit Teil B + Inhaber-Urteilen
+# aus Sheet 08.1 Tab 'Website_Design'; jeder Screenshot wird dort + in Drive „Website_Design_Screenshots“ abgelegt. Bilder als Artefakt "screenshots", Bericht als PR-Kommentar.
 on:
   pull_request:
     branches:
@@ -14,6 +16,10 @@ on:
       - 'home_s_*'
       - 'pruefungen/web_alltag.mjs'
       - 'pruefungen/55_screenshots.mjs'
+      - 'pruefungen/57_design_messung.mjs'
+      - 'pruefungen/58_design_ablage.mjs'
+      - 'pruefungen/design_bestand.json'
+      - 'DESIGN_GRUNDLAGEN.md'
       - '.github/workflows/screenshots.yml'
   workflow_dispatch:
 
@@ -35,13 +41,16 @@ jobs:
           node-version: '20'
       - name: Playwright + Anthropic SDK installieren
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk
+          npm install --no-save --no-audit --no-fund playwright@1.49.1 @anthropic-ai/sdk axe-core@4.10.2 googleapis@144
           npx playwright install --with-deps chromium
       - name: Screenshots + KI-Bewertung
         env:
           ANTHROPIC_API_KEY: ${{ secrets.CLAUDE_API_KEY_INFOAT || secrets.CLAUDE_KEY }}
           ANTHROPIC_WORKSPACE_ID: wrkspc_01EE5K4nHLHB5DSMvewxj2Bk # Kennung, kein Geheimnis
           OUT_FILE: screenshots.md
+          GAPPSCRIPT_SA_CREDENTIALS_WRITE: ${{ secrets.GAPPSCRIPT_SA_CREDENTIALS_WRITE }}
+          PR_NUMMER: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node pruefungen/55_screenshots.mjs
       - name: Screenshots als Artefakt
         if: ${{ !cancelled() }}

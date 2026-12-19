@@ -78,7 +78,8 @@ function ladezeit_miss_labor(url) {
   return ladezeit_median(laeufe);
 }
 
-export function ladezeit_median(laeufe) {
+export function ladezeit_median(alleLaeufe) {
+  const laeufe = alleLaeufe.filter(l => Number.isFinite(l.lcp) && Number.isFinite(l.cls)); // Lauf ohne Messwert = ausgefallen
   if (!laeufe.length) return null;
   const mitte = feld => {
     const werte = laeufe.map(l => l[feld]).sort((a, b) => a - b);

@@ -73,6 +73,7 @@
   var L8_VERWEIGERT = { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
   gtag('consent', 'default', L8_VERWEIGERT);
   function l8LadeAnalytics() {
+    if (typeof location !== 'undefined' && String(location.pathname || '').indexOf('/portal') === 0) return; // Kundenbereich ohne GA4/Ads (Inhaber 20.12., Datenschutz)
     if (window.l8AnalyticsGeladen) return;
     window.l8AnalyticsGeladen = true;
     var s = document.createElement('script');
@@ -124,6 +125,7 @@
   (function () {
     var wahl = null;
     try { wahl = localStorage.getItem('l8_zustimmung'); } catch (e) {}
+    if (String(location.pathname || '').indexOf('/portal') === 0) return; // Kundenportal: kein GA4, also auch kein Hinweis (Inhaber 20.12.)
     if (wahl === L8_ZUSTIMMUNG) { l8LadeAnalytics(); l8SpeichereGclid(); }
     else if (wahl !== 'nein') document.getElementById('cookie-banner').style.display = 'block';
   })();

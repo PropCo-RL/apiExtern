@@ -56,6 +56,10 @@
 // 18. Bewertungszeile oben fest (Inhaber 18.12., Screenshot Startseite): Booking/Airbnb/Google, 4,4 Sterne, (642) steht sofort da
 //     (fester Teil der Seite statt Elfsight-Widget) und springt per Klick zu den Bewertungen unten (#bewertungen, großes
 //     Elfsight-Widget bleibt). Auf Stadt- und Wohnungsseiten führt sie zu /#bewertungen. Wohnungsseiten ohne „Zurück zur Übersicht“.
+// 19. Kundenportal (Inhaber 20.12.): Kunde öffnet /portal/, gibt seine E-Mail ein, bekommt Knopf + Code, sieht danach sofort Buchung,
+//     Zahlung („Beleg erhalten – wird geprüft“) und nach Freigabe den Zugangscode, mit „Stand: vor X Min.“. Pico v2, Kopf/Fuß, kein GA4
+//     im Kundenbereich, Marke aus der Mail wird sofort aus der Adresse entfernt, keine Kundendaten per innerHTML, nicht in Sitemap
+//     und noch nicht in Menü/Fußzeile verlinkt (Entscheidung 4a). Echter Fall (anonymisiert): Kunde2, besigheim0, Beleg ERFOLGREICH.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -116,6 +120,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_ki(ziel);
   web_alltag_pruefe_design(ziel);
   await web_alltag_pruefe_ki_schnittstelle(ziel);
+  web_alltag_pruefe_portal(ziel);
   console.log(`Probe-Seiten: ${ziel}`);
   web_alltag_ende();
 }
@@ -674,4 +679,44 @@ export function web_alltag_pruefe_wohnung_preis(wohnung, liste = fehler) {
   // Inhaber 18.12.: Text logisch – „bei 8 Personen“ gehört zum Preis pro Person, kein doppeltes „gesamt für alle Personen“
   if (!text.includes('ab 11 € pro Person/Nacht bei 8 Personen')) liste.push('Wohnungsseite KF6: „bei 8 Personen“ steht nicht beim Preis pro Person.');
   if (/gesamt für alle Personen|unabhängig von Anzahl/.test(text)) liste.push('Wohnungsseite KF6: doppelter Hinweis „gesamt für alle Personen“ noch da.');
+}
+
+// -----------------------------------------------------------------
+// 19. ALLTAGSFALL KUNDENPORTAL (Inhaber 20.12.)
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_portal(ziel, liste = fehler) {
+  const datei = path.join(ziel, 'portal', 'index.html');
+  if (!fs.existsSync(datei)) return liste.push('Kundenportal /portal/ fehlt.');
+  const html = fs.readFileSync(datei, 'utf8');
+  if (!html.includes('pico@2/css/pico.slate.min.css') || !/id="cookie-banner"/.test(html) || !/<footer/.test(html)) liste.push('Portal: Pico v2, Kopf oder Fuß fehlt.');
+  if (!/<meta name="robots" content="noindex">/.test(html)) liste.push('Portal: noindex fehlt.');
+  const kopf = html.split('<body')[0];
+  if (!/history\.replaceState/.test(kopf)) liste.push('Portal: Marke aus der Mail wird nicht sofort (im Kopf) aus der Adresse entfernt.');
+  ['/anmelden', '/bestaetigen', '/stand', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
+  if (/innerHTML/.test((html.match(/<script id="portal-skript">[\s\S]*?<\/script>/) || [''])[0])) liste.push('Portal: Kundendaten nicht per innerHTML einsetzen.');
+  if (!/Zugang per E-Mail/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
+  const sitemap = fs.existsSync(path.join(ziel, 'sitemap.xml')) ? fs.readFileSync(path.join(ziel, 'sitemap.xml'), 'utf8') : '';
+  if (sitemap.includes('/portal/')) liste.push('Portal steht in der Sitemap.');
+  if (/href="\/portal\/"/.test(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'))) liste.push('Portal ist schon auf der Startseite verlinkt (erst nach OK des Inhabers).');
+  if (!/indexOf\('\/portal'\) === 0\) return/.test(html)) liste.push('Portal: GA4 wird im Kundenbereich nicht abgeschaltet.');
+  web_alltag_pruefe_portal_anzeige(liste);
+}
+
+// Anzeige einer Buchung aus dem Stand des Dienstes (Fall Kunde2: Beleg geprüft -> Code sichtbar; Kunde3: offen -> Rechnung, kein Code)
+export function web_alltag_pruefe_portal_anzeige(liste = fehler) {
+  const { portalBuchungTeile } = createRequire(import.meta.url)(path.join(WURZEL, 'portal_seite.js'));
+  const frei = portalBuchungTeile({ kuerzel: 'besigheim0', anreise: '06.01.2027', abreise: '20.01.2027', lodgify: '24671550',
+    zahlung: { art: 'BELEG_GEPRUEFT', text: 'Zahlungsbeleg geprüft – vielen Dank.', rechnung: '' },
+    wohnung: { adresse: 'Friedrichstraße 9, 74354 Besigheim', etage: 'EG, Mitte' },
+    checkin: { code: 'CODE-besigheim0', code2: 'CODE2-besigheim0', hinweis: '', parken: 'Own parking on the property.', zeiten: 'Anreise am Anreisetag ab 16 Uhr, Abreise bis 10 Uhr.' },
+    verlaengerungen: [] }).map(t => t.text).join(' | ');
+  ['Friedrichstraße 9, 74354 Besigheim', '06.01.2027 – 20.01.2027', 'Zahlungsbeleg geprüft', 'CODE-besigheim0', 'CODE2-besigheim0', 'ab 16 Uhr', 'Own parking'].forEach(t => {
+    if (!frei.includes(t)) liste.push(`Portal-Anzeige (Beleg geprüft): „${t}“ fehlt.`);
+  });
+  const offen = portalBuchungTeile({ kuerzel: 'cs0', anreise: '21.12.2026', abreise: '30.01.2027', lodgify: '24929989',
+    zahlung: { art: 'OFFEN', text: 'Rechnung offen.', rechnung: 'https://drive.google.com/uc?export=download&id=RE3' }, wohnung: { adresse: 'Calwer Straße 112, 75175 Pforzheim', etage: '' },
+    checkin: null, verlaengerungen: [] });
+  if (!offen.some(t => t.link === 'https://drive.google.com/uc?export=download&id=RE3')) liste.push('Portal-Anzeige (offen): Link zur Rechnung fehlt.');
+  if (!offen.some(t => /Zugangscode erscheint hier/.test(t.text))) liste.push('Portal-Anzeige (offen): Hinweis, wann der Code kommt, fehlt.');
+  if (offen.some(t => /CODE/.test(t.text))) liste.push('Portal-Anzeige (offen): Code sichtbar, obwohl nicht freigegeben.');
 }

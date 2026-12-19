@@ -10,6 +10,7 @@ const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
 const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
+const { portalSeiteHtml } = require('./portal_seite');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 
@@ -506,6 +507,9 @@ async function buildSite() {
   const infoFoto = startseiteFotoUrl(apartments) || (ersatzFoto.includes('googleusercontent.com') && !ersatzFoto.includes('=w') ? `${ersatzFoto}=w1600` : ersatzFoto);
   INFO_SEITEN.forEach(seite => generateLegalPage(seite.ordner, seite.titel, infoSeiteHtml(seite, infoFoto))); // Inhaber 18.12.: kurze Infoseiten
 
+  // Kundenportal (Inhaber 20.12.): eigene Seite, Daten live vom Dienst portal-dienst
+  fs.mkdirSync(path.join(process.cwd(), 'portal'), { recursive: true });
+  fs.writeFileSync(path.join(process.cwd(), 'portal', 'index.html'), portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS }));
   seoSchreibeSitemap(process.cwd());
   kiSchreibeLlmsTxt(process.cwd(), kiEintraege, heute);
   kiSchreibeWohnungenJson(process.cwd(), kiEintraege, heute);

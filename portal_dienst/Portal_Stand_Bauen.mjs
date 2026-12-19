@@ -12,7 +12,7 @@ export const ZAHLUNG_TEXTE = {
   BELEG_GEPRUEFT: 'Zahlungsbeleg geprüft – vielen Dank.',
   BELEG_IN_PRUEFUNG: 'Zahlungsbeleg erhalten – wird gerade geprüft.',
   BELEG_ABGELEHNT: 'Ihr Beleg konnte nicht bestätigt werden. Bitte senden Sie den vollständigen Überweisungsbeleg (mit Betrag und Empfänger).',
-  OFFEN: 'Rechnung offen. Nach Zahlungseingang oder geprüftem Beleg erscheint hier Ihr Zugangscode.',
+  OFFEN: 'Rechnung offen.',
   STORNIERT: 'Diese Buchung ist storniert.',
   IN_BEARBEITUNG: 'Ihre Rechnung wird gerade erstellt.'
 };

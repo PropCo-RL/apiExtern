@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/pruefungen/34_hooks.js\" regel", "timeout": 20 } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/pruefungen/34_hooks.js\" push", "timeout": 300, "statusMessage": "Feste Prüfungen vor git push …" } ] },
+      { "matcher": "Edit|Write|NotebookEdit", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/pruefungen/34_hooks.js\" bearbeiten", "timeout": 20 } ] }
+    ]
+  }
+}

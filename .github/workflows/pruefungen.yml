@@ -37,6 +37,24 @@ jobs:
       - name: Tests Ads-Vorschau (Bild + Bericht)
         run: node --test pruefungen/56_ads_vorschau.test.mjs
 
+  # Inhaber 20.12.: feste Regeln wie AppScripts_Write (25/28/29/31 + Hook 34): Größe, Funktion ≤ 30, try/catch, Status, Versand, Testpflicht
+  regeln-pflicht:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests der Prüfungen
+        run: node --test pruefungen/60_regeln.test.js pruefungen/22_copilot_themen.test.js pruefungen/34_hooks.test.js
+      - name: 60 Regeln (nur Neues seit dem Abzweig)
+        env:
+          BASIS_SHA: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          KOPF_SHA: ${{ github.event.pull_request.head.sha || 'HEAD' }}
+        run: node pruefungen/60_regeln.js
+
   geheimnisse:
     runs-on: ubuntu-latest
     steps:

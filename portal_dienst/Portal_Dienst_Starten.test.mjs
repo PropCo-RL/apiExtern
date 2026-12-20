@@ -124,3 +124,13 @@ test('Antwort kommt, bevor die Tabellen gelesen sind: bekannte und unbekannte Ad
   const ergebnis = await dienst_bearbeite({ methode: 'POST', pfad: '/anmelden', kopf: HERKUNFT, text: JSON.stringify({ email: 'kunde2@beispiel.de' }) }, u);
   assert.strictEqual(ergebnis.status, 202);
 });
+
+test('Meldung ist in BigQuery angekommen -> Merker im Dienst wird geleert (kein Speicher-Wachstum, Gemini #88)', async () => {
+  const u = umgebung();
+  u.neueMeldungen.push({ meldung_id: 'PM-1', email: 'kunde2@beispiel.de' });
+  u.lieseMeldungen = async () => [{ meldung_id: 'PM-1', email: 'kunde2@beispiel.de' }];
+  await post(u, '/anmelden', { email: 'kunde2@beispiel.de' });
+  const angemeldet = await post(u, '/bestaetigen', { marke: u.mails[0].marke });
+  await dienst_bearbeite({ methode: 'GET', pfad: '/stand', kopf: { ...HERKUNFT, authorization: `Bearer ${angemeldet.daten.sitzung}` } }, u);
+  assert.strictEqual(u.neueMeldungen.length, 0);
+});

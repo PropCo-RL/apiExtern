@@ -57,6 +57,8 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
+          # --no-invoker-iam-check gibt es (gcloud run deploy --help: --[no-]invoker-iam-check): Browser rufen ohne Google-Anmeldung auf,
+          # ohne IAM-Bindung für allUsers (die --allow-unauthenticated bräuchte); Schutz: Herkunft, Sitzung, Ratenbegrenzung im Dienst.
           gcloud run deploy "$DIENST" --project "$PROJEKT" --region "$REGION" --source portal_dienst \
             --set-secrets GAPPSCRIPT_SA_CREDENTIALS_WRITE=kunden-kontext-zugang:latest \
             --set-env-vars TZ=Europe/Berlin \

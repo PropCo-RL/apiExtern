@@ -134,7 +134,9 @@ async function dienst_lies_meldungen(u) {
     }
   }
   const bekannt = new Set(u.meldungMerker.liste.map(m => m.meldung_id));
-  return u.meldungMerker.liste.concat(u.neueMeldungen.filter(m => !bekannt.has(m.meldung_id)));
+  const offen = u.neueMeldungen.filter(m => !bekannt.has(m.meldung_id));
+  u.neueMeldungen.splice(0, u.neueMeldungen.length, ...offen); // in BigQuery angekommen -> hier nicht mehr merken
+  return u.meldungMerker.liste.concat(offen);
 }
 
 function dienst_lies_json(text) {

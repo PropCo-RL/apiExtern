@@ -8,7 +8,7 @@
 // =================================================================
 import crypto from 'node:crypto';
 
-export const ANMELDUNG_KONFIG = { linkMs: 15 * 60000, codeFensterMs: 15 * 60000, sitzungMs: 60 * 86400000, maxFehlversuche: 5 };
+export const ANMELDUNG_KONFIG = { linkMs: 15 * 60000, codeFensterMs: 15 * 60000, sitzungMs: 60 * 86400000, maxFehlversuche: 5, maxFehlversucheTag: 10 };
 
 export function anmeldung_leite_schluessel_ab(privaterSchluessel) {
   if (!privaterSchluessel) throw new Error('Kein Schlüssel für die Anmeldung');
@@ -73,9 +73,10 @@ export function anmeldung_baue_code(email, schluessel, jetztMs) {
 
 export function anmeldung_pruefe_code(email, code, schluessel, jetztMs, versuche) {
   const fenster = Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs);
-  const schluesselVersuch = `${email}:${fenster}`;
-  if ((versuche.get(schluesselVersuch) || 0) >= ANMELDUNG_KONFIG.maxFehlversuche) return false;
+  // Fehlversuche je Zeitfenster UND je Tag (sonst ~100 Rateversuche pro Tag über wechselnde Fenster)
+  const zaehler = [[`${email}:${fenster}`, ANMELDUNG_KONFIG.maxFehlversuche], [`${email}:tag:${Math.floor(jetztMs / 86400000)}`, ANMELDUNG_KONFIG.maxFehlversucheTag]];
+  if (zaehler.some(([k, max]) => (versuche.get(k) || 0) >= max)) return false;
   const passt = [fenster, fenster - 1].some(f => anmeldung_code_fuer_fenster(email, schluessel, f) === String(code || '').trim());
-  if (!passt) versuche.set(schluesselVersuch, (versuche.get(schluesselVersuch) || 0) + 1);
+  if (!passt) zaehler.forEach(([k]) => versuche.set(k, (versuche.get(k) || 0) + 1));
   return passt;
 }

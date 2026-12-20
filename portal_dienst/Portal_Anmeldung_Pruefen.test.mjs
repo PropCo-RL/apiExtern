@@ -46,3 +46,14 @@ test('E-Mail-Adresse prüfen', () => {
   assert.strictEqual(a.anmeldung_normalisiere_email('kein mail'), '');
   assert.strictEqual(a.anmeldung_normalisiere_email('a@b.de, c@d.de'), '');
 });
+
+test('Höchstens 10 Fehlversuche je Adresse und Tag, über alle Zeitfenster (gegen Raten; Claude-Prüfer #88)', () => {
+  const versuche = new Map();
+  for (let fenster = 0; fenster < 4; fenster++) {
+    for (let i = 0; i < 3; i++) a.anmeldung_pruefe_code('kunde2@beispiel.de', '000000', SCHLUESSEL, T0 + fenster * 15 * 60000, versuche);
+  }
+  const spaeter = T0 + 4 * 15 * 60000;
+  const richtig = a.anmeldung_baue_code('kunde2@beispiel.de', SCHLUESSEL, spaeter);
+  assert.ok(!a.anmeldung_pruefe_code('kunde2@beispiel.de', richtig, SCHLUESSEL, spaeter, versuche), 'nach 12 Fehlversuchen am Tag gesperrt');
+  assert.ok(a.anmeldung_pruefe_code('kunde3@beispiel.de', a.anmeldung_baue_code('kunde3@beispiel.de', SCHLUESSEL, spaeter), SCHLUESSEL, spaeter, versuche), 'andere Adresse frei');
+});

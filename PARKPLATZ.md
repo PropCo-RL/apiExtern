@@ -66,3 +66,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 20.12. Copilot #87 (offen, wie in AppScripts_Write): copilot-ok prüft nicht, wer das Label setzte; Themenvergleich deckt Code nach dem geprüften Commit nicht ab; 60_regeln kennt keine Regex-Literale (Klammern darin können try-Blöcke verschieben) und zählt ein äußeres try auch für spätere Callbacks.
 - 20.12. Kundenportal: einmalige Link-Marken und Fehlversuche liegen nur im Speicher des Dienstes (reicht bei max-instances 1; bei mehr Instanzen in BigQuery/Firestore legen).
 - 20.12. 07.2 Check-in (AppScripts_Write 7_Gmail_Senden.js): Code-Mail schließt „Storniert“ nicht aus – das Portal tut es; im Check-in-Ablauf prüfen.
+- 20.12. Copilot #87: Hook prüft Tests im Arbeitsbaum, 60_regeln den Commit – bei nicht committeter Korrektur kann ein anderer Stand gepusht werden (sauberen Arbeitsbaum verlangen).

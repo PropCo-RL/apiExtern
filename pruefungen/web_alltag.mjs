@@ -62,6 +62,8 @@
 //     und noch nicht in Menü/Fußzeile verlinkt (Entscheidung 4a). Echter Fall (anonymisiert): Kunde2, besigheim0, Beleg ERFOLGREICH.
 //     Design wie die Website (Inhaber 20.12.: „nativ zur Website“, an der Website nichts ändern): Überschrift wie Startseite (l8-held/l8-titel),
 //     Zahlungsstand als Badge der Website (badge-success/-warning/-danger), Karten und Knöpfe aus SHARED_CSS, keine eigenen Farbwerte.
+//     Je Buchung Knöpfe „Problem melden“ und „Änderung anfragen“ (Inhaber 20.12.): Fenster mit Auswahl (Zugang, Heizung/Wasser … / Verlängern,
+//     Umbuchen, Storno) und Text, Senden an /melden; danach „Eingegangen: Nr. P-…“. Gleiche Anfrage-ID beim Doppelklick -> keine zweite Meldung.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -694,7 +696,7 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   if (!/<meta name="robots" content="noindex">/.test(html)) liste.push('Portal: noindex fehlt.');
   const kopf = html.split('<body')[0];
   if (!/history\.replaceState/.test(kopf)) liste.push('Portal: Marke aus der Mail wird nicht sofort (im Kopf) aus der Adresse entfernt.');
-  ['/anmelden', '/bestaetigen', '/stand', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
+  ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
   if (/innerHTML/.test((html.match(/<script id="portal-skript">[\s\S]*?<\/script>/) || [''])[0])) liste.push('Portal: Kundendaten nicht per innerHTML einsetzen.');
   if (!/Zugang per E-Mail/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
   const sitemap = fs.existsSync(path.join(ziel, 'sitemap.xml')) ? fs.readFileSync(path.join(ziel, 'sitemap.xml'), 'utf8') : '';

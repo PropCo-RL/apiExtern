@@ -40,7 +40,8 @@ function portal_stand_buchung(z, vl, belege, wohnungen) {
   const abreise = verlaengerungen.map(v => v.abreise).concat(z.abreise)
     .reduce((a, b) => ((portal_stand_datum(b) || 0) > (portal_stand_datum(a) || 0) ? b : a), z.abreise);
   const frei = zahlung.art === 'BEZAHLT' || zahlung.art === 'BELEG_GEPRUEFT';
-  return { lodgify, kuerzel: String(z.apartment || '').trim(), anreise: z.anreise, abreise, firma: z.firma || '', zahlung, verlaengerungen,
+  const kuerzel = String(z.apartment || '').trim();
+  return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', zahlung, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
     checkin: frei && wohnung ? wohnung.checkin : null };
 }

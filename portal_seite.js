@@ -82,7 +82,12 @@ function portalStarte(DIENST) {
       const karte = Object.assign(document.createElement('article'), { className: 'p-buchung' });
       const knoepfe = Object.assign(document.createElement('div'), { className: 'p-knoepfe' });
       window.portalBuchungTeile(b).forEach(t => { const el = baueTeil(t, knoepfe); if (el) karte.append(el); });
-      if (knoepfe.childElementCount) karte.append(knoepfe);
+      [['PROBLEM', 'Problem melden'], ['AENDERUNG', 'Änderung anfragen']].forEach(([art, text]) => {
+        const knopf = Object.assign(document.createElement('button'), { type: 'button', textContent: text, className: 'outline p-melde-knopf' });
+        knopf.addEventListener('click', () => window.portalMelde(b.schluessel, art));
+        knoepfe.append(knopf);
+      });
+      karte.append(knoepfe);
       ziel.append(karte);
     });
     $('p-zeit').dataset.stand = stand.gelesen;
@@ -112,6 +117,40 @@ function portalStarte(DIENST) {
   } else lade();
   setInterval(() => { if (!document.hidden && sitzung.lies() && !$('p-stand').hidden) lade(); }, 60000);
   setInterval(() => { const z = $('p-zeit'); if (z.dataset.stand) z.textContent = window.portalStandText(z.dataset.stand, Date.now()); }, 20000);
+}
+
+// Auswahl im Fenster – gleiche Schlüssel wie portal_dienst/Portal_Meldung_Speichern.mjs (MELDUNG_KATEGORIEN)
+const PORTAL_KATEGORIEN = {
+  PROBLEM: [['zugang', 'Zugang / Code funktioniert nicht'], ['heizung_wasser', 'Heizung / Warmwasser'], ['strom_internet', 'Strom / Internet'],
+    ['defekt', 'Gerät oder Möbel defekt'], ['sauberkeit', 'Sauberkeit'], ['sonstiges', 'Sonstiges']],
+  AENDERUNG: [['verlaengern', 'Aufenthalt verlängern'], ['umbuchen', 'Datum oder Personen ändern'], ['storno', 'Buchung stornieren']]
+};
+
+// Fenster „Problem melden“ / „Änderung anfragen“: eine Anfrage-ID je geöffnetem Fenster -> Doppelklick ergibt keine zweite Meldung
+function portalMeldenStarte(DIENST, KATEGORIEN) {
+  const $ = id => document.getElementById(id);
+  const fall = { buchung: '', anfrageId: '' };
+  window.portalMelde = (buchung, art) => {
+    Object.assign(fall, { buchung, anfrageId: crypto.randomUUID() });
+    $('p-d-titel').textContent = art === 'AENDERUNG' ? 'Änderung anfragen' : 'Problem melden';
+    $('p-d-art').replaceChildren(...KATEGORIEN[art].map(([wert, text]) => Object.assign(document.createElement('option'), { value: wert, textContent: text })));
+    $('p-d-text').value = '';
+    $('p-d-meldung').textContent = '';
+    $('p-d-senden').disabled = false;
+    $('p-dialog').showModal();
+  };
+  $('p-d-zu').addEventListener('click', () => $('p-dialog').close());
+  $('p-d-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('p-d-senden').disabled = true;
+    try {
+      const antwort = await fetch(DIENST + '/melden', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (localStorage.getItem('l8_portal_sitzung') || '') },
+        body: JSON.stringify({ ...fall, kategorie: $('p-d-art').value, text: $('p-d-text').value }) });
+      const inhalt = await antwort.json().catch(() => ({}));
+      if (!antwort.ok) { $('p-d-senden').disabled = false; $('p-d-meldung').textContent = inhalt.fehler || 'Nicht gesendet – bitte erneut versuchen oder per WhatsApp.'; return; }
+      $('p-d-meldung').textContent = `Eingegangen: Nr. ${inhalt.nummer}. Wir melden uns per WhatsApp oder E-Mail.`;
+    } catch (fehler) { $('p-d-senden').disabled = false; $('p-d-meldung').textContent = 'Gerade nicht erreichbar – bitte erneut versuchen oder per WhatsApp.'; }
+  });
 }
 
 // Kopf: Marke aus der Mail (#t=…) sofort merken und aus der Adresse entfernen – bevor irgendein anderes Skript läuft
@@ -151,7 +190,21 @@ const PORTAL_INHALT = `
     <p class="p-unter"><span id="p-zeit">Wird geladen …</span> · <a href="#" id="p-neu" onclick="return false">Aktualisieren</a> · <a href="#" id="p-ab" onclick="return false">Abmelden</a></p></div>
   <div id="p-buchungen"></div>
   <div class="l8-info-kontakt"><a href="${PORTAL_WHATSAPP}" role="button">Frage oder Problem? WhatsApp</a></div>
-</section>`;
+</section>
+<dialog id="p-dialog">
+  <article class="p-karte">
+    <h3 id="p-d-titel">Problem melden</h3>
+    <form id="p-d-form">
+      <label for="p-d-art">Worum geht es?</label>
+      <select id="p-d-art" required></select>
+      <label for="p-d-text">Kurz beschreiben</label>
+      <textarea id="p-d-text" rows="4" maxlength="1000" placeholder="z. B. seit wann, welcher Raum, neues Datum" required></textarea>
+      <button type="submit" id="p-d-senden">Senden</button>
+      <button type="button" class="secondary outline" id="p-d-zu">Schließen</button>
+    </form>
+    <p id="p-d-meldung" class="p-meldung" aria-live="polite"></p>
+  </article>
+</dialog>`;
 
 // Nur Abstände und Größen – Farben, Karten, Badges und Knöpfe kommen aus SHARED_CSS (css.js) und Pico
 const PORTAL_CSS = `
@@ -173,7 +226,10 @@ const PORTAL_CSS = `
     background: var(--pico-background-color); margin-bottom: 0.5rem; overflow-wrap: anywhere; }
   .p-code2 { font-weight: 600; margin-bottom: 0.5rem; }
   .p-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
-  .p-knoepfe .sub-region-btn { font-weight: 600; }`;
+  .p-knoepfe .sub-region-btn { font-weight: 600; }
+  .p-melde-knopf { width: auto; padding: 0.5rem 0.9rem; font-size: 0.88rem; margin: 0; }
+  #p-dialog article { max-width: 520px; width: 100%; }
+  #p-dialog button { width: 100%; }`;
 
 function portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS }) {
   return `<!DOCTYPE html>
@@ -197,7 +253,8 @@ function portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS })
   ${FOOTER_HTML}
   <script id="portal-skript">window.portalBuchungTeile = ${portalBuchungTeile.toString()};
 window.portalStandText = ${portalStandText.toString()};
-(${portalStarte.toString()})('${PORTAL_DIENST}');</script>
+(${portalStarte.toString()})('${PORTAL_DIENST}');
+(${portalMeldenStarte.toString()})('${PORTAL_DIENST}', ${JSON.stringify(PORTAL_KATEGORIEN)});</script>
 </body>
 </html>`;
 }

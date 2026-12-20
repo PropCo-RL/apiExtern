@@ -2,6 +2,7 @@
 // PORTAL DIENST (Cloud Run Dienst 'portal-dienst', Inhaber 20.12.): Rückseite des Kundenportals a.l8street.com/portal/
 //   POST /anmelden   {email}             -> Mail mit Knopf + Code (nur wenn es zu der Adresse eine Buchung gibt; Antwort immer gleich)
 //   POST /bestaetigen {marke}|{email,code} -> {sitzung}
+//   POST /melden  (Bearer) {buchung,kategorie,text,anfrageId} -> {nummer}: Problem melden / Änderung anfragen (BigQuery, dann 'Threads')
 //   GET  /stand      (Authorization: Bearer <sitzung>) -> Buchungen, Zahlung, Code (nach Freigabe) + verlängerte Sitzung
 // Daten live aus den Sheets (Portal_Daten_Lesen.mjs, ≤ 60 s alt). Kein Tracking, keine Kundendaten im Protokoll.
 // =================================================================
@@ -12,8 +13,10 @@ import { portal_stand_baue, portal_stand_als_objekte, portal_stand_hat_email } f
 import { daten_lies_tabellen } from './Portal_Daten_Lesen.mjs';
 import { mail_sende_anmeldung } from './Portal_Anmeldung_Mail.mjs';
 import { zugang_lies_konto } from './Portal_Google_Zugang.mjs';
+import { meldung_pruefe, meldung_erlaubt, meldung_schreibe_bigquery } from './Portal_Meldung_Speichern.mjs';
+import { meldung_uebertrage } from './Portal_Meldung_Threads.mjs';
 
-export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 2048, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
+export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 4096, threadsTaktMs: 90000, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
 
 // ---------- Orchestrator ----------
 export async function dienst_bearbeite(anfrage, u) {
@@ -26,6 +29,7 @@ export async function dienst_bearbeite(anfrage, u) {
   if (!daten) return { status: 400 };
   if (route === '/anmelden') return dienst_anmelden(daten, u);
   if (route === '/bestaetigen') return dienst_bestaetigen(daten, u);
+  if (route === '/melden') return dienst_melden(anfrage.kopf, daten, u);
   return { status: 404 };
 }
 
@@ -63,12 +67,28 @@ function dienst_bestaetigen(daten, u) {
 
 async function dienst_stand(kopf, u) {
   const jetzt = u.jetzt();
-  const marke = String(kopf.authorization || '').replace(/^Bearer\s+/i, '');
-  const email = anmeldung.anmeldung_pruefe_sitzung(marke, u.schluessel, jetzt.getTime());
+  const email = dienst_lies_sitzung(kopf, u);
   if (!email) return { status: 401 };
   const tabellen = await u.tabellen();
   const stand = portal_stand_baue(tabellen, email, jetzt);
   return { status: 200, daten: { ...stand, gelesen: tabellen.gelesen || stand.stand, sitzung: anmeldung.anmeldung_baue_sitzung(email, u.schluessel, jetzt.getTime()) } };
+}
+
+function dienst_lies_sitzung(kopf, u) {
+  return anmeldung.anmeldung_pruefe_sitzung(String(kopf.authorization || '').replace(/^Bearer\s+/i, ''), u.schluessel, u.jetzt().getTime());
+}
+
+// Meldung nur zu eigener Buchung; gleiche anfrageId -> gleiche Nummer (BigQuery insertId, 'Threads' L) -> nie doppelt
+async function dienst_melden(kopf, daten, u) {
+  const email = dienst_lies_sitzung(kopf, u);
+  if (!email) return { status: 401 };
+  const jetzt = u.jetzt();
+  const ergebnis = meldung_pruefe(daten, portal_stand_baue(await u.tabellen(), email, jetzt), u.schluessel, jetzt);
+  if (ergebnis.fehler) return { status: 400, daten: { fehler: ergebnis.fehler } };
+  if (!meldung_erlaubt(u.meldungZeiten, email, jetzt.getTime())) return { status: 429, daten: { fehler: 'Heute schon viele Meldungen – bitte per WhatsApp schreiben.' } };
+  await u.speichereMeldung(ergebnis.meldung);
+  u.meldungZeiten.push({ email, zeit: jetzt.getTime() });
+  return { status: 200, daten: { nummer: ergebnis.meldung.meldung_id } };
 }
 
 function dienst_lies_json(text) {
@@ -90,7 +110,9 @@ function dienst_antworte(antwort, ergebnis) {
 
 export function dienst_starte(port = Number(process.env.PORT || 8080)) {
   const u = { jetzt: () => new Date(), schluessel: anmeldung.anmeldung_leite_schluessel_ab(zugang_lies_konto().private_key), tabellen: () => daten_lies_tabellen(),
-    sendeMail: mail_sende_anmeldung, verbraucht: new Set(), versuche: new Map(), mailZeiten: [] };
+    sendeMail: mail_sende_anmeldung, verbraucht: new Set(), versuche: new Map(), mailZeiten: [],
+    speichereMeldung: meldung_schreibe_bigquery, meldungZeiten: [] };
+  setInterval(() => meldung_uebertrage().catch(fehler => console.error(`Portal -> Threads: ${String(fehler.message || fehler).slice(0, 200)}`)), DIENST_KONFIG.threadsTaktMs);
   http.createServer((anfrage, antwort) => {
     let text = '';
     anfrage.on('data', teil => { text += teil; if (text.length > DIENST_KONFIG.maxBytes) anfrage.destroy(); });

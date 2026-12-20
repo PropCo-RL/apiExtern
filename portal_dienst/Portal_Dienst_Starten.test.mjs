@@ -52,3 +52,21 @@ test('Fremde Herkunft, ohne Sitzung, falsche Eingabe', async () => {
   assert.strictEqual((await post(u, '/anmelden', { email: 'kein mail' })).status, 400);
   assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/anmelden', kopf: HERKUNFT, text: '{kaputt' }, u)).status, 400);
 });
+
+test('Angemeldeter Gast meldet „Heizung“ per Knopf -> gespeichert, Nummer zurück; Doppelklick ergibt dieselbe Nummer', async () => {
+  const u = umgebung();
+  const gespeichert = [];
+  u.speichereMeldung = async m => gespeichert.push(m);
+  u.meldungZeiten = [];
+  await post(u, '/anmelden', { email: 'kunde1@beispiel.de' });
+  const { sitzung } = (await post(u, '/bestaetigen', { marke: u.mails[0].marke })).daten;
+  const melde = daten => dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: { ...HERKUNFT, authorization: `Bearer ${sitzung}` }, text: JSON.stringify(daten) }, u);
+  const daten = { buchung: '24583061', kategorie: 'heizung_wasser', text: 'Heizung im Bad kalt', anfrageId: 'abcd1234' };
+  const erste = await melde(daten), zweite = await melde(daten);
+  assert.strictEqual(erste.status, 200);
+  assert.match(erste.daten.nummer, /^P-/);
+  assert.strictEqual(zweite.daten.nummer, erste.daten.nummer);
+  assert.strictEqual(gespeichert[0].wohnung, 'bsf4r');
+  assert.strictEqual((await melde({ ...daten, buchung: '24671550' })).status, 400, 'fremde Buchung');
+  assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: HERKUNFT, text: JSON.stringify(daten) }, u)).status, 401);
+});

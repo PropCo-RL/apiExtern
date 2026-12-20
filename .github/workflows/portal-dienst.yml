@@ -46,6 +46,13 @@ jobs:
       - name: Dienst-Adresse
         run: |
           gcloud run services describe "$DIENST" --project "$PROJEKT" --region "$REGION" --format='value(status.url)' 2>/dev/null || echo "Dienst noch nicht angelegt"
+      - name: Tabelle Portal-Meldungen anlegen (falls neu)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          bq --project_id "$PROJEKT" show kommunikation.portal_meldungen >/dev/null 2>&1 || bq --project_id "$PROJEKT" mk --table \
+            --description 'Kundenportal a.l8street.com/portal/: Problem melden / Änderung anfragen (portal_dienst/Portal_Meldung_Speichern.mjs, Inhaber 20.12.); alle 90 s nach 01.15 Threads' \
+            kommunikation.portal_meldungen \
+            meldung_id:STRING,eingang:TIMESTAMP,email:STRING,firma:STRING,buchung:STRING,wohnung:STRING,anreise:STRING,abreise:STRING,art:STRING,kategorie:STRING,haken:STRING,text:STRING
       - name: Dienst hochladen
         if: github.ref == 'refs/heads/main'
         run: |

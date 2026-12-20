@@ -13,7 +13,12 @@ function umgebung() {
     sendeMail: async (email, marke, code) => mails.push({ email, marke, code }), verbraucht: new Set(), versuche: new Map(), mailZeiten: [],
     meldungZeiten: [], neueMeldungen: [], speichereMeldung: async () => {}, lieseMeldungen: async () => [] };
 }
-const post = (u, pfad, daten) => dienst_bearbeite({ methode: 'POST', pfad, kopf: HERKUNFT, text: JSON.stringify(daten) }, u);
+// Versand läuft im Hintergrund (Antwort immer sofort 202); Tests warten auf alle laufenden Versände
+const post = async (u, pfad, daten) => {
+  const ergebnis = await dienst_bearbeite({ methode: 'POST', pfad, kopf: HERKUNFT, text: JSON.stringify(daten) }, u);
+  await Promise.all([...(u.versaende || [])]);
+  return ergebnis;
+};
 
 test('Ganzer Weg: E-Mail -> Mail -> Knopf -> Stand mit Code', async () => {
   const u = umgebung();
@@ -102,13 +107,20 @@ test('Nach zu vielen Fehlversuchen klarer Hinweis auf den Knopf in der Mail stat
   assert.match(antwort.daten.fehler, /Knopf in der E-Mail/);
 });
 
-test('Gmail-Ausfall beim Senden gibt den Mail-Platz frei: nach Behebung kommt die Mail (Copilot #88)', async () => {
+test('Gmail-Ausfall beim Senden: Antwort trotzdem 202 (kein Hinweis, ob Kunde), Platz wieder frei, danach kommt die Mail (Copilot/Claude #88)', async () => {
   const u = umgebung();
   const senden = u.sendeMail;
   u.sendeMail = async () => { throw new Error('Gmail nicht erreichbar'); };
-  for (let i = 0; i < 3; i++) await assert.rejects(post(u, '/anmelden', { email: 'kunde2@beispiel.de' }));
+  for (let i = 0; i < 3; i++) assert.strictEqual((await post(u, '/anmelden', { email: 'kunde2@beispiel.de' })).status, 202);
   assert.strictEqual(u.mailZeiten.length, 0);
   u.sendeMail = senden;
   assert.strictEqual((await post(u, '/anmelden', { email: 'kunde2@beispiel.de' })).status, 202);
   assert.strictEqual(u.mails.length, 1);
+});
+
+test('Antwort kommt, bevor die Tabellen gelesen sind: bekannte und unbekannte Adresse gleich schnell (Claude #88)', async () => {
+  const u = umgebung();
+  u.tabellen = () => new Promise(() => {}); // Tabellen hängen
+  const ergebnis = await dienst_bearbeite({ methode: 'POST', pfad: '/anmelden', kopf: HERKUNFT, text: JSON.stringify({ email: 'kunde2@beispiel.de' }) }, u);
+  assert.strictEqual(ergebnis.status, 202);
 });

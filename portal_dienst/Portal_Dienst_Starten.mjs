@@ -40,13 +40,17 @@ async function dienst_anmelden(daten, u) {
   if (!dienst_mail_erlaubt(u.mailZeiten, email, jetztMs)) return { status: 202 };
   const platz = { email, zeit: jetztMs };
   u.mailZeiten.push(platz); // Platz vor dem ersten await reservieren (gleichzeitige Anfragen); ohne gesendete Mail wieder frei
-  let gesendet = false;
-  try {
-    gesendet = await dienst_sende_wenn_bekannt(email, jetztMs, u);
-  } finally {
-    if (!gesendet) dienst_gib_platz_frei(u.mailZeiten, platz);
-  }
-  return { status: 202 };
+  dienst_versende_im_hintergrund(email, jetztMs, platz, u);
+  return { status: 202 }; // sofort und immer gleich: weder Laufzeit noch Status verraten, ob die Adresse Kunde ist
+}
+
+function dienst_versende_im_hintergrund(email, jetztMs, platz, u) {
+  if (!u.versaende) u.versaende = new Set();
+  const versand = dienst_sende_wenn_bekannt(email, jetztMs, u)
+    .catch(fehler => { console.error(`Portal: Anmelde-Mail fehlgeschlagen (${String(fehler.code || fehler.status || 'ohne Code').slice(0, 40)})`); return false; })
+    .then(gesendet => { if (!gesendet) dienst_gib_platz_frei(u.mailZeiten, platz); })
+    .finally(() => u.versaende.delete(versand));
+  u.versaende.add(versand);
 }
 
 async function dienst_sende_wenn_bekannt(email, jetztMs, u) {

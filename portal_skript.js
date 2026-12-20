@@ -73,8 +73,19 @@ function portalStarte(DIENST) {
   $('p-andere').addEventListener('click', () => { $('p-schritt-code').hidden = true; $('p-schritt-email').hidden = false; $('p-email').focus(); });
   $('p-neu').addEventListener('click', lade);
   $('p-ab').addEventListener('click', abmelden);
-  // Abmelden in einem anderen Tab: Sitzung ist weg -> auch hier Türcodes und Rechnungslinks entfernen
-  window.addEventListener('storage', e => { if (e.key === 'l8_portal_sitzung' && !e.newValue && !$('p-stand').hidden) abmelden(); });
+  // Anderer Tab: abgemeldet -> Karten weg; anderes Konto angemeldet -> Karten weg und neu laden; reine Verlängerung -> nichts
+  function kontoVon(s) {
+    try {
+      return JSON.parse(atob(String(s || '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).e || '';
+    } catch (fehler) {
+      return '';
+    }
+  }
+  window.addEventListener('storage', e => {
+    if (e.key !== 'l8_portal_sitzung' || $('p-stand').hidden) return;
+    if (!e.newValue) return abmelden();
+    if (kontoVon(e.newValue) !== kontoVon(e.oldValue)) { $('p-buchungen').replaceChildren(); $('p-zeit').textContent = ''; lade(); }
+  });
   const marke = window.L8_PORTAL_MARKE;
   if (marke) { zeige('p-link'); $('p-link-knopf').addEventListener('click', () => bestaetige({ marke }, 'p-link-meldung')); } else lade();
   setInterval(() => { if (!document.hidden && sitzung.lies() && !$('p-stand').hidden && !$('p-dialog').open) lade(); }, 60000);

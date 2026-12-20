@@ -55,6 +55,13 @@ test('Mail-Versand nur mit Freigabe oder live-ok', () => {
   assert.strictEqual(r.pruef_rg_finde_versand('x.mjs', ohne, ALLE(3)).length, 1);
   assert.strictEqual(r.pruef_rg_finde_versand('x.mjs', frei, ALLE(4)).length, 0);
   assert.strictEqual(r.pruef_rg_finde_versand('x.mjs', liveOk, ALLE(4)).length, 0);
+  const nurWort = "async function sende(m) {\n  const freigegeben = false;\n  await fetch(`${API}/messages/send`, { method: 'POST' });\n}\n";
+  assert.strictEqual(r.pruef_rg_finde_versand('x.mjs', nurWort, ALLE(4)).length, 1, 'Wort ohne Bedingung zählt nicht (Copilot #87)');
+});
+
+test('.catch einer anderen Anweisung sichert JSON.parse nicht ab (Copilot #87)', () => {
+  const text = "function d(t, u) {\n  const x = JSON.parse(t); fetch(u).catch(() => null);\n  return x;\n}\n";
+  assert.strictEqual(r.pruef_rg_finde_ohne_try('x.mjs', text, ALLE(4)).length, 1);
 });
 
 test('Testpflicht je Bereich', () => {
@@ -64,6 +71,8 @@ test('Testpflicht je Bereich', () => {
   assert.strictEqual(r.pruef_rg_pruefe_testpflicht(['generate.js', 'pruefungen/web_alltag.mjs'], lies).length, 0);
   assert.strictEqual(r.pruef_rg_pruefe_testpflicht(['generate.js', 'ads/a.test.mjs'], lies).length, 1);
   assert.strictEqual(r.pruef_rg_pruefe_testpflicht(['ads/x.mjs'], () => '// tests-ok: nur Konfig').length, 0);
+  assert.strictEqual(r.pruef_rg_pruefe_testpflicht(['header_footer.html'], lies).length, 1, 'Website-HTML braucht den Alltagsfall (Copilot #87)');
+  assert.strictEqual(r.pruef_rg_pruefe_testpflicht(['header_footer.html', 'pruefungen/web_alltag.mjs'], lies).length, 0);
 });
 
 test('Zeilennummern aus git diff -U0', () => {

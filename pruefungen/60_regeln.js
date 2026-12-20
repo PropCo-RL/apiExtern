@@ -79,7 +79,7 @@ function pruef_rg_finde_ohne_try(pfad, text, neu) {
 // .catch( in derselben Anweisung (bis zum nächsten ';' auf Klammer-Ebene 0, höchstens 600 Zeichen)
 function pruef_rg_hat_catch(text, ab) {
   const rest = text.slice(ab, ab + 600);
-  const ende = rest.search(/;\s*(\n|$)/);
+  const ende = rest.search(/;/); // jedes ';' beendet die Anweisung (Copilot #87: „JSON.parse(x); fetch(u).catch()“)
   return /\.catch\s*\(/.test(ende === -1 ? rest : rest.slice(0, ende));
 }
 
@@ -101,7 +101,7 @@ function pruef_rg_finde_versand(pfad, text, neu) {
     if (!neu.has(i + 1) || !KONFIG.VERSAND.test(zeile)) return;
     const f = funktionen.filter(x => x.start <= i + 1 && x.ende >= i + 1).pop();
     const bereich = f ? zeilen.slice(f.start - 1, f.ende).join('\n') : zeile;
-    if (/\bfreigegeben\b|\/\/ live-ok:\s*\S/.test(bereich)) return;
+    if (/\bif\s*\([^)]*\bfreigegeben\b|\/\/ live-ok:\s*\S/.test(bereich)) return; // Freigabe als Bedingung, nicht nur als Wort (Copilot #87)
     funde.push({ datei: pfad, text: `Zeile ${i + 1}: Mail-Versand ohne Freigabe (freigegeben) oder // live-ok: <Grund>.` });
   });
   return funde;
@@ -109,8 +109,8 @@ function pruef_rg_finde_versand(pfad, text, neu) {
 
 function pruef_rg_pruefe_testpflicht(pfade, lies) {
   const tests = pfade.filter(cd.pruef_cd_ist_test).map(cd.pruef_cd_bereich);
-  return pfade.filter(cd.pruef_cd_ist_code)
-    .filter(p => !tests.includes(cd.pruef_cd_bereich(p)) && !/\/\/ tests-ok:\s*\S/.test(lies(p)))
+  return pfade.filter(p => cd.pruef_cd_ist_code(p) || cd.pruef_cd_ist_website_html(p))
+    .filter(p => !tests.includes(cd.pruef_cd_bereich(p)) && !/(\/\/|<!--) tests-ok:\s*\S/.test(lies(p)))
     .map(p => ({ datei: p, text: `Testpflicht: ${p} geändert, aber kein Test im Bereich '${cd.pruef_cd_bereich(p)}' (Website: pruefungen/web_alltag.mjs). Erst Alltagsfall als Test.` }));
 }
 

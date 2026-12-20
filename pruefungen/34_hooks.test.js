@@ -22,6 +22,9 @@ test('Test zuerst: Code im Portal ohne Test auf dem Branch ist gesperrt', () => 
   assert.ok(!verweigert(hk.pruef_hk_pruefe_testzuerst(eingabe, ['portal/dienst.test.mjs'])));
   const doku = { tool_input: { file_path: `${hk.WURZEL}/PARKPLATZ.md`, content: 'x' } };
   assert.ok(!verweigert(hk.pruef_hk_pruefe_testzuerst(doku, [])));
+  const html = { tool_input: { file_path: `${hk.WURZEL}/header_footer.html`, new_string: '<p>x</p>' } };
+  assert.ok(verweigert(hk.pruef_hk_pruefe_testzuerst(html, [])), 'Website-HTML: erst web_alltag.mjs (Copilot #87)');
+  assert.ok(!verweigert(hk.pruef_hk_pruefe_testzuerst(html, ['pruefungen/web_alltag.mjs'])));
 });
 
 test('Auf main ist Bearbeiten gesperrt', () => {

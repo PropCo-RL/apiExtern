@@ -21,7 +21,9 @@ const KONFIG = {
     ['node', ['pruefungen/60_regeln.js']],
     ['node', ['pruefungen/web_regeln.mjs']],
     ['node', ['pruefungen/web_alltag.mjs']],
-    ['node', ['--test', 'pruefungen/60_regeln.test.js', 'pruefungen/22_copilot_themen.test.js', 'pruefungen/34_hooks.test.js', 'pruefungen/55_screenshots.test.mjs']]
+    ['node', ['--test', 'pruefungen/60_regeln.test.js', 'pruefungen/22_copilot_themen.test.js', 'pruefungen/34_hooks.test.js', 'pruefungen/55_screenshots.test.mjs',
+      'pruefungen/43_44_ads.test.mjs', 'pruefungen/56_ads_vorschau.test.mjs']],
+    ['npm', ['test', '--prefix', 'ads']] // wie typpruefung (Copilot #87)
   ]
 };
 
@@ -34,6 +36,7 @@ function pruef_hk_starte_hook() {
   if (modus === 'bearbeiten') return pruef_hk_gib_aus(pruef_hk_erstes_verbot([() => pruef_hk_pruefe_main(pruef_hk_lies_zweig()), () => pruef_hk_pruefe_testzuerst(eingabe)]));
   if (modus !== 'push' || !pruef_hk_ist_push(eingabe)) return pruef_hk_gib_aus({});
   return pruef_hk_gib_aus(pruef_hk_erstes_verbot([
+    () => pruef_hk_pruefe_main(pruef_hk_lies_zweig()),
     () => pruef_hk_pruefe_verkettung(eingabe),
     () => pruef_hk_pruefe_selbst(pruef_hk_lies_aenderung(), pruef_hk_selbst_ordner()),
     () => pruef_hk_pruefe_alles()
@@ -59,9 +62,9 @@ function pruef_hk_pruefe_main(zweig) {
 
 function pruef_hk_pruefe_testzuerst(eingabe, branchDateien) {
   const pfad = path.relative(WURZEL, String((eingabe.tool_input || {}).file_path || '')).split(path.sep).join('/');
-  if (!cd.pruef_cd_ist_code(pfad)) return {};
+  if (!cd.pruef_cd_ist_code(pfad) && !cd.pruef_cd_ist_website_html(pfad)) return {};
   const neu = `${(eingabe.tool_input || {}).content || ''}\n${(eingabe.tool_input || {}).new_string || ''}`;
-  if (/\/\/ tests-ok:\s*\S/.test(neu) || /\/\/ tests-ok:\s*\S/.test(pruef_hk_lies_datei(pfad))) return {};
+  if (/(\/\/|<!--) tests-ok:\s*\S/.test(neu) || /(\/\/|<!--) tests-ok:\s*\S/.test(pruef_hk_lies_datei(pfad))) return {};
   const dateien = branchDateien || pruef_hk_lies_branchdateien();
   if (dateien.some(d => cd.pruef_cd_ist_test(d) && cd.pruef_cd_bereich(d) === cd.pruef_cd_bereich(pfad))) return {};
   return pruef_hk_verbot(`Test zuerst: vor Code in '${pfad}' erst den Alltagsfall als Test im Bereich '${cd.pruef_cd_bereich(pfad)}' anlegen/ändern (Website: pruefungen/web_alltag.mjs). Ausnahme: // tests-ok: <Grund>.`);

@@ -24,4 +24,9 @@ function pruef_cd_bereich(pfad) {
   return teile[0];
 }
 
-module.exports = { pruef_cd_ist_code, pruef_cd_ist_test, pruef_cd_bereich };
+// Website-Quellen als HTML im Hauptordner (header_footer.html, legal.html …): keine JS-Regeln, aber Testpflicht wie Website-Code (Copilot #87)
+function pruef_cd_ist_website_html(pfad) {
+  return /^[^/]+\.html$/i.test(String(pfad || ''));
+}
+
+module.exports = { pruef_cd_ist_website_html, pruef_cd_ist_code, pruef_cd_ist_test, pruef_cd_bereich };

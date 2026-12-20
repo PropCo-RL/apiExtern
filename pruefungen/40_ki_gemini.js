@@ -45,6 +45,7 @@ async function starteKiReview() {
   const kontext = baueDateiKontext(aenderungen, basisSha, kopfSha, MAX_PROMPT_ZEICHEN - rahmenLaenge);
   if (!kontext) {
     schreibeErgebnis(`${KOMMENTAR_MARKER}\n### 🤖 KI-Review (Gemini): 🟠 WARNUNG\nÄnderung ist selbst als reiner Diff zu groß (über ${MAX_PROMPT_ZEICHEN} Zeichen). Kein KI-Review – bitte PR aufteilen oder manuell prüfen.`);
+    process.exitCode = 1; // Pflicht-Check rot statt grün ohne Review (Copilot #87)
     return;
   }
   console.log(`Umfang: ${kontext.modus}, ${kontext.text.length} Zeichen, Kontext-Karte ${kartenBlock.length} Zeichen`);
@@ -240,19 +241,15 @@ function extrahiereAntwortText(rohText) {
 // ==========================================
 function parseBewertung(antwortText) {
   const bereinigt = String(antwortText || '').replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+  let bewertung;
   try {
-    const bewertung = JSON.parse(bereinigt);
-    const gueltigeUrteile = ['OK', 'WARNUNG', 'KRITISCH'];
-    if (!gueltigeUrteile.includes(bewertung.urteil)) bewertung.urteil = 'WARNUNG';
-    if (!Array.isArray(bewertung.befunde)) bewertung.befunde = [];
-    return bewertung;
+    bewertung = JSON.parse(bereinigt);
   } catch (fehler) {
-    return {
-      urteil: 'WARNUNG',
-      zusammenfassung: 'Antwort von Gemini konnte nicht als JSON gelesen werden. Rohantwort siehe unten.',
-      befunde: [{ schwere: 'HINWEIS', art: 'SONSTIGES', datei: '-', zeile: '-', beschreibung: bereinigt.slice(0, 3000), vorschlag: '' }]
-    };
+    throw new Error('Gemini-Antwort nicht lesbar – kein gültiges Review: ' + bereinigt.slice(0, 300)); // Check rot (Copilot #87)
   }
+  if (!bewertung || !['OK', 'WARNUNG', 'KRITISCH'].includes(bewertung.urteil)) throw new Error('Gemini-Antwort ohne gültiges Urteil – kein gültiges Review.');
+  if (!Array.isArray(bewertung.befunde)) bewertung.befunde = [];
+  return bewertung;
 }
 
 // ==========================================

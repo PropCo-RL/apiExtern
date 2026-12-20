@@ -63,12 +63,12 @@ function pruef_rg_finde_lange_funktionen(pfad, text, neu) {
 }
 
 function pruef_rg_finde_ohne_try(pfad, text, neu) {
-  const tiefe = pruef_rg_scanne(text).tryTiefe;
+  const { tryTiefe: tiefe, istCode } = pruef_rg_scanne(text);
   const funde = [];
   let start = 0;
   text.split('\n').forEach((zeile, i) => {
     const treffer = zeile.match(KONFIG.TRY_PFLICHT);
-    if (treffer && neu.has(i + 1) && !tiefe[start + treffer.index] && !pruef_rg_hat_catch(text, start + treffer.index) && !/\/\/ try-ok:\s*\S/.test(zeile)) {
+    if (treffer && neu.has(i + 1) && istCode[start + treffer.index] && !tiefe[start + treffer.index] && !pruef_rg_hat_catch(text, start + treffer.index, istCode) && !/\/\/ try-ok:\s*\S/.test(zeile)) {
       funde.push({ datei: pfad, text: `Zeile ${i + 1}: ${treffer[0].trim()} ohne try/catch.` });
     }
     start += zeile.length + 1;
@@ -76,11 +76,18 @@ function pruef_rg_finde_ohne_try(pfad, text, neu) {
   return funde;
 }
 
-// .catch( in derselben Anweisung (bis zum nächsten ';' auf Klammer-Ebene 0, höchstens 600 Zeichen)
-function pruef_rg_hat_catch(text, ab) {
-  const rest = text.slice(ab, ab + 600);
-  const ende = rest.search(/;/); // jedes ';' beendet die Anweisung (Copilot #87: .catch einer Folge-Anweisung zählt nicht)
-  return /\.catch\s*\(/.test(ende === -1 ? rest : rest.slice(0, ende));
+// .catch( in derselben Anweisung: bis zum ersten ';' auf Klammer-Ebene 0 im Code (Strings/Kommentare zählen nicht), höchstens 2000 Zeichen
+function pruef_rg_hat_catch(text, ab, istCode) {
+  let ebene = 0;
+  for (let i = ab; i < Math.min(text.length, ab + 2000); i++) {
+    if (!istCode[i]) continue;
+    const c = text[i];
+    if ('([{'.includes(c)) ebene++;
+    else if (')]}'.includes(c)) { if (--ebene < 0) return false; }
+    else if (c === ';' && ebene === 0) return false;
+    else if (c === '.' && /^\.catch\s*\(/.test(text.slice(i, i + 12))) return true;
+  }
+  return false;
 }
 
 function pruef_rg_finde_status(pfad, zeilen) {
@@ -120,9 +127,10 @@ function pruef_rg_finde_funktionen(text) {
 }
 
 function pruef_rg_scanne(text) {
-  const z = { text, i: 0, zeile: 1, stapel: [], modus: ['code'], tryTiefe: new Uint8Array(text.length + 1), bloecke: [] };
+  const z = { text, i: 0, zeile: 1, stapel: [], modus: ['code'], tryTiefe: new Uint8Array(text.length + 1), istCode: new Uint8Array(text.length + 1), bloecke: [] };
   while (z.i < text.length) {
     z.tryTiefe[z.i] = z.stapel.filter(b => b.art === 'try').length;
+    z.istCode[z.i] = z.modus[z.modus.length - 1] === 'code' ? 1 : 0;
     pruef_rg_schritt(z);
   }
   return z;

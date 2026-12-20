@@ -36,6 +36,7 @@ test('Jede Code-Änderung (egal wo) braucht Copilot: .js/.mjs/.cjs/.gs/.sh/.py u
   for (const p of ['pruefungen/28_live.js', 'scripts/a.sh', 'tools/b.py', '.github/workflows/ci-basis.yml', 'projects/P/u/a.mjs', 'projects/P/a.test.js']) {
     assert.ok(cp.pruef_cp_ist_pflicht_datei(p), p);
   }
+  assert.ok(cp.pruef_cp_ist_pflicht_datei('header_footer.html'), 'Website-HTML (Copilot #87)');
   for (const p of ['UEBERGABE.md', 'pruefungen/cloud_jobs.json', 'docs/a.yml', 'pruefungen/node_modules/x/a.js']) assert.ok(!cp.pruef_cp_ist_pflicht_datei(p), p);
   assert.deepStrictEqual(cp.pruef_cp_finde_themen([], 'Doku', [], ['CLAUDE.md']), []);
   assert.deepStrictEqual(cp.pruef_cp_finde_themen([], 'x', [], ['.github/workflows/a.yml']), ['Code-Änderung']);

@@ -59,6 +59,11 @@ test('Mail-Versand nur mit Freigabe oder live-ok', () => {
   assert.strictEqual(r.pruef_rg_finde_versand('x.mjs', nurWort, ALLE(4)).length, 1, 'Wort ohne Bedingung zählt nicht (Copilot #87)');
 });
 
+test('Kommentare/Strings sind keine Aufrufe; ; in Strings und Callbacks beendet die Anweisung nicht (Copilot/Claude #87)', () => {
+  const text = "function e(u) {\n  // fetch(u) nur Hinweis\n  const s = 'JSON.parse(text)';\n  return fetch(u, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }).then(r => { const a = 1; return a; }).catch(() => null);\n}\n";
+  assert.strictEqual(r.pruef_rg_finde_ohne_try('x.mjs', text, ALLE(5)).length, 0);
+});
+
 test('.catch einer anderen Anweisung sichert JSON.parse nicht ab (Copilot #87)', () => {
   const text = "function d(t, u) {\n  const x = JSON.parse(t); fetch(u).catch(() => null);\n  return x;\n}\n";
   assert.strictEqual(r.pruef_rg_finde_ohne_try('x.mjs', text, ALLE(4)).length, 1);

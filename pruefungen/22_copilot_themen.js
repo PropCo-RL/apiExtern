@@ -9,7 +9,7 @@
 // =================================================================
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { pruef_cd_ist_code } = require('./code_dateien.js');
+const { pruef_cd_ist_code, pruef_cd_ist_website_html } = require('./code_dateien.js');
 
 const KONFIG = {
   FREIGABE_LABEL: 'copilot-ok',
@@ -51,7 +51,7 @@ function pruef_cp_deckt_ab(sha, themen) {
 }
 
 function pruef_cp_ist_code(pfad) {
-  return pruef_cd_ist_code(pfad);
+  return pruef_cd_ist_code(pfad) || pruef_cd_ist_website_html(pfad); // auch Website-HTML startet Gemini (Copilot #87)
 }
 
 // Copilot-/Gemini-Pflicht: jede Code-Datei im ganzen Repo (auch pruefungen/, Tests) und jeder Workflow
@@ -59,6 +59,7 @@ function pruef_cp_ist_pflicht_datei(pfad) {
   const p = String(pfad || '');
   if (!p || p.includes('node_modules/')) return false;
   if (/^\.github\/workflows\/[^/]+\.ya?ml$/i.test(p)) return true;
+  if (pruef_cd_ist_website_html(p)) return true; // header_footer.html: Tracking/Einwilligung (Copilot #87)
   return KONFIG.PFLICHT_ENDUNGEN.includes(path.extname(p).toLowerCase());
 }
 

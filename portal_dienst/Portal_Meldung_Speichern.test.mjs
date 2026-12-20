@@ -104,3 +104,11 @@ test('Nur eigene Kategorien; dieselbe Meldung doppelt in BigQuery wird einmal an
   assert.strictEqual(meldung_fuer_gast([m, { ...m }], 'kunde1@beispiel.de').length, 1);
   assert.strictEqual(meldung_fuer_gast([{ ...m, kategorie: 'constructor' }], 'kunde1@beispiel.de')[0].titel, 'constructor');
 });
+
+test('Gast-Adresse mit führendem „=“ landet in Threads als Text, nicht als Formel (Copilot #88)', () => {
+  const m = { ...meldung_pruefe({ buchung: '24583061', kategorie: 'heizung_wasser', text: 'Heizung kalt', anfrageId: 'a1b2c3d5' },
+    stand('kunde1@beispiel.de'), SCHLUESSEL, JETZT).meldung, email: '=kontakt@beispiel.de' };
+  const [zeile] = meldung_baue_threads_zeilen([m], [], JETZT);
+  assert.strictEqual(zeile[3], "'=kontakt@beispiel.de");
+  assert.strictEqual(zeile[9], "'=kontakt@beispiel.de");
+});

@@ -42,8 +42,8 @@ export function meldung_baue_threads_zeilen(meldungen, imSheet, jetzt) {
 function meldung_baue_zeile(m, id, jetzt) {
   const s = meldung_sichere_text, k = MELDUNG_KATEGORIEN[m.kategorie] || { titel: m.kategorie };
   const betreff = `Portal: ${m.art === 'AENDERUNG' ? 'Änderung' : 'Problem'} – ${k.titel}${m.buchung ? ` (Buchung ${m.buchung})` : ''}`;
-  return [meldung_formatiere_zeit(new Date(m.eingang)), 'in', 'Portal', m.email, s(m.firma), m.wohnung ? `${m.wohnung} (bis ${m.abreise})` : '',
-    'EMAIL_AKTIV', s(betreff), s(String(m.text || '').slice(0, THREADS_KONFIG.maxText)), m.email, THREADS_KONFIG.empfaenger, id,
+  return [meldung_formatiere_zeit(new Date(m.eingang)), 'in', 'Portal', s(m.email), s(m.firma), m.wohnung ? `${m.wohnung} (bis ${m.abreise})` : '',
+    'EMAIL_AKTIV', s(betreff), s(String(m.text || '').slice(0, THREADS_KONFIG.maxText)), s(m.email), THREADS_KONFIG.empfaenger, id,
     'portal:' + m.email, meldung_formatiere_zeit(jetzt), ''];
 }
 

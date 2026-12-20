@@ -50,7 +50,16 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
     labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
-    checkin: zahlung.codeFrei && wohnung && PHASEN_MIT_CODE.includes(phase) ? wohnung.checkin : null };
+    checkin: zahlung.codeFrei && wohnung && PHASEN_MIT_CODE.includes(phase) && !portal_stand_nach_auszug(abreise, jetzt) ? wohnung.checkin : null };
+}
+
+// Auszug am Abreisetag um 10 Uhr (wie in der Anzeige „bis 10 Uhr“): danach kein Türcode mehr, der nächste Gast kann anreisen
+const AUSZUG_STUNDE = 10;
+function portal_stand_nach_auszug(abreise, jetzt) {
+  const tag = portal_stand_datum(abreise);
+  if (!tag) return true;
+  tag.setHours(AUSZUG_STUNDE, 0, 0, 0);
+  return jetzt >= tag;
 }
 
 // Ein Status für den Gast (Forschung: ein Etikett + „was passiert als Nächstes“, Gastsprache statt interner Schlüssel;

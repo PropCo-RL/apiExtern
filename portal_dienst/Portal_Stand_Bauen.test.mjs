@@ -147,3 +147,10 @@ test('Ungültiges Kalenderdatum (31.02.) gilt als unlesbar -> kein Code (Copilot
   assert.strictEqual(portal_stand_datum('31.02.2027'), null);
   assert.strictEqual(portal_stand_datum('01.02.2027').getDate(), 1);
 });
+
+test('Abreisetag: Türcode bis 10 Uhr sichtbar, danach weg (nächster Gast kann anreisen; Copilot #88)', () => {
+  const am = d => portal_stand_baue(tabellen, 'kunde1@beispiel.de', new Date(d)).buchungen[0];
+  assert.ok(am('2027-02-01T09:30:00+01:00').checkin, 'Abreisetag vor 10 Uhr');
+  assert.strictEqual(am('2027-02-01T11:30:00+01:00').checkin, null, 'nach 10 Uhr kein Code (Dienst läuft mit TZ=Europe/Berlin)');
+  assert.strictEqual(am('2027-02-01T18:00:00+01:00').checkin, null, 'abends kein Code');
+});

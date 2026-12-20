@@ -40,3 +40,12 @@ test('Selbstprüfung: ohne Vermerk gesperrt, mit Vermerk frei', () => {
   hk.pruef_hk_merke_selbst('diff a', ordner, 'try/catch und Status geprüft, nichts zu beheben gefunden');
   assert.ok(!verweigert(hk.pruef_hk_pruefe_selbst('diff a', ordner, liste)));
 });
+
+test('Push nach main ist auch von einem anderen Branch aus gesperrt (Copilot #87)', () => {
+  const push = befehl => ({ tool_input: { command: befehl } });
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push origin HEAD:main'))));
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push origin claude/x:refs/heads/main'))));
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push origin main'))));
+  assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push('git push -u origin claude/main-fix'))));
+  assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push('git push -u origin claude/login-realtime-data-xfjf1u'))));
+});

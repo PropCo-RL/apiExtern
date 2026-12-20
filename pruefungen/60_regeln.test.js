@@ -84,3 +84,11 @@ test('Zeilennummern aus git diff -U0', () => {
   const diff = 'diff --git a/x b/x\n+++ b/x\n@@ -0,0 +1,2 @@\n+a\n+b\n@@ -10 +12,0 @@\n-weg\n@@ -20,1 +22 @@\n-alt\n+neu\n';
   assert.deepStrictEqual([...r.pruef_rg_lies_neue_zeilennummern(diff)], [1, 2, 22]);
 });
+
+test('jeder Treffer einer Zeile zählt einzeln (Copilot #87)', () => {
+  const zwei = "async function a(u, t) {\n  fetch(u).catch(() => null); JSON.parse(t);\n}\n";
+  const string = "async function a(u) {\n  const b = 'fetch(u)'; fetch(u);\n}\n";
+  assert.strictEqual(r.pruef_rg_finde_ohne_try('x.mjs', zwei, ALLE(3)).length, 1);
+  assert.strictEqual(r.pruef_rg_finde_ohne_try('x.mjs', string, ALLE(3)).length, 1);
+  assert.strictEqual(r.pruef_rg_finde_status('x.mjs', ["a.status = 'OK'; a.status = 'ERLEDIGT';"]).length, 1);
+});

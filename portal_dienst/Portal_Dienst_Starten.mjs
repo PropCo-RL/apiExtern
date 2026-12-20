@@ -39,12 +39,27 @@ async function dienst_anmelden(daten, u) {
   const jetztMs = u.jetzt().getTime();
   if (!dienst_mail_erlaubt(u.mailZeiten, email, jetztMs)) return { status: 202 };
   const platz = { email, zeit: jetztMs };
-  u.mailZeiten.push(platz); // Platz vor dem ersten await reservieren (gleichzeitige Anfragen)
+  u.mailZeiten.push(platz); // Platz vor dem ersten await reservieren (gleichzeitige Anfragen); ohne gesendete Mail wieder frei
+  let gesendet = false;
+  try {
+    gesendet = await dienst_sende_wenn_bekannt(email, jetztMs, u);
+  } finally {
+    if (!gesendet) dienst_gib_platz_frei(u.mailZeiten, platz);
+  }
+  return { status: 202 };
+}
+
+async function dienst_sende_wenn_bekannt(email, jetztMs, u) {
   const tabellen = await u.tabellen();
   const bekannt = portal_stand_als_objekte(tabellen.re).concat(portal_stand_als_objekte(tabellen.vl)).some(z => portal_stand_hat_email(z['e-mail'], email));
-  if (!bekannt) { u.mailZeiten.splice(u.mailZeiten.indexOf(platz), 1); return { status: 202 }; }
+  if (!bekannt) return false;
   await u.sendeMail(email, anmeldung.anmeldung_baue_link_token(email, u.schluessel, jetztMs), anmeldung.anmeldung_baue_code(email, u.schluessel, jetztMs));
-  return { status: 202 };
+  return true;
+}
+
+function dienst_gib_platz_frei(liste, platz) {
+  const stelle = liste.indexOf(platz);
+  if (stelle >= 0) liste.splice(stelle, 1);
 }
 
 function dienst_mail_erlaubt(mailZeiten, email, jetztMs) {
@@ -96,7 +111,7 @@ async function dienst_melden(kopf, daten, u) {
   try {
     await u.speichereMeldung(ergebnis.meldung);
   } catch (fehler) {
-    u.meldungZeiten.splice(u.meldungZeiten.indexOf(platz), 1);
+    dienst_gib_platz_frei(u.meldungZeiten, platz);
     throw fehler;
   }
   if (!u.neueMeldungen.some(m => m.meldung_id === ergebnis.meldung.meldung_id)) u.neueMeldungen.push(ergebnis.meldung); // sofort sichtbar, auch vor BigQuery

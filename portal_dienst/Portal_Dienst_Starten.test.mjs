@@ -101,3 +101,14 @@ test('Nach zu vielen Fehlversuchen klarer Hinweis auf den Knopf in der Mail stat
   assert.strictEqual(antwort.status, 429);
   assert.match(antwort.daten.fehler, /Knopf in der E-Mail/);
 });
+
+test('Gmail-Ausfall beim Senden gibt den Mail-Platz frei: nach Behebung kommt die Mail (Copilot #88)', async () => {
+  const u = umgebung();
+  const senden = u.sendeMail;
+  u.sendeMail = async () => { throw new Error('Gmail nicht erreichbar'); };
+  for (let i = 0; i < 3; i++) await assert.rejects(post(u, '/anmelden', { email: 'kunde2@beispiel.de' }));
+  assert.strictEqual(u.mailZeiten.length, 0);
+  u.sendeMail = senden;
+  assert.strictEqual((await post(u, '/anmelden', { email: 'kunde2@beispiel.de' })).status, 202);
+  assert.strictEqual(u.mails.length, 1);
+});

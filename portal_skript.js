@@ -30,10 +30,17 @@ function portalStarte(DIENST) {
     try {
       const antwort = await sende('/bestaetigen', daten);
       const inhalt = await antwort.json().catch(() => ({}));
+      if (!antwort.ok && daten.marke) return linkUngueltig(inhalt.fehler);
       if (!antwort.ok) return melde(meldeId, inhalt.fehler || 'Code abgelaufen oder falsch – tippen Sie auf „Code erneut senden“.');
       sitzung.setze(inhalt.sitzung);
       lade();
     } catch (fehler) { melde(meldeId, 'Gerade nicht erreichbar – bitte erneut versuchen.'); }
+  }
+  // Link aus der Mail abgelaufen oder schon benutzt -> zurück zur E-Mail-Anmeldung mit Hinweis (sonst steckt der Gast fest)
+  function linkUngueltig(text) {
+    zeige('p-anmelden');
+    melde('p-meldung', text || 'Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte hier neu anfordern.');
+    $('p-email').focus();
   }
   async function lade() {
     const s = sitzung.lies();
@@ -41,9 +48,11 @@ function portalStarte(DIENST) {
     zeige('p-stand');
     try {
       const antwort = await fetch(DIENST + '/stand', { headers: { Authorization: 'Bearer ' + s } });
+      if (sitzung.lies() !== s) return; // inzwischen abgemeldet oder anderes Konto: alte Antwort verwerfen
       if (antwort.status === 401) { sitzung.weg(); return zeige('p-anmelden'); }
       if (!antwort.ok) throw new Error(String(antwort.status));
       const stand = await antwort.json();
+      if (sitzung.lies() !== s) return;
       if (stand.sitzung) sitzung.setze(stand.sitzung);
       window.portalZeichne(stand);
     } catch (fehler) { $('p-zeit').textContent = 'Gerade nicht erreichbar – wir versuchen es gleich erneut.'; }

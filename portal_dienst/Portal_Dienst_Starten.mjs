@@ -38,10 +38,11 @@ async function dienst_anmelden(daten, u) {
   if (!email) return { status: 400, daten: { fehler: 'Bitte eine gültige E-Mail-Adresse eingeben.' } };
   const jetztMs = u.jetzt().getTime();
   if (!dienst_mail_erlaubt(u.mailZeiten, email, jetztMs)) return { status: 202 };
+  const platz = { email, zeit: jetztMs };
+  u.mailZeiten.push(platz); // Platz vor dem ersten await reservieren (gleichzeitige Anfragen)
   const tabellen = await u.tabellen();
   const bekannt = portal_stand_als_objekte(tabellen.re).concat(portal_stand_als_objekte(tabellen.vl)).some(z => portal_stand_hat_email(z['e-mail'], email));
-  if (!bekannt) return { status: 202 };
-  u.mailZeiten.push({ email, zeit: jetztMs });
+  if (!bekannt) { u.mailZeiten.splice(u.mailZeiten.indexOf(platz), 1); return { status: 202 }; }
   await u.sendeMail(email, anmeldung.anmeldung_baue_link_token(email, u.schluessel, jetztMs), anmeldung.anmeldung_baue_code(email, u.schluessel, jetztMs));
   return { status: 202 };
 }
@@ -87,9 +88,15 @@ async function dienst_melden(kopf, daten, u) {
   const ergebnis = meldung_pruefe(daten, portal_stand_baue(await u.tabellen(), email, jetzt), u.schluessel, jetzt);
   if (ergebnis.fehler) return { status: 400, daten: { fehler: ergebnis.fehler } };
   if (!meldung_erlaubt(u.meldungZeiten, email, jetzt.getTime())) return { status: 429, daten: { fehler: 'Heute schon viele Meldungen – bitte per WhatsApp schreiben.' } };
-  await u.speichereMeldung(ergebnis.meldung);
+  const platz = { email, zeit: jetzt.getTime() };
+  u.meldungZeiten.push(platz); // reservieren vor dem Schreiben, bei Fehler wieder frei
+  try {
+    await u.speichereMeldung(ergebnis.meldung);
+  } catch (fehler) {
+    u.meldungZeiten.splice(u.meldungZeiten.indexOf(platz), 1);
+    throw fehler;
+  }
   if (!u.neueMeldungen.some(m => m.meldung_id === ergebnis.meldung.meldung_id)) u.neueMeldungen.push(ergebnis.meldung); // sofort sichtbar, auch vor BigQuery
-  u.meldungZeiten.push({ email, zeit: jetzt.getTime() });
   return { status: 200, daten: { nummer: ergebnis.meldung.meldung_id } };
 }
 

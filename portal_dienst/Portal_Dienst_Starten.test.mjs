@@ -73,3 +73,23 @@ test('Angemeldeter Gast meldet „Heizung“ per Knopf -> gespeichert, Nummer zu
   assert.strictEqual((await melde({ ...daten, buchung: '24671550' })).status, 400, 'fremde Buchung');
   assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: HERKUNFT, text: JSON.stringify(daten) }, u)).status, 401);
 });
+
+test('Gleichzeitige Anmeldungen überschreiten die Mail-Grenze nicht (Copilot #88)', async () => {
+  const u = umgebung();
+  await Promise.all(Array.from({ length: 6 }, () => post(u, '/anmelden', { email: 'kunde3@beispiel.de' })));
+  assert.strictEqual(u.mails.length, 3);
+});
+
+test('Gleichzeitige Meldungen überschreiten die Tagesgrenze nicht; Fehler beim Speichern gibt den Platz frei (Copilot #88)', async () => {
+  const u = umgebung();
+  await post(u, '/anmelden', { email: 'kunde1@beispiel.de' });
+  const { sitzung } = (await post(u, '/bestaetigen', { marke: u.mails[0].marke })).daten;
+  const melde = id => dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: { ...HERKUNFT, authorization: `Bearer ${sitzung}` },
+    text: JSON.stringify({ buchung: '24583061', kategorie: 'defekt', text: 'Lampe kaputt', anfrageId: `anfrage-${id}` }) }, u);
+  u.speichereMeldung = async () => { throw new Error('BigQuery weg'); };
+  await melde('fehler1').catch(() => null);
+  assert.strictEqual(u.meldungZeiten.length, 0, 'Platz wieder frei');
+  u.speichereMeldung = async () => new Promise(r => setTimeout(r, 5));
+  const antworten = await Promise.all(Array.from({ length: 14 }, (_, i) => melde(String(1000 + i))));
+  assert.strictEqual(antworten.filter(a => a.status === 200).length, 10);
+});

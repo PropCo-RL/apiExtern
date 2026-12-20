@@ -68,3 +68,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 20.12. 07.2 Check-in (AppScripts_Write 7_Gmail_Senden.js): Code-Mail schließt „Storniert“ nicht aus – das Portal tut es; im Check-in-Ablauf prüfen.
 - 20.12. Copilot #87: Hook prüft Tests im Arbeitsbaum, 60_regeln den Commit – bei nicht committeter Korrektur kann ein anderer Stand gepusht werden (sauberen Arbeitsbaum verlangen).
 - 20.12. Claude-Prüfer #88: Merker gegen doppelte Threads-Zeilen gilt nur je Prozess – beim Deploy laufen alte und neue Revision kurz parallel (kleines Fenster; Merker in BigQuery wäre sicher).
+- 20.12. Copilot #88 (geparkt): nach 5 Fehlversuchen hilft „Code erneut senden“ erst im nächsten Zeitfenster; Code gilt 15–30 statt genau 15 Min.; BigQuery-Folgeseiten/laufende Jobs bei Meldungen; Katalog-Abgleich nur lokal (CI hat keinen Lesezugriff auf AppScripts_Write).

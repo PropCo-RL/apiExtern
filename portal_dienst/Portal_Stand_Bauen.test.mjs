@@ -119,3 +119,25 @@ test('Anzeige je Buchung (UX-Forschung): ein Status in Gastsprache + was als Nä
   const abreise = portal_stand_baue(tabellen, 'kunde2@beispiel.de', new Date('2027-01-18T09:00:00+01:00')).buchungen[0].anzeige;
   assert.match(abreise.naechstes, /20\.01\.2027 bis 10 Uhr/);
 });
+
+test('Katalog-Abgleich: je Label genau dieselben Status, Phasen in beide Richtungen (Copilot #88)', async () => {
+  const { katalog_abgleich, KATALOG_ORCHESTRATOR: K } = await import('./Portal_Katalog.mjs');
+  const zeile = ([l, st]) => `| \`${l}\` (Text) | ${st.join(' · ')} (Lodgify) | Quelle |`;
+  const haken = K.haken.map(h => `    ${h}: h('x', GAST),`).join('\n');
+  const gut = `export const PHASEN = [${K.phasen.map(p => `'${p}'`).join(', ')}];\n${haken}\n${Object.entries(K.labels).map(zeile).join('\n')}`;
+  assert.deepStrictEqual(katalog_abgleich(gut), []);
+  const ohneStatus = gut.replace('ALTERNATIVE_ANGEBOTEN · ', '');
+  assert.deepStrictEqual(katalog_abgleich(ohneStatus), ['umbuchung:ALTERNATIVE_ANGEBOTEN']);
+  assert.deepStrictEqual(katalog_abgleich(gut.replace('`umbuchung` (Text) | ', '`umbuchung` (Text) | VERSCHOBEN · ')), ['neu bei Orchestrator: umbuchung:VERSCHOBEN']);
+  assert.deepStrictEqual(katalog_abgleich(gut.replace("'ABGEREIST']", "'ABGEREIST', 'NEU']")), ['neu bei Orchestrator: NEU']);
+});
+
+test('Stornierte Verlängerung verschiebt die Abreise nicht (Copilot #88)', () => {
+  const kopf = Object.assign([...RE[0]], { 11: 'Abreise (neu)' });
+  const zeile = status => Object.assign([...RE[1]], { 11: '15.03.2027', 31: status });
+  const mit = status => portal_stand_baue({ ...tabellen, vl: [kopf, zeile(status)] }, 'kunde1@beispiel.de', JETZT).buchungen[0];
+  assert.strictEqual(mit('Bezahlt').abreise, '15.03.2027', 'gültige Verlängerung zählt');
+  const b = mit('Storniert');
+  assert.strictEqual(b.abreise, '01.02.2027');
+  assert.strictEqual(b.labels.verlaengerung, undefined);
+});

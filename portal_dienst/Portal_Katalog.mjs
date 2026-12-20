@@ -49,15 +49,23 @@ export const LABEL_TEXTE = {
   storno: { ANGEFRAGT: 'Storno angefragt', BESTAETIGT: 'Storniert' }
 };
 
-// Abgleich mit dem Orchestrator (nur lokal/mit Zugriff auf AppScripts_Write): jede Phase und jeder Label-Status muss dort vorkommen
+// Abgleich mit dem Orchestrator (nur lokal/mit Zugriff auf AppScripts_Write), in beide Richtungen:
+// PHASEN-Liste des Katalogs und je Label die Status-Zelle seiner Zeile in der Tabelle „Labels“ (ORCHESTRATOR.md)
 export function katalog_abgleich(orchesterText) {
-  const fehlt = KATALOG_ORCHESTRATOR.phasen.filter(p => !orchesterText.includes(`'${p}'`));
+  const phasenText = (orchesterText.match(/export const PHASEN = \[([^\]]*)\]/) || [])[1];
+  const fehlt = katalog_vergleiche('', KATALOG_ORCHESTRATOR.phasen, phasenText === undefined ? null : (phasenText.match(/[A-Z_]{3,}/g) || []));
   Object.entries(KATALOG_ORCHESTRATOR.labels).forEach(([label, status]) => {
-    if (!orchesterText.includes('`' + label + '`') && !orchesterText.includes(`${label}:`)) fehlt.push(label);
-    status.forEach(st => { if (!orchesterText.includes(st)) fehlt.push(`${label}:${st}`); });
+    const zelle = (orchesterText.match(new RegExp('^\\|\\s*`' + label + '`[^|]*\\|([^|]*)\\|', 'm')) || [])[1];
+    fehlt.push(...katalog_vergleiche(`${label}:`, status, zelle === undefined ? null : (zelle.match(/\b[A-Z][A-Z_]{2,}\b/g) || [])));
   });
   KATALOG_ORCHESTRATOR.haken.forEach(h => { if (!new RegExp(`\\b${h}: h\\(`).test(orchesterText)) fehlt.push(`haken ${h}`); });
   return fehlt;
+}
+
+function katalog_vergleiche(vorsatz, unsere, dort) {
+  if (!dort) return [vorsatz ? vorsatz.slice(0, -1) : 'PHASEN'];
+  return unsere.filter(x => !dort.includes(x)).map(x => vorsatz + x)
+    .concat([...new Set(dort)].filter(x => !unsere.includes(x)).map(x => `neu bei Orchestrator: ${vorsatz}${x}`));
 }
 
 function katalog_lies_orchestrator(zweig) {

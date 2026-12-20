@@ -28,7 +28,7 @@ export const MELDUNG_KATEGORIEN = {
 
 // ---------- Prüfen (rein) ----------
 export function meldung_pruefe(daten, stand, schluessel, jetzt) {
-  const kategorie = MELDUNG_KATEGORIEN[daten.kategorie];
+  const kategorie = meldung_kategorie(daten.kategorie);
   if (!kategorie) return { fehler: 'Bitte eine Art auswählen.' };
   const text = String(daten.text || '').replace(/\s+/g, ' ').trim().slice(0, MELDUNG_KONFIG.maxText);
   if (text.length < 3) return { fehler: 'Bitte kurz beschreiben, worum es geht.' };
@@ -43,10 +43,16 @@ export function meldung_pruefe(daten, stand, schluessel, jetzt) {
 
 // Meldungen eines Gastes für die Anzeige an seiner Buchung (neueste zuerst); Label-Status beim Eingang, bis der Orchestrator ihn fortschreibt
 export function meldung_fuer_gast(meldungen, email) {
-  return meldungen.filter(m => m.email === email)
+  const gesehen = new Set(); // BigQuery entdoppelt insertId nur kurz -> je Meldungsnummer einmal anzeigen
+  return meldungen.filter(m => m.email === email && !gesehen.has(m.meldung_id) && gesehen.add(m.meldung_id))
     .map(m => ({ nummer: m.meldung_id, eingang: m.eingang, schluessel: m.buchung || `${m.wohnung}|${m.anreise}`, kategorie: m.kategorie,
-      titel: (MELDUNG_KATEGORIEN[m.kategorie] || { titel: m.kategorie }).titel, ...meldung_status((MELDUNG_KATEGORIEN[m.kategorie] || {}).label || null) }))
+      titel: (meldung_kategorie(m.kategorie) || { titel: m.kategorie }).titel, ...meldung_status((meldung_kategorie(m.kategorie) || {}).label || null) }))
     .sort((a, b) => String(b.eingang).localeCompare(String(a.eingang)));
+}
+
+// nur eigene Einträge (nicht constructor, toString, __proto__ …)
+function meldung_kategorie(schluessel) {
+  return Object.hasOwn(MELDUNG_KATEGORIEN, String(schluessel)) ? MELDUNG_KATEGORIEN[schluessel] : null;
 }
 
 function meldung_status(label) {

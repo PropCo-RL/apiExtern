@@ -699,6 +699,9 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'internet', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'Code erneut senden', 'Andere E-Mail-Adresse', 'p-kacheln', 'Kopieren', 'Ihre Meldungen', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
   if (/innerHTML/.test((html.match(/<script id="portal-skript">[\s\S]*?<\/script>/) || [''])[0])) liste.push('Portal: Kundendaten nicht per innerHTML einsetzen.');
   if (!/Code per E-Mail senden/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
+  // Copilot #88: Antwort einer alten Sitzung verwerfen (Abmelden/Kontowechsel); abgelaufener Link führt zurück zur E-Mail-Anmeldung
+  if (!/sitzung\.lies\(\) !== s/.test(html)) liste.push('Portal: Antwort nach Abmelden wird nicht verworfen.');
+  if (!/linkUngueltig/.test(html)) liste.push('Portal: abgelaufener Link führt nicht zurück zur Anmeldung.');
   const sitemap = fs.existsSync(path.join(ziel, 'sitemap.xml')) ? fs.readFileSync(path.join(ziel, 'sitemap.xml'), 'utf8') : '';
   if (sitemap.includes('/portal/')) liste.push('Portal steht in der Sitemap.');
   if (/href="\/portal\/"/.test(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'))) liste.push('Portal ist schon auf der Startseite verlinkt (erst nach OK des Inhabers).');

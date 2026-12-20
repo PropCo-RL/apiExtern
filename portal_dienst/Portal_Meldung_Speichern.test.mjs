@@ -94,3 +94,13 @@ test('Seite bietet genau die Kategorien an, die der Dienst annimmt', async () =>
   assert.deepStrictEqual(seite, Object.keys(MELDUNG_KATEGORIEN).sort());
   PORTAL_KATEGORIEN.AENDERUNG.forEach(([k]) => assert.strictEqual(MELDUNG_KATEGORIEN[k].art, 'AENDERUNG'));
 });
+
+test('Nur eigene Kategorien; dieselbe Meldung doppelt in BigQuery wird einmal angezeigt (Copilot #88)', () => {
+  const s = stand('kunde1@beispiel.de');
+  for (const kategorie of ['constructor', 'toString', '__proto__']) {
+    assert.ok(meldung_pruefe({ buchung: '24583061', kategorie, text: 'Test Text', anfrageId: 'abcd1234' }, s, SCHLUESSEL, JETZT).fehler, kategorie);
+  }
+  const m = { meldung_id: 'P-AAAA1111', eingang: '2026-12-20T07:00:00Z', email: 'kunde1@beispiel.de', buchung: '24583061', kategorie: 'defekt' };
+  assert.strictEqual(meldung_fuer_gast([m, { ...m }], 'kunde1@beispiel.de').length, 1);
+  assert.strictEqual(meldung_fuer_gast([{ ...m, kategorie: 'constructor' }], 'kunde1@beispiel.de')[0].titel, 'constructor');
+});

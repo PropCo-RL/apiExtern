@@ -40,7 +40,7 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   const verlaengerungen = lodgify ? vl.filter(v => String(v.lodgify || '').trim() === lodgify).map(v => {
     const vz = portal_stand_zahlung(v, null);
     return { anreise: v.anreise, abreise: v['abreise (neu)'], zahlung: vz, labels: vz.rechnung ? { rechnung: vz.rechnung } : {} };
-  }) : [];
+  }).filter(v => !v.zahlung.storniert) : []; // stornierte Verlängerung verschiebt die Abreise nicht
   const abreise = verlaengerungen.map(v => v.abreise).concat(z.abreise)
     .reduce((a, b) => ((portal_stand_datum(b) || 0) > (portal_stand_datum(a) || 0) ? b : a), z.abreise);
   const kuerzel = String(z.apartment || '').trim();

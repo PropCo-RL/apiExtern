@@ -62,7 +62,8 @@ export async function daten_pruefe_zugang() {
       const werte = await daten_hole_werte(quelle.id, quelle.bereiche);
       console.log(`${quelle.name}: lesbar (${quelle.felder.map((f, i) => `${f} ${(werte[i] || []).length} Zeilen`).join(', ')})`);
     } catch (fehler) {
-      console.log(`::warning::${quelle.name}: nicht lesbar – ${fehler.message}`);
+      console.log(`::error::${quelle.name}: nicht lesbar – ${fehler.message}`);
+      process.exitCode = 1;
     }
   }
 }

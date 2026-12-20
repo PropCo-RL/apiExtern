@@ -12,11 +12,19 @@ export const THREADS_KONFIG = { sheet: '10jBjw53810Lp_Tah83HFlaFc90oEUrVKrHEd60N
   scope: 'https://www.googleapis.com/auth/spreadsheets', empfaenger: 'L8 Street (Portal)' };
 
 // ---------- Orchestrator ----------
+// Merker „läuft“: ein langsamer Lauf und der nächste 90-s-Takt überschneiden sich nicht (sonst doppelte Zeilen)
+let meldungLaeuft = false;
 export async function meldung_uebertrage(jetzt = new Date(), dienste = { lies: meldung_lies_bigquery, ids: meldung_lies_threads_ids, haenge: meldung_haenge_an }) {
-  const [meldungen, imSheet] = await Promise.all([dienste.lies(), dienste.ids()]);
-  const zeilen = meldung_baue_threads_zeilen(meldungen, imSheet, jetzt);
-  if (zeilen.length) await dienste.haenge(zeilen);
-  return zeilen.length;
+  if (meldungLaeuft) return 0;
+  meldungLaeuft = true;
+  try {
+    const [meldungen, imSheet] = await Promise.all([dienste.lies(), dienste.ids()]);
+    const zeilen = meldung_baue_threads_zeilen(meldungen, imSheet, jetzt);
+    if (zeilen.length) await dienste.haenge(zeilen);
+    return zeilen.length;
+  } finally {
+    meldungLaeuft = false;
+  }
 }
 
 // ---------- Zeilen (rein) ----------

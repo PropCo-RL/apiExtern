@@ -50,7 +50,7 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
     labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
-    checkin: zahlung.codeFrei && wohnung ? wohnung.checkin : null };
+    checkin: zahlung.codeFrei && wohnung && phase !== 'ABGEREIST' ? wohnung.checkin : null };
 }
 
 // Ein Status für den Gast (Forschung: ein Etikett + „was passiert als Nächstes“, Gastsprache statt interner Schlüssel;

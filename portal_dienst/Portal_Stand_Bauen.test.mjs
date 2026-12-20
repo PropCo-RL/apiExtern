@@ -97,6 +97,13 @@ test('Phase nach Datum: im Aufenthalt, Abreise naht, abgereist', () => {
   assert.strictEqual(am('2027-02-03T09:00:00+01:00').phase, 'ABGEREIST');
 });
 
+test('Türcode nach der Abreise nicht mehr sichtbar (Codes je Wohnung fest; Claude-Prüfer #88)', () => {
+  const am = d => portal_stand_baue(tabellen, 'kunde1@beispiel.de', new Date(d)).buchungen[0];
+  assert.ok(am('2026-12-20T08:00:00+01:00').checkin, 'vor der Abreise sichtbar');
+  assert.strictEqual(am('2027-02-03T09:00:00+01:00').phase, 'ABGEREIST');
+  assert.strictEqual(am('2027-02-03T09:00:00+01:00').checkin, null, 'nach Abreise weg');
+});
+
 test('Anzeige je Buchung (UX-Forschung): ein Status in Gastsprache + was als Nächstes passiert; Rot nur, wenn der Gast handeln muss', () => {
   const a = email => stand(email).buchungen[0].anzeige;
   assert.deepStrictEqual([a('kunde3@beispiel.de').ton, a('kunde3@beispiel.de').status], ['handeln', 'Rechnung offen']);

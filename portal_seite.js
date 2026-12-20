@@ -46,8 +46,6 @@ const PORTAL_KATEGORIEN = {
 // Kopf: Marke aus der Mail (#t=…) sofort merken und aus der Adresse entfernen – bevor irgendein anderes Skript läuft
 const PORTAL_KOPF_SKRIPT = `<script>(function(){var m=(location.hash.match(/[#&]t=([^&]+)/)||[])[1];window.L8_PORTAL_MARKE=m||'';if(m)history.replaceState(null,'',location.pathname);})();</script>`;
 
-const PORTAL_HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const PORTAL_VORTEILE = ['Ohne Passwort', 'Code sofort nach Zahlung', 'Hilfe per WhatsApp'].map(t => `<li class="l8-vorteil">${PORTAL_HAKEN}${t}</li>`).join('');
 
 const PORTAL_ANMELDEN = `
 <section id="p-anmelden" class="p-schmal">
@@ -74,7 +72,6 @@ const PORTAL_ANMELDEN = `
         <button type="button" class="outline p-melde-knopf" id="p-andere">Andere E-Mail-Adresse</button></div>
     </div>
   </article>
-  <ul class="l8-vorteile">${PORTAL_VORTEILE}</ul>
 </section>
 <section id="p-link" class="p-schmal" hidden>
   <div class="l8-held"><h1 class="l8-titel">Kundenportal</h1><p class="p-unter">Ein Klick, und Sie sind angemeldet.</p></div>

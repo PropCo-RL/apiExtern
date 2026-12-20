@@ -63,3 +63,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - Erledigt 17.12. (2): Vorteile als Häkchen-Zeile mit eingebautem Symbol – das Skript `lucide@latest` (unpkg) wird nicht mehr geladen.
 - 17.12. Design (Live-Prüfung #63): auf schmalen Handys bricht in der Wohnungskarte „pro Person/Nacht“ hinter dem Preis um; Bewertungszeile auf Stadt-/Wohnungsseite mittig statt linksbündig.
 - Vertrauen: echte Firmen als Referenz nur mit deren Zustimmung (Kandidaten liegen in Lexware) – Inhaber 17.12. erst neutraler Satz.
+- 20.12. Copilot #87 (offen, wie in AppScripts_Write): copilot-ok prüft nicht, wer das Label setzte; Themenvergleich deckt Code nach dem geprüften Commit nicht ab; 60_regeln kennt keine Regex-Literale (Klammern darin können try-Blöcke verschieben) und zählt ein äußeres try auch für spätere Callbacks.

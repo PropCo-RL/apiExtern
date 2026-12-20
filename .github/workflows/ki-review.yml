@@ -1,0 +1,97 @@
+name: 40 KI-Review (Gemini, Pflicht bei Code-PRs)
+
+# Inhaber 01.12.: wieder Pflicht bei JEDEM PR, der Code ändert (egal wo: .js/.mjs/.cjs/.gs/.sh/.py, Workflows) –
+# Modell gemini-3.8-flash statt Neon (Neon am 29.11. wegen ~126 €/Woche abgeschaltet). Ohne Code-Änderung endet
+# der Lauf sofort grün (keine Kosten). Rot bei KRITISCH oder Fehler. Per Hand: Run workflow mit PR-Nummer.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_nummer:
+        description: 'PR-Nummer (Plan + aktueller Stand dieses PRs werden geprüft)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ki-review-${{ github.event.pull_request.number || inputs.pr_nummer || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gemini-pflicht: # Pflicht-Check-Name (wie claude-pflicht / copilot-pflicht)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: PR-Daten bei Handstart laden
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr_nummer }}
+        run: |
+          gh api "repos/${{ github.repository }}/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          git fetch -q origin "pull/$PR/head"
+          echo "BASIS_SHA=$(jq -r .base.sha "$RUNNER_TEMP/pr.json")" >> "$GITHUB_ENV"
+          echo "KOPF_SHA=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")" >> "$GITHUB_ENV"
+          echo "PR_JSON=$RUNNER_TEMP/pr.json" >> "$GITHUB_ENV" # Titel/Beschreibung liest das Skript selbst (keine Env-Injection)
+
+      - name: Ändert der PR Code? (sonst kein Gemini, grün)
+        id: art
+        env:
+          BASIS_SHA: ${{ github.event.pull_request.base.sha || env.BASIS_SHA }}
+          KOPF_SHA: ${{ github.event.pull_request.head.sha || env.KOPF_SHA }}
+        run: node pruefungen/22_copilot_themen.js ist-code
+
+      - name: Gemini prüft Plan und Alt vs. Neu
+        id: review
+        if: steps.art.outputs.code == 'ja'
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_KEY || secrets.GEMINI_API_KEY }}
+          GEMINI_MODELL: gemini-3.8-flash # Inhaber 01.12.: Modell fest im Code (kein Neon)
+          GEMINI_DENKSTUFE: high
+          PR_TITEL: ${{ github.event.pull_request.title }}
+          PR_BESCHREIBUNG: ${{ github.event.pull_request.body }}
+          BASIS_SHA: ${{ github.event.pull_request.base.sha || env.BASIS_SHA }}
+          KOPF_SHA: ${{ github.event.pull_request.head.sha || env.KOPF_SHA }}
+          REVIEW_AUSGABE: ${{ runner.temp }}/ki-review.md
+        run: node pruefungen/40_ki_gemini.js
+
+      - name: Ergebnisdatei sicherstellen
+        if: ${{ !cancelled() && steps.art.outputs.code == 'ja' }}
+        run: |
+          DATEI="${{ runner.temp }}/ki-review.md"
+          if [ ! -s "$DATEI" ]; then
+            printf '%s\n%s\n%s\n' '<!-- ki-review-gemini -->' '### 🤖 KI-Review (Gemini): ❌ FEHLER' 'Das Review-Skript ist vorzeitig abgebrochen – Details im Actions-Log.' > "$DATEI"
+          fi
+
+      - name: Ergebnis als PR-Kommentar posten
+        if: ${{ !cancelled() && steps.art.outputs.code == 'ja' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMMER: ${{ github.event.pull_request.number || inputs.pr_nummer }}
+        run: node pruefungen/90_pr_kommentar.js "${{ runner.temp }}/ki-review.md" "<!-- ki-review-gemini -->"
+
+      - name: Ergebnis in Job-Zusammenfassung
+        if: ${{ !cancelled() && steps.art.outputs.code == 'ja' }}
+        run: cat "${{ runner.temp }}/ki-review.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check bei KRITISCH oder Fehler rot markieren
+        if: steps.review.outcome == 'failure'
+        run: |
+          echo "KI-Review meldet KRITISCH oder ist fehlgeschlagen – siehe PR-Kommentar."
+          exit 1

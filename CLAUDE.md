@@ -9,6 +9,10 @@ Gilt für alle PRs. Feste Prüfung: `pruefungen/web_regeln.mjs` (im Job `typprue
 - `build-pages.yml` baut die Seite per Zeitplan (ca. alle 15–30 Min.), bei Sheet-Änderung oder von Hand neu.
 - Pflicht nach dem Merge (Inhaber 30.11.): `live-pruefung.yml` startet nach jedem Merge mit Website-Änderung den Neubau, wartet bis die Seite live ist, macht Screenshots Desktop + Handy der echten Seite und lässt Claude bewerten (Kommentar am gemergten PR). KRITISCH → roter Check auf `main` + Issue „Website live fehlerhaft“ – dann sofort per Folge-PR beheben.
 
+## Pflicht-Prüfungen wie AppScripts_Write (Inhaber 20.12.)
+- Jobs: `regeln-pflicht` (`pruefungen/60_regeln.js`: neue Datei ≤ 330 Zeilen, neue Funktion ≤ 30, fetch/JSON.parse in try, Status nur OK/RUECKFRAGE/FEHLER/„Manuell prüfen“, Mail-Versand nur mit Freigabe oder `// live-ok: <Grund>`, Testpflicht je Bereich ads/ · portal/ · pruefungen/ · Website = `web_alltag.mjs`), `copilot-pflicht` (22, Freigabe ohne Copilot nur Label `copilot-ok` durch Inhaber), `gemini-pflicht` (40), `semgrep` (16). Nur Neues zählt, Bestand bleibt grün.
+- Hooks (`.claude/settings.json`, `pruefungen/34_hooks.js`): nie auf main, Test zuerst, vor jedem Push Selbstprüfung gegen `pruefungen/HAEUFIGE_FUNDE.md` und alle festen Prüfungen lokal.
+
 ## Code
 Pflicht (PR rot):
 - Stylesheet nur Pico v2: `https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css`. Kein zweites CSS-Framework (Bootstrap, Tailwind …). Eigene Styles in `css.js` (SHARED_CSS) oder kleinen Style-Blöcken.

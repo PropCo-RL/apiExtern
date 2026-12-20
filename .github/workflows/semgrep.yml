@@ -1,0 +1,34 @@
+name: 16 Sicherheits-Scan (Semgrep)
+
+# Inhaber 28.11.2026: kostenloser Sicherheits-Scan statt CodeQL (CodeQL wäre im privaten Repo kostenpflichtig).
+# Regeln: Semgrep-Registry p/javascript (u. a. eval, unsichere Regex, Injection-Muster).
+# Gemeldet werden nur NEUE Funde gegenüber dem Basis-Stand des PRs (--baseline-commit) -> Altlasten blockieren nicht.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Semgrep installieren
+        run: pip install --quiet semgrep==1.99.0
+      - name: Neue Funde gegenüber dem Basis-Stand
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+          BASIS_SHA: ${{ github.event.pull_request.base.sha }}
+        run: semgrep scan --config p/javascript --metrics=off --error --exclude node_modules --baseline-commit "$BASIS_SHA" .

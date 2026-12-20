@@ -61,10 +61,10 @@ function pruef_hk_pruefe_main(zweig) {
   return zweig === 'main' ? pruef_hk_verbot('Auf main wird nicht gearbeitet – erst einen Branch claude/<thema> anlegen.') : {};
 }
 
-// Ziel des Pushs: main als Refspec (main, HEAD:main, x:refs/heads/main) und Sammel-Push (--all, --mirror) sind gesperrt, egal von welchem Branch
+// Ziel des Pushs: main als Refspec (main, HEAD:main, x:refs/heads/main) und Sammel-Push (--all, --mirror, Wildcard-Refspec) sind gesperrt, egal von welchem Branch
 function pruef_hk_pruefe_pushziel(eingabe) {
   const befehl = String((eingabe.tool_input || {}).command || '');
-  const nachMain = befehl.split(/&&|\|\||;|\n/).some(teil => /\bgit\b.*\bpush\b/.test(teil) && teil.trim().split(/\s+/).map(wort => wort.replace(/['"]/g, '')).some(wort => /^(?:\+?(?:[^:\s]*:)?(?:refs\/heads\/)?main|--all|--mirror)$/.test(wort)));
+  const nachMain = befehl.split(/&&|\|\||;|\n/).some(teil => /\bgit\b.*\bpush\b/.test(teil) && teil.trim().split(/\s+/).map(wort => wort.replace(/['"]/g, '')).some(wort => /^(?:\+?(?:[^:\s]*:)?(?:refs\/heads\/)?main|--all|--mirror|\S*\*\S*)$/.test(wort)));
   return nachMain ? pruef_hk_verbot('Push nach main ist gesperrt – nur auf den eigenen Branch pushen und per PR mergen.') : {};
 }
 

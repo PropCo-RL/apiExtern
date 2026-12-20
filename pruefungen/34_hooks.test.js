@@ -57,4 +57,5 @@ test('Push nach main auch mit Anführungszeichen gesperrt (Copilot #88)', () => 
   assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push("git push origin 'claude/x'"))));
   assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push origin --all'))), 'Sammel-Push --all (Copilot #88)');
   assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push --mirror origin'))), 'Sammel-Push --mirror (Copilot #88)');
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push("git push origin 'refs/heads/*:refs/heads/*'"))), 'Wildcard-Refspec (Copilot #88)');
 });

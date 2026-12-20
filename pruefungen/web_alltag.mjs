@@ -717,6 +717,7 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
 // Anzeige einer Buchung aus dem Stand des Dienstes (Fall Kunde2: Beleg geprüft -> Code sichtbar; Kunde3: offen -> Rechnung, kein Code)
 export function web_alltag_pruefe_portal_design(html, liste = fehler) {
   ['l8-held', 'l8-titel', 'badge-success', 'badge-warning', 'badge-danger'].forEach(k => { if (!html.includes(k)) liste.push(`Portal-Design: Website-Klasse „${k}“ fehlt.`); });
+  if (/<ul class="l8-vorteile"/.test(html)) liste.push('Portal-Design: Haken-Liste unter der Anmeldung entfernt lassen (Inhaber 20.12.).');
   const eigen = (html.match(/<style id="portal-stil">([\s\S]*?)<\/style>/) || [, null])[1];
   if (eigen === null) return liste.push('Portal-Design: eigener Stil-Block <style id="portal-stil"> fehlt.');
   if (/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(eigen)) liste.push('Portal-Design: eigene Farbwerte – nur Farben der Website (Pico-Variablen, Badges).');

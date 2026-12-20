@@ -6,12 +6,12 @@
   - **Verzögerung nach dem Login** („ich habe keine Buchung“, „kein Zahlungsbeleg“), weil die alten Portale Kopien lasen, die nur ~3× am Tag erneuert wurden → jetzt **live** aus den Sheets, Ziel max. 5 Min., höchstens 10 Min.
 - Neuer Login-Bereich auf **a.l8street.com/portal/**, Pico v2 Pflicht, Design nativ wie die Website (an der Website selbst nichts ändern, nur am Portal).
 - Ziel für den Kunden: Zugangscode so schnell und einfach wie möglich, Probleme beim Check-in und im Aufenthalt melden, per Knopf Änderungen an der Buchung anfragen – zusätzlich zu WhatsApp und E-Mail.
-- Status, Labels und Label-Status je eingeloggtem Kunden müssen **1:1** dem Threads-Orchestrator (Nachrichten-Verarbeitung, AppScripts_Write `projects/01.15_Threads/Threads_Orchestrator/`) entsprechen; Kopie: `portal_dienst/Portal_Katalog.mjs` (Test schlägt bei Abweichung an).
+- Status, Labels und Label-Status je eingeloggtem Kunden müssen **1:1** dem Threads-Orchestrator (Nachrichten-Verarbeitung, AppScripts_Write `projects/01.15_Threads/Threads_Orchestrator/`) entsprechen; Kopie: `portal_dienst/Portal_Katalog.mjs`. **Achtung:** CI prüft nur die Abgleich-Logik, nicht den echten Orchestrator (kein Lesezugriff auf AppScripts_Write). Nach jeder Orchestrator-Änderung lokal: `node portal_dienst/Portal_Katalog.mjs --abgleich`.
 
 ## Entscheidungen des Inhabers
 - 1a Login-Mail wird automatisch gesendet (einzige erlaubte Kunden-Mail ohne Entwurf).
 - 2a Meldungen → BigQuery `kommunikation.portal_meldungen`, danach 01.15 'Threads'.
-- 3 Code sichtbar, sobald 07.2 „Gemini Status“ = ERFOLGREICH (Beleg geprüft) ODER 01.1 'RE' „RE Status“ = Bezahlt; nie bei Storniert (wie 07.2 `7_Gmail_Senden.js:72`). Nur in Phasen CODE_ERHALTEN/IM_AUFENTHALT/ABREISE_NAHT und bis 10 Uhr am Abreisetag.
+- 3 Code sichtbar, sobald 07.2 „Gemini Status“ = ERFOLGREICH (Beleg geprüft) ODER Bezahlt (01.1 'RE' „RE Status“ oder 07.2 „Rechnung Status“); nie bei Storniert. Unterschiede zur Code-Mail in 07.2 (`7_Gmail_Senden.js:72`): die Mail schließt „Storniert“ nicht aus, und der zusätzliche Weg über 07.2 „Rechnung Status“ ist mit dem Inhaber noch zu klären (PARKPLATZ). Nur in Phasen CODE_ERHALTEN/IM_AUFENTHALT/ABREISE_NAHT und bis 10 Uhr am Abreisetag.
 - 4a /portal/ ist live, aber nicht verlinkt (nicht in Menü/Sitemap), bis der Inhaber es freigibt.
 - 5a Cloud Run mit min-instances 1 (kein Kaltstart).
 - 20.12.: drei Haken („Ohne Passwort …“) unter dem Login entfernt.

@@ -18,7 +18,7 @@ const KONFIG = {
   STATUS_ERLAUBT: ['OK', 'RUECKFRAGE', 'FEHLER', 'Manuell prüfen'],
   STATUS_FREMD: ['ENABLED', 'PAUSED', 'REMOVED', 'UNKNOWN', 'UNSPECIFIED'], // Google-Ads-API (fremder Status)
   VERSAND: /messages\/send|messages\.send\s*\(|drafts\/send|drafts\.send\s*\(|\bsendMail\s*\(|\bsendEmail\s*\(/,
-  TRY_PFLICHT: /\bJSON\.parse\s*\(|(?<![\w.])fetch\s*\(/
+  TRY_PFLICHT: /\bJSON\.parse\s*\(|(?<![\w.])fetch\s*\(/g
 };
 
 // ---------- Orchestrator ----------
@@ -67,9 +67,10 @@ function pruef_rg_finde_ohne_try(pfad, text, neu) {
   const funde = [];
   let start = 0;
   text.split('\n').forEach((zeile, i) => {
-    const treffer = zeile.match(KONFIG.TRY_PFLICHT);
-    if (treffer && neu.has(i + 1) && istCode[start + treffer.index] && !tiefe[start + treffer.index] && !pruef_rg_hat_catch(text, start + treffer.index, istCode) && !/\/\/ try-ok:\s*\S/.test(zeile)) {
-      funde.push({ datei: pfad, text: `Zeile ${i + 1}: ${treffer[0].trim()} ohne try/catch.` });
+    if (!neu.has(i + 1) || /\/\/ try-ok:\s*\S/.test(zeile)) { start += zeile.length + 1; return; }
+    for (const treffer of zeile.matchAll(KONFIG.TRY_PFLICHT)) {
+      const pos = start + treffer.index;
+      if (istCode[pos] && !tiefe[pos] && !pruef_rg_hat_catch(text, pos, istCode)) funde.push({ datei: pfad, text: `Zeile ${i + 1}: ${treffer[0].trim()} ohne try/catch.` });
     }
     start += zeile.length + 1;
   });
@@ -93,9 +94,10 @@ function pruef_rg_hat_catch(text, ab, istCode) {
 function pruef_rg_finde_status(pfad, zeilen) {
   const funde = [];
   for (const zeile of zeilen) {
-    const treffer = zeile.match(/\bstatus\s*[:=]\s*['"`]([^'"`]+)['"`]/);
-    if (!treffer || KONFIG.STATUS_ERLAUBT.includes(treffer[1]) || KONFIG.STATUS_FREMD.includes(treffer[1]) || /\/\/ status-ok:\s*\S/.test(zeile)) continue;
-    funde.push({ datei: pfad, text: `Status '${treffer[1]}' – erlaubt: ${KONFIG.STATUS_ERLAUBT.join(', ')}.` });
+    if (/\/\/ status-ok:\s*\S/.test(zeile)) continue;
+    for (const treffer of zeile.matchAll(/\bstatus\s*[:=]\s*['"`]([^'"`]+)['"`]/g)) {
+      if (!KONFIG.STATUS_ERLAUBT.includes(treffer[1]) && !KONFIG.STATUS_FREMD.includes(treffer[1])) funde.push({ datei: pfad, text: `Status '${treffer[1]}' – erlaubt: ${KONFIG.STATUS_ERLAUBT.join(', ')}.` });
+    }
   }
   return funde;
 }

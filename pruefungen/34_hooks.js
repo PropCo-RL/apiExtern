@@ -37,6 +37,7 @@ function pruef_hk_starte_hook() {
   if (modus !== 'push' || !pruef_hk_ist_push(eingabe)) return pruef_hk_gib_aus({});
   return pruef_hk_gib_aus(pruef_hk_erstes_verbot([
     () => pruef_hk_pruefe_main(pruef_hk_lies_zweig()),
+    () => pruef_hk_pruefe_pushziel(eingabe),
     () => pruef_hk_pruefe_verkettung(eingabe),
     () => pruef_hk_pruefe_selbst(pruef_hk_lies_aenderung(), pruef_hk_selbst_ordner()),
     () => pruef_hk_pruefe_alles()
@@ -58,6 +59,13 @@ function pruef_hk_verbot(grund) {
 // ---------- Regeln (testbar) ----------
 function pruef_hk_pruefe_main(zweig) {
   return zweig === 'main' ? pruef_hk_verbot('Auf main wird nicht gearbeitet – erst einen Branch claude/<thema> anlegen.') : {};
+}
+
+// Ziel des Pushs: main als Refspec (main, HEAD:main, x:refs/heads/main) und Sammel-Push (--all, --mirror, Wildcard-Refspec) sind gesperrt, egal von welchem Branch
+function pruef_hk_pruefe_pushziel(eingabe) {
+  const befehl = String((eingabe.tool_input || {}).command || '');
+  const nachMain = befehl.split(/&&|\|\||;|\n/).some(teil => /\bgit\b.*\bpush\b/.test(teil) && teil.trim().split(/\s+/).map(wort => wort.replace(/['"]/g, '')).some(wort => /^(?:\+?(?:[^:\s]*:)?(?:refs\/heads\/)?main|--all|--mirror|\S*\*\S*)$/.test(wort)));
+  return nachMain ? pruef_hk_verbot('Push nach main ist gesperrt – nur auf den eigenen Branch pushen und per PR mergen.') : {};
 }
 
 function pruef_hk_pruefe_testzuerst(eingabe, branchDateien) {
@@ -158,4 +166,4 @@ function pruef_hk_gib_aus(ergebnis) {
 }
 
 if (require.main === module) pruef_hk_starte_hook();
-module.exports = { WURZEL, pruef_hk_ist_push, pruef_hk_pruefe_verkettung, pruef_hk_pruefe_testzuerst, pruef_hk_pruefe_main, pruef_hk_pruefe_selbst, pruef_hk_merke_selbst };
+module.exports = { WURZEL, pruef_hk_ist_push, pruef_hk_pruefe_verkettung, pruef_hk_pruefe_testzuerst, pruef_hk_pruefe_main, pruef_hk_pruefe_pushziel, pruef_hk_pruefe_selbst, pruef_hk_merke_selbst };

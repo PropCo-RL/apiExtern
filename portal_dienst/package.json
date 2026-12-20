@@ -1,0 +1,7 @@
+{
+  "name": "portal-dienst",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node Portal_Dienst_Starten.mjs", "test": "node --test" }
+}

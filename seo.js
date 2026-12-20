@@ -55,7 +55,7 @@ function seoFindeSeiten(wurzel, ordner) {
   return fs.readdirSync(ordner, { withFileTypes: true }).flatMap(e => {
     const p = path.join(ordner, e.name);
     if (e.isDirectory()) return e.name.startsWith('.') || e.name === 'node_modules' ? [] : seoFindeSeiten(wurzel, p);
-    if (e.name !== 'index.html' || /http-equiv="refresh"/.test(fs.readFileSync(p, 'utf8'))) return [];
+    if (e.name !== 'index.html' || /http-equiv="refresh"|name="robots" content="noindex"/.test(fs.readFileSync(p, 'utf8'))) return []; // noindex: Kundenportal
     const rel = path.relative(wurzel, path.dirname(p)).split(path.sep).join('/');
     return [rel ? `/${rel}/` : '/'];
   });

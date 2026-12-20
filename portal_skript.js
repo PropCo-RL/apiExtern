@@ -106,6 +106,7 @@ function portalZeichne(stand) {
       return a;
     }
     const el = neu(t.art === 'titel' ? 'h3' : 'p', { className: 'p-' + t.art, textContent: t.text });
+    if (t.art === 'code-hilfe') return neu('button', { type: 'button', className: 'outline secondary p-melde-knopf p-code-hilfe', textContent: t.text, onclick: () => window.portalMeldeZugang(t.schluessel) });
     if (t.art === 'code' && navigator.clipboard) el.append(neu('button', { type: 'button', className: 'outline p-kopieren', textContent: 'Kopieren', onclick: () => navigator.clipboard.writeText(t.text) }));
     return el;
   }
@@ -126,7 +127,7 @@ function portalZeichne(stand) {
   if (!stand.buchungen.length) ziel.append(neu('article', { className: 'p-buchung', textContent: 'Zu Ihrer E-Mail finden wir gerade keine laufende oder kommende Buchung. Bitte schreiben Sie uns per WhatsApp.' }));
   stand.buchungen.forEach(b => {
     const karte = neu('article', { className: 'p-buchung' }), knoepfe = neu('div', { className: 'p-knoepfe' });
-    window.portalBuchungTeile(b).forEach(t => karte.append(teil(t)));
+    window.portalBuchungTeile(b).forEach(t => karte.append(teil({ ...t, schluessel: b.schluessel })));
     [['PROBLEM', 'Problem melden'], ['AENDERUNG', 'Änderung anfragen']].forEach(([art, text]) => knoepfe.append(neu('button', { type: 'button', textContent: text, className: 'outline p-melde-knopf', onclick: () => window.portalMelde(b.schluessel, art) })));
     karte.append(knoepfe);
     const liste = meldungen(b);
@@ -154,6 +155,12 @@ function portalMeldenStarte(DIENST, KATEGORIEN, WHATSAPP) {
     $('p-d-meldung').textContent = '';
     schritt(1);
     $('p-dialog').showModal();
+  };
+  // „Code geht nicht?“ am Zugangscode: Melden direkt bei Schritt 2 mit Art „Zugang / Code“ (spart einen Schritt vor der Tür)
+  window.portalMeldeZugang = buchung => {
+    window.portalMelde(buchung, 'PROBLEM');
+    const [wert, text] = KATEGORIEN.PROBLEM.find(k => k[0] === 'zugang');
+    waehle(wert, text);
   };
   function waehle(wert, text) {
     fall.kategorie = wert;

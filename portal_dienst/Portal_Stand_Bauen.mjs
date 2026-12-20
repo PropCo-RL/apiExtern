@@ -48,7 +48,7 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   const phase = zahlung.storniert ? 'UNBEKANNT' : portal_stand_phase(z.anreise, abreise, codeErhalten, jetzt);
   const labels = portal_stand_labels(zahlung, verlaengerungen);
   return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
-    labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link, frei: zahlung.codeFrei }, verlaengerungen,
+    labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise, z.anreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link, frei: zahlung.codeFrei }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
     checkin: zahlung.codeFrei && wohnung && PHASEN_MIT_CODE.includes(phase) && !portal_stand_nach_auszug(abreise, jetzt) ? wohnung.checkin : null };
 }
@@ -64,7 +64,7 @@ function portal_stand_nach_auszug(abreise, jetzt) {
 
 // Ein Status für den Gast (Forschung: ein Etikett + „was passiert als Nächstes“, Gastsprache statt interner Schlüssel;
 // Rot nur, wenn der Gast handeln muss). ton: handeln | warten | erfolg | neutral
-export function portal_stand_anzeige(phase, labels, zahlung, abreise) {
+export function portal_stand_anzeige(phase, labels, zahlung, abreise, anreise) {
   const a = (ton, status, naechstes) => ({ ton, status, naechstes });
   if (zahlung.storniert || phase === 'UNBEKANNT') return a('handeln', 'Bitte kurz melden', 'Wir prüfen diese Buchung. Bitte schreiben Sie uns per WhatsApp.');
   if (phase === 'ABGEREIST') return a('neutral', 'Aufenthalt beendet', 'Danke für Ihren Aufenthalt.');
@@ -73,7 +73,7 @@ export function portal_stand_anzeige(phase, labels, zahlung, abreise) {
   if (!zahlung.codeFrei) return a('warten', 'Rechnung in Arbeit', 'Ihre Rechnung wird gerade erstellt. Danach erscheint hier, wie Sie zahlen.');
   if (phase === 'ABREISE_NAHT') return a('warten', 'Abreise bald', `Abreise am ${abreise} bis 10 Uhr. Länger bleiben? Tippen Sie auf „Änderung anfragen“.`);
   if (phase === 'IM_AUFENTHALT') return a('neutral', 'Im Aufenthalt', 'Gibt es ein Problem in der Wohnung? Tippen Sie auf „Problem melden“.');
-  return a('erfolg', 'Zugangscode bereit', 'Ihr Code steht unten. Anreise ab 16 Uhr.');
+  return a('erfolg', 'Zugangscode bereit', `Ihr Code steht unten. Anreise am ${anreise} ab 16 Uhr.`);
 }
 
 // Phase je Buchung wie Threads_Nachrichten_Katalog.mjs: Abreise vorbei -> ABGEREIST; angereist (Anreise erreicht) -> Tage bis Abreise;
@@ -138,6 +138,7 @@ function portal_stand_wohnungen(d) {
       adresse: `${strasse}, ${String(z.plz || '').trim()} ${String(z.stadt || '').trim()}`.trim(),
       checkin: { code: String(z['code import'] || '').trim(), code2: String(z['code 2 import'] || '').trim(),
         hinweis: String(z['spezial instruktionen zur anreise'] || '').trim(), parken: String(z.parking || '').trim(),
+        box: String(z['box position'] || '').trim(), box2: String(z['2. box position'] || '').trim(), // „wo ist die Box?“ (echte Fälle)
         zeiten: 'Anreise am Anreisetag ab 16 Uhr, Abreise bis 10 Uhr.' }
     });
   }

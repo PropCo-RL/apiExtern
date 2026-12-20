@@ -18,6 +18,11 @@ test('Bezahlt -> Code und Adresse sichtbar', () => {
   assert.strictEqual(b.checkin.code2, 'CODE2-bsf4r');
   assert.match(b.wohnung.adresse, /Bleichstraße 35, 75173 Pforzheim/);
   assert.strictEqual(b.checkin.parken, 'Goldschmiedeschulstraße 6, 75173 Pforzheim, Germany');
+  // Zugang vor Ort (echte Fälle: „wo ist die Box?“, falsche Box): Position der Schlüsselbox aus 'd'
+  assert.strictEqual(b.checkin.box, 'Links neben dem Eingang an der Wand');
+  assert.strictEqual(b.checkin.box2, 'Rechts neben dem Eingang an der Wand');
+  // Status nennt das Anreisedatum (Forschung: „wann kommt was“ statt nur „ab 16 Uhr“)
+  assert.match(b.anzeige.naechstes, new RegExp(`Anreise am ${b.anreise.replace(/\./g, '\\.')} ab 16 Uhr`));
 });
 
 test('Beleg geprüft (Gemini ERFOLGREICH), Rechnung noch Offen -> Code sofort sichtbar', () => {

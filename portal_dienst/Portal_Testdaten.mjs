@@ -33,6 +33,7 @@ function d_zeile(kuerzel, strasse, nr, plz, stadt, etage, seite, parken) {
   const z = new Array(KOPF_D.length).fill('');
   [z[3], z[7], z[8], z[9], z[10], z[11], z[12], z[21]] = [`https://www.L8Street.com/a/${kuerzel}`, strasse, nr, plz, stadt, etage, seite, parken];
   [z[23], z[24]] = [`CODE-${kuerzel}`, `CODE2-${kuerzel}`];
+  if (kuerzel === 'bsf4r') [z[17], z[19]] = ['Links neben dem Eingang an der Wand', 'Rechts neben dem Eingang an der Wand']; // wie echte Zeilen in 'd' (Box-Position)
   return z;
 }
 

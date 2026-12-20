@@ -50,7 +50,7 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
     labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
-    checkin: zahlung.codeFrei && wohnung && phase !== 'ABGEREIST' ? wohnung.checkin : null };
+    checkin: zahlung.codeFrei && wohnung && PHASEN_MIT_CODE.includes(phase) ? wohnung.checkin : null };
 }
 
 // Ein Status für den Gast (Forschung: ein Etikett + „was passiert als Nächstes“, Gastsprache statt interner Schlüssel;
@@ -69,6 +69,9 @@ export function portal_stand_anzeige(phase, labels, zahlung, abreise) {
 
 // Phase je Buchung wie Threads_Nachrichten_Katalog.mjs: Abreise vorbei -> ABGEREIST; angereist (Anreise erreicht) -> Tage bis Abreise;
 // sonst Code gesendet/sichtbar -> CODE_ERHALTEN, sonst CODE_FEHLT; Datum unlesbar -> UNBEKANNT
+// Türcode nur vor/während des Aufenthalts und nur bei lesbaren Daten (nicht ABGEREIST/UNBEKANNT; Claude-Prüfer #88)
+const PHASEN_MIT_CODE = ['CODE_ERHALTEN', 'IM_AUFENTHALT', 'ABREISE_NAHT'];
+
 export function portal_stand_phase(anreise, abreise, codeErhalten, jetzt) {
   const heute = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate());
   const an = portal_stand_datum(anreise), ab = portal_stand_datum(abreise);

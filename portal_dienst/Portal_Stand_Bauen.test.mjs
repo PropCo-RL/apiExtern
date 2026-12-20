@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { RE, D, OUTPUT } from './Portal_Testdaten.mjs';
 import { portal_stand_baue, portal_stand_hat_email } from './Portal_Stand_Bauen.mjs';
+import { KATALOG_ORCHESTRATOR } from './Portal_Katalog.mjs';
 
 const JETZT = new Date('2026-12-20T08:00:00+01:00');
 const tabellen = { re: RE, vl: [RE[0]], d: D, output: OUTPUT, archiv: [OUTPUT[0]] };
@@ -11,7 +12,8 @@ const stand = email => portal_stand_baue(tabellen, email, JETZT);
 
 test('Bezahlt -> Code und Adresse sichtbar', () => {
   const [b] = stand('kunde1@beispiel.de').buchungen;
-  assert.strictEqual(b.zahlung.art, 'BEZAHLT');
+  assert.deepStrictEqual(b.labels, { rechnung: 'BEZAHLT' });
+  assert.strictEqual(b.phase, 'CODE_ERHALTEN', 'Anreise in der Zukunft, Code sichtbar');
   assert.strictEqual(b.checkin.code, 'CODE-bsf4r');
   assert.strictEqual(b.checkin.code2, 'CODE2-bsf4r');
   assert.match(b.wohnung.adresse, /Bleichstraße 35, 75173 Pforzheim/);
@@ -20,7 +22,8 @@ test('Bezahlt -> Code und Adresse sichtbar', () => {
 
 test('Beleg geprüft (Gemini ERFOLGREICH), Rechnung noch Offen -> Code sofort sichtbar', () => {
   const [b] = stand('kunde2@beispiel.de').buchungen;
-  assert.strictEqual(b.zahlung.art, 'BELEG_GEPRUEFT');
+  assert.deepStrictEqual(b.labels, { rechnung: 'BELEG_DA' });
+  assert.strictEqual(b.zahlung.beleg, 'GEPRUEFT');
   assert.strictEqual(b.checkin.code, 'CODE-besigheim0');
 });
 
@@ -28,15 +31,17 @@ test('Offen ohne Beleg -> kein Code, Rechnungslink', () => {
   const s = stand('kunde3@beispiel.de');
   assert.strictEqual(s.buchungen.length, 1, 'alter Aufenthalt (Abreise > 7 Tage vorbei) wird ausgeblendet');
   const [b] = s.buchungen;
-  assert.strictEqual(b.zahlung.art, 'OFFEN');
-  assert.strictEqual(b.zahlung.rechnung, 'https://drive.google.com/uc?export=download&id=RE3');
+  assert.deepStrictEqual(b.labels, { rechnung: 'GESENDET' });
+  assert.strictEqual(b.phase, 'CODE_FEHLT');
+  assert.strictEqual(b.zahlung.link, 'https://drive.google.com/uc?export=download&id=RE3');
   assert.strictEqual(b.checkin, null);
   assert.strictEqual(b.lodgify, '24929989');
 });
 
 test('Beleg abgelehnt -> Hinweis, kein Code', () => {
   const [b] = stand('kunde5b@beispiel.eu').buchungen;
-  assert.strictEqual(b.zahlung.art, 'BELEG_ABGELEHNT');
+  assert.deepStrictEqual(b.labels, { rechnung: 'GESENDET' }, 'abgelehnter Beleg: Rechnung bleibt GESENDET (kein eigener Status im Katalog)');
+  assert.strictEqual(b.zahlung.beleg, 'ABGELEHNT');
   assert.strictEqual(b.checkin, null);
 });
 
@@ -47,7 +52,7 @@ test('Kürzel mit Großbuchstaben findet die Wohnung trotzdem', () => {
 
 test('Multi-Rechnung ohne Lodgify-Nummer: Status aus RE', () => {
   const [b] = stand('kunde6@beispiel.de').buchungen;
-  assert.strictEqual(b.zahlung.art, 'OFFEN');
+  assert.deepStrictEqual(b.labels, { rechnung: 'GESENDET' });
   assert.strictEqual(b.lodgify, '');
 });
 
@@ -61,7 +66,8 @@ test('Unbekannte oder Teil-Adresse findet nichts (keine Teiltreffer)', () => {
 test('Storniert -> kein Code, auch wenn ein Beleg geprüft wäre', () => {
   const t = { ...tabellen, re: [RE[0], [...RE[4]].map((w, i) => (i === 8 ? 'kunde7@beispiel.de' : w))], output: [OUTPUT[0], [...OUTPUT[1]].map((w, i) => (i === 6 ? '24579810' : i === 18 ? 'ERFOLGREICH' : w))] };
   const [b] = portal_stand_baue(t, 'kunde7@beispiel.de', JETZT).buchungen;
-  assert.strictEqual(b.zahlung.art, 'STORNIERT');
+  assert.strictEqual(b.phase, 'UNBEKANNT', 'RE storniert, Zeitraum nicht vorbei: wie Orchestrator nicht raten');
+  assert.deepStrictEqual(b.labels, {});
   assert.strictEqual(b.checkin, null);
 });
 
@@ -71,5 +77,33 @@ test('Verlängerung verlängert die Abreise der Buchung', () => {
   const [b] = portal_stand_baue({ ...tabellen, vl: [kopfVl, vl] }, 'kunde3@beispiel.de', JETZT).buchungen;
   assert.strictEqual(b.abreise, '28.02.2027');
   assert.strictEqual(b.verlaengerungen.length, 1);
-  assert.strictEqual(b.verlaengerungen[0].zahlung.art, 'OFFEN');
+  assert.strictEqual(b.labels.verlaengerung, 'EINGETRAGEN');
+  assert.strictEqual(b.verlaengerungen[0].labels.rechnung, 'GESENDET');
+});
+
+test('Phase und Label-Status nur aus dem Katalog des Threads-Orchestrators (1:1, AppScripts_Write Threads_Nachrichten_Katalog.mjs)', () => {
+  for (const email of ['kunde1@beispiel.de', 'kunde2@beispiel.de', 'kunde3@beispiel.de', 'kunde4@beispiel.lt', 'kunde5b@beispiel.eu', 'kunde6@beispiel.de']) {
+    for (const b of stand(email).buchungen) {
+      assert.ok(KATALOG_ORCHESTRATOR.phasen.includes(b.phase), `${email}: Phase ${b.phase}`);
+      Object.entries(b.labels).forEach(([label, wert]) => assert.ok((KATALOG_ORCHESTRATOR.labels[label] || []).includes(wert), `${email}: ${label}:${wert}`));
+    }
+  }
+});
+
+test('Phase nach Datum: im Aufenthalt, Abreise naht, abgereist', () => {
+  const am = d => portal_stand_baue(tabellen, 'kunde3@beispiel.de', new Date(d)).buchungen[0];
+  assert.strictEqual(am('2027-01-05T09:00:00+01:00').phase, 'IM_AUFENTHALT');
+  assert.strictEqual(am('2027-01-28T09:00:00+01:00').phase, 'ABREISE_NAHT');
+  assert.strictEqual(am('2027-02-03T09:00:00+01:00').phase, 'ABGEREIST');
+});
+
+test('Anzeige je Buchung (UX-Forschung): ein Status in Gastsprache + was als Nächstes passiert; Rot nur, wenn der Gast handeln muss', () => {
+  const a = email => stand(email).buchungen[0].anzeige;
+  assert.deepStrictEqual([a('kunde3@beispiel.de').ton, a('kunde3@beispiel.de').status], ['handeln', 'Rechnung offen']);
+  assert.match(a('kunde3@beispiel.de').naechstes, /Zugangscode/);
+  assert.deepStrictEqual([a('kunde2@beispiel.de').ton, a('kunde2@beispiel.de').status], ['erfolg', 'Zugangscode bereit']);
+  const imAufenthalt = portal_stand_baue(tabellen, 'kunde2@beispiel.de', new Date('2027-01-10T09:00:00+01:00')).buchungen[0].anzeige;
+  assert.deepStrictEqual([imAufenthalt.ton, imAufenthalt.status], ['neutral', 'Im Aufenthalt']);
+  const abreise = portal_stand_baue(tabellen, 'kunde2@beispiel.de', new Date('2027-01-18T09:00:00+01:00')).buchungen[0].anzeige;
+  assert.match(abreise.naechstes, /20\.01\.2027 bis 10 Uhr/);
 });

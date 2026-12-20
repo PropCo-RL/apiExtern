@@ -13,10 +13,10 @@ import { portal_stand_baue, portal_stand_als_objekte, portal_stand_hat_email } f
 import { daten_lies_tabellen } from './Portal_Daten_Lesen.mjs';
 import { mail_sende_anmeldung } from './Portal_Anmeldung_Mail.mjs';
 import { zugang_lies_konto } from './Portal_Google_Zugang.mjs';
-import { meldung_pruefe, meldung_erlaubt, meldung_schreibe_bigquery } from './Portal_Meldung_Speichern.mjs';
-import { meldung_uebertrage } from './Portal_Meldung_Threads.mjs';
+import { meldung_pruefe, meldung_erlaubt, meldung_schreibe_bigquery, meldung_fuer_gast } from './Portal_Meldung_Speichern.mjs';
+import { meldung_uebertrage, meldung_lies_bigquery } from './Portal_Meldung_Threads.mjs';
 
-export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 4096, threadsTaktMs: 90000, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
+export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 4096, threadsTaktMs: 90000, meldungenTage: 60, meldungenMerkerMs: 60000, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
 
 // ---------- Orchestrator ----------
 export async function dienst_bearbeite(anfrage, u) {
@@ -71,7 +71,8 @@ async function dienst_stand(kopf, u) {
   if (!email) return { status: 401 };
   const tabellen = await u.tabellen();
   const stand = portal_stand_baue(tabellen, email, jetzt);
-  return { status: 200, daten: { ...stand, gelesen: tabellen.gelesen || stand.stand, sitzung: anmeldung.anmeldung_baue_sitzung(email, u.schluessel, jetzt.getTime()) } };
+  const meldungen = meldung_fuer_gast(await dienst_lies_meldungen(u), email);
+  return { status: 200, daten: { ...stand, meldungen, gelesen: tabellen.gelesen || stand.stand, sitzung: anmeldung.anmeldung_baue_sitzung(email, u.schluessel, jetzt.getTime()) } };
 }
 
 function dienst_lies_sitzung(kopf, u) {
@@ -87,8 +88,24 @@ async function dienst_melden(kopf, daten, u) {
   if (ergebnis.fehler) return { status: 400, daten: { fehler: ergebnis.fehler } };
   if (!meldung_erlaubt(u.meldungZeiten, email, jetzt.getTime())) return { status: 429, daten: { fehler: 'Heute schon viele Meldungen – bitte per WhatsApp schreiben.' } };
   await u.speichereMeldung(ergebnis.meldung);
+  if (!u.neueMeldungen.some(m => m.meldung_id === ergebnis.meldung.meldung_id)) u.neueMeldungen.push(ergebnis.meldung); // sofort sichtbar, auch vor BigQuery
   u.meldungZeiten.push({ email, zeit: jetzt.getTime() });
   return { status: 200, daten: { nummer: ergebnis.meldung.meldung_id } };
+}
+
+// Meldungen aus BigQuery (≤ 60 s alt) plus die in diesem Dienst eben gespeicherten; Ausfall -> nur die eigenen, Stand bleibt sichtbar
+async function dienst_lies_meldungen(u) {
+  const jetztMs = u.jetzt().getTime();
+  if (!u.meldungMerker || jetztMs - u.meldungMerker.zeit > DIENST_KONFIG.meldungenMerkerMs) {
+    try {
+      u.meldungMerker = { zeit: jetztMs, liste: await u.lieseMeldungen(DIENST_KONFIG.meldungenTage) };
+    } catch (fehler) {
+      console.error(`Portal: Meldungen nicht lesbar: ${String(fehler.message || fehler).slice(0, 200)}`);
+      u.meldungMerker = { zeit: jetztMs, liste: [] };
+    }
+  }
+  const bekannt = new Set(u.meldungMerker.liste.map(m => m.meldung_id));
+  return u.meldungMerker.liste.concat(u.neueMeldungen.filter(m => !bekannt.has(m.meldung_id)));
 }
 
 function dienst_lies_json(text) {
@@ -111,7 +128,7 @@ function dienst_antworte(antwort, ergebnis) {
 export function dienst_starte(port = Number(process.env.PORT || 8080)) {
   const u = { jetzt: () => new Date(), schluessel: anmeldung.anmeldung_leite_schluessel_ab(zugang_lies_konto().private_key), tabellen: () => daten_lies_tabellen(),
     sendeMail: mail_sende_anmeldung, verbraucht: new Set(), versuche: new Map(), mailZeiten: [],
-    speichereMeldung: meldung_schreibe_bigquery, meldungZeiten: [] };
+    speichereMeldung: meldung_schreibe_bigquery, meldungZeiten: [], lieseMeldungen: meldung_lies_bigquery, neueMeldungen: [] };
   setInterval(() => meldung_uebertrage().catch(fehler => console.error(`Portal -> Threads: ${String(fehler.message || fehler).slice(0, 200)}`)), DIENST_KONFIG.threadsTaktMs);
   http.createServer((anfrage, antwort) => {
     let text = '';

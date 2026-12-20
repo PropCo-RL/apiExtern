@@ -7,14 +7,15 @@
 // =================================================================
 export const STAND_KONFIG = { ausblendenNachTagen: 7 };
 
+// Zusatz zum Label rechnung (Beleg-Prüfung aus 07.2 „Gemini Status“) – nur Anzeige/Code-Freigabe, kein eigener Status im Katalog
 export const ZAHLUNG_TEXTE = {
   BEZAHLT: 'Bezahlt – vielen Dank.',
-  BELEG_GEPRUEFT: 'Zahlungsbeleg geprüft – vielen Dank.',
-  BELEG_IN_PRUEFUNG: 'Zahlungsbeleg erhalten – wird gerade geprüft.',
-  BELEG_ABGELEHNT: 'Ihr Beleg konnte nicht bestätigt werden. Bitte senden Sie den vollständigen Überweisungsbeleg (mit Betrag und Empfänger).',
-  OFFEN: 'Rechnung offen.',
-  STORNIERT: 'Diese Buchung ist storniert.',
-  IN_BEARBEITUNG: 'Ihre Rechnung wird gerade erstellt.'
+  GEPRUEFT: 'Zahlungsbeleg geprüft – vielen Dank.',
+  IN_PRUEFUNG: 'Zahlungsbeleg erhalten – wird gerade geprüft.',
+  ABGELEHNT: 'Ihr Beleg konnte nicht bestätigt werden. Bitte senden Sie den vollständigen Überweisungsbeleg (mit Betrag und Empfänger).',
+  GESENDET: 'Rechnung offen.',
+  STORNIERT: 'Diese Rechnung ist storniert – bitte kurz per WhatsApp melden.',
+  OHNE: 'Ihre Rechnung wird gerade erstellt.'
 };
 
 // ---------- Orchestrator ----------
@@ -25,44 +26,81 @@ export function portal_stand_baue(tabellen, email, jetzt) {
   const belege = portal_stand_belege(tabellen.output, tabellen.archiv);
   const wohnungen = portal_stand_wohnungen(tabellen.d);
   const grenze = new Date(jetzt.getTime() - STAND_KONFIG.ausblendenNachTagen * 86400000);
-  const buchungen = re.map(z => portal_stand_buchung(z, vl, belege, wohnungen))
+  const buchungen = re.map(z => portal_stand_buchung(z, vl, belege, wohnungen, jetzt))
     .filter(b => (portal_stand_datum(b.abreise) || jetzt) >= grenze)
     .sort((a, b) => (portal_stand_datum(a.anreise) || 0) - (portal_stand_datum(b.anreise) || 0));
   return { email: adresse, stand: jetzt.toISOString(), buchungen };
 }
 
-function portal_stand_buchung(z, vl, belege, wohnungen) {
+function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   const lodgify = /^\d+$/.test(String(z.lodgify || '').trim()) ? String(z.lodgify).trim() : '';
-  const zahlung = portal_stand_zahlung(z, lodgify ? belege.get(lodgify) : null);
+  const beleg = lodgify ? belege.get(lodgify) : null;
+  const zahlung = portal_stand_zahlung(z, beleg);
   const wohnung = wohnungen.get(String(z.apartment || '').trim().toLowerCase()) || null;
-  const verlaengerungen = lodgify ? vl.filter(v => String(v.lodgify || '').trim() === lodgify).map(v => ({
-    anreise: v.anreise, abreise: v['abreise (neu)'], zahlung: portal_stand_zahlung(v, null) })) : [];
+  const verlaengerungen = lodgify ? vl.filter(v => String(v.lodgify || '').trim() === lodgify).map(v => {
+    const vz = portal_stand_zahlung(v, null);
+    return { anreise: v.anreise, abreise: v['abreise (neu)'], zahlung: vz, labels: vz.rechnung ? { rechnung: vz.rechnung } : {} };
+  }) : [];
   const abreise = verlaengerungen.map(v => v.abreise).concat(z.abreise)
     .reduce((a, b) => ((portal_stand_datum(b) || 0) > (portal_stand_datum(a) || 0) ? b : a), z.abreise);
-  const frei = zahlung.art === 'BEZAHLT' || zahlung.art === 'BELEG_GEPRUEFT';
   const kuerzel = String(z.apartment || '').trim();
-  return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', zahlung, verlaengerungen,
+  const codeErhalten = zahlung.codeFrei || Boolean(String((beleg || {}).codeGesendet || '').trim());
+  const phase = zahlung.storniert ? 'UNBEKANNT' : portal_stand_phase(z.anreise, abreise, codeErhalten, jetzt);
+  const labels = portal_stand_labels(zahlung, verlaengerungen);
+  return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
+    labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
-    checkin: frei && wohnung ? wohnung.checkin : null };
+    checkin: zahlung.codeFrei && wohnung ? wohnung.checkin : null };
+}
+
+// Ein Status für den Gast (Forschung: ein Etikett + „was passiert als Nächstes“, Gastsprache statt interner Schlüssel;
+// Rot nur, wenn der Gast handeln muss). ton: handeln | warten | erfolg | neutral
+export function portal_stand_anzeige(phase, labels, zahlung, abreise) {
+  const a = (ton, status, naechstes) => ({ ton, status, naechstes });
+  if (zahlung.storniert || phase === 'UNBEKANNT') return a('handeln', 'Bitte kurz melden', 'Wir prüfen diese Buchung. Bitte schreiben Sie uns per WhatsApp.');
+  if (phase === 'ABGEREIST') return a('neutral', 'Aufenthalt beendet', 'Danke für Ihren Aufenthalt.');
+  if (!zahlung.codeFrei && labels.rechnung === 'BELEG_DA') return a('warten', 'Zahlungsbeleg erhalten', 'Wir prüfen Ihren Beleg. Danach erscheint hier Ihr Zugangscode.');
+  if (!zahlung.codeFrei && labels.rechnung === 'GESENDET') return a('handeln', 'Rechnung offen', `${zahlung.beleg === 'ABGELEHNT' ? zahlung.text + ' ' : ''}Sobald die Zahlung da ist oder Ihr Beleg geprüft ist, erscheint hier Ihr Zugangscode.`);
+  if (!zahlung.codeFrei) return a('warten', 'Rechnung in Arbeit', 'Ihre Rechnung wird gerade erstellt. Danach erscheint hier, wie Sie zahlen.');
+  if (phase === 'ABREISE_NAHT') return a('warten', 'Abreise bald', `Abreise am ${abreise} bis 10 Uhr. Länger bleiben? Tippen Sie auf „Änderung anfragen“.`);
+  if (phase === 'IM_AUFENTHALT') return a('neutral', 'Im Aufenthalt', 'Gibt es ein Problem in der Wohnung? Tippen Sie auf „Problem melden“.');
+  return a('erfolg', 'Zugangscode bereit', 'Ihr Code steht unten. Anreise ab 16 Uhr.');
+}
+
+// Phase je Buchung wie Threads_Nachrichten_Katalog.mjs: Abreise vorbei -> ABGEREIST; angereist (Anreise erreicht) -> Tage bis Abreise;
+// sonst Code gesendet/sichtbar -> CODE_ERHALTEN, sonst CODE_FEHLT; Datum unlesbar -> UNBEKANNT
+export function portal_stand_phase(anreise, abreise, codeErhalten, jetzt) {
+  const heute = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate());
+  const an = portal_stand_datum(anreise), ab = portal_stand_datum(abreise);
+  if (!an || !ab) return 'UNBEKANNT';
+  const tageBisAbreise = Math.round((ab - heute) / 86400000);
+  if (tageBisAbreise < 0) return 'ABGEREIST';
+  if (an <= heute) return tageBisAbreise <= 3 ? 'ABREISE_NAHT' : 'IM_AUFENTHALT';
+  return codeErhalten ? 'CODE_ERHALTEN' : 'CODE_FEHLT';
+}
+
+// Labels nur aus Daten, die sicher vorliegen (wie LABELS im Katalog); Storno der Rechnung -> keine Labels (nicht raten)
+function portal_stand_labels(zahlung, verlaengerungen) {
+  if (zahlung.storniert) return {};
+  const labels = {};
+  if (zahlung.rechnung) labels.rechnung = zahlung.rechnung;
+  if (verlaengerungen.some(v => portal_stand_datum(v.abreise))) labels.verlaengerung = 'EINGETRAGEN';
+  return labels;
 }
 
 // ---------- Zahlung ----------
+// RE/07.2 -> Label rechnung (GESENDET | BELEG_DA | BEZAHLT, wie Katalog) + Beleg-Prüfung + Code-Freigabe (07.2 7_Gmail_Senden.js:72)
 export function portal_stand_zahlung(z, beleg) {
-  const status = String(z['re status'] || '').trim().toLowerCase();
+  const re = String(z['re status'] || '').trim().toLowerCase(), aus = String((beleg || {}).status || '').trim().toLowerCase();
   const gemini = String((beleg || {}).gemini || '').trim().toUpperCase();
-  const art = portal_stand_zahlungsart(status, String((beleg || {}).status || '').trim().toLowerCase(), gemini, Boolean((beleg || {}).beleg));
+  const pruefung = gemini === 'ERFOLGREICH' ? 'GEPRUEFT' : gemini.startsWith('ABGELEHNT') ? 'ABGELEHNT' : (gemini === 'IN_PRUEFUNG' || (beleg || {}).beleg) ? 'IN_PRUEFUNG' : '';
+  const storniert = re === 'storniert' || aus === 'storniert';
+  const bezahlt = !storniert && (re === 'bezahlt' || aus === 'bezahlt');
+  const rechnung = storniert ? '' : bezahlt ? 'BEZAHLT' : (pruefung && pruefung !== 'ABGELEHNT') ? 'BELEG_DA' : (re === 'offen' || aus === 'offen') ? 'GESENDET' : '';
+  const anzeige = storniert ? 'STORNIERT' : bezahlt ? 'BEZAHLT' : pruefung || rechnung || 'OHNE';
   const link = String(z['google drive re link'] || '').trim();
-  return { art, text: ZAHLUNG_TEXTE[art], rechnung: art === 'OFFEN' && /^https:\/\//.test(link) ? link : '' };
-}
-
-function portal_stand_zahlungsart(status, ausgabeStatus, gemini, hatBeleg) {
-  if (status === 'storniert' || ausgabeStatus === 'storniert') return 'STORNIERT';
-  if (status === 'bezahlt' || ausgabeStatus === 'bezahlt') return 'BEZAHLT';
-  if (gemini === 'ERFOLGREICH') return 'BELEG_GEPRUEFT';
-  if (gemini.startsWith('ABGELEHNT')) return 'BELEG_ABGELEHNT';
-  if (gemini === 'IN_PRUEFUNG' || hatBeleg) return 'BELEG_IN_PRUEFUNG';
-  if (status === 'offen') return 'OFFEN';
-  return 'IN_BEARBEITUNG';
+  return { rechnung, beleg: pruefung, storniert, codeFrei: bezahlt || (!storniert && pruefung === 'GEPRUEFT'), text: ZAHLUNG_TEXTE[anzeige],
+    link: !bezahlt && !storniert && /^https:\/\//.test(link) ? link : '' };
 }
 
 // Lodgify-Nummer -> { status, beleg, gemini }; 'output' (aktuell) gewinnt vor 'archive'
@@ -71,7 +109,7 @@ function portal_stand_belege(output, archiv) {
   for (const z of portal_stand_als_objekte(archiv).concat(portal_stand_als_objekte(output))) {
     const nummer = String(z['buchung nummer'] || '').trim();
     if (!/^\d+$/.test(nummer)) continue;
-    belege.set(nummer, { status: z['rechnung status'], beleg: String(z['drive zahlungsbeleg'] || '').trim(), gemini: z['gemini status'] });
+    belege.set(nummer, { status: z['rechnung status'], beleg: String(z['drive zahlungsbeleg'] || '').trim(), gemini: z['gemini status'], codeGesendet: z['code gesendet (gmail)'] });
   }
   return belege;
 }

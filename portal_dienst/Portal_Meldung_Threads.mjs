@@ -61,14 +61,14 @@ async function meldung_google(url, optionen = {}) {
   return daten;
 }
 
-export async function meldung_lies_bigquery() {
+export async function meldung_lies_bigquery(tage = THREADS_KONFIG.tage) {
   const k = MELDUNG_KONFIG;
-  const sql = `SELECT meldung_id, FORMAT_TIMESTAMP('%FT%TZ', eingang), email, firma, buchung, wohnung, abreise, art, kategorie, text
-    FROM \`${k.projekt}.${k.datensatz}.${k.tabelle}\` WHERE eingang >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${THREADS_KONFIG.tage} DAY) ORDER BY eingang`;
+  const sql = `SELECT meldung_id, FORMAT_TIMESTAMP('%FT%TZ', eingang), email, firma, buchung, wohnung, anreise, abreise, art, kategorie, text
+    FROM \`${k.projekt}.${k.datensatz}.${k.tabelle}\` WHERE eingang >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${Number(tage) || THREADS_KONFIG.tage} DAY) ORDER BY eingang`;
   const daten = await meldung_google(`https://bigquery.googleapis.com/bigquery/v2/projects/${k.projekt}/queries`, { method: 'POST', scope: k.scope,
     body: JSON.stringify({ query: sql, useLegacySql: false, location: 'EU', timeoutMs: 30000, maxResults: 5000 }) });
   if (!daten.jobComplete || daten.pageToken) throw new Error('BigQuery portal_meldungen unvollständig – nächster Lauf versucht es erneut.');
-  const namen = ['meldung_id', 'eingang', 'email', 'firma', 'buchung', 'wohnung', 'abreise', 'art', 'kategorie', 'text'];
+  const namen = ['meldung_id', 'eingang', 'email', 'firma', 'buchung', 'wohnung', 'anreise', 'abreise', 'art', 'kategorie', 'text'];
   return (daten.rows || []).map(r => Object.fromEntries(namen.map((n, i) => [n, r.f[i].v || ''])));
 }
 

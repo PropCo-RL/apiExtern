@@ -696,9 +696,9 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   if (!/<meta name="robots" content="noindex">/.test(html)) liste.push('Portal: noindex fehlt.');
   const kopf = html.split('<body')[0];
   if (!/history\.replaceState/.test(kopf)) liste.push('Portal: Marke aus der Mail wird nicht sofort (im Kopf) aus der Adresse entfernt.');
-  ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
+  ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'internet', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'Code erneut senden', 'Andere E-Mail-Adresse', 'p-kacheln', 'Kopieren', 'Ihre Meldungen', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
   if (/innerHTML/.test((html.match(/<script id="portal-skript">[\s\S]*?<\/script>/) || [''])[0])) liste.push('Portal: Kundendaten nicht per innerHTML einsetzen.');
-  if (!/Zugang per E-Mail/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
+  if (!/Code per E-Mail senden/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
   const sitemap = fs.existsSync(path.join(ziel, 'sitemap.xml')) ? fs.readFileSync(path.join(ziel, 'sitemap.xml'), 'utf8') : '';
   if (sitemap.includes('/portal/')) liste.push('Portal steht in der Sitemap.');
   if (/href="\/portal\/"/.test(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'))) liste.push('Portal ist schon auf der Startseite verlinkt (erst nach OK des Inhabers).');
@@ -717,18 +717,26 @@ export function web_alltag_pruefe_portal_design(html, liste = fehler) {
 
 export function web_alltag_pruefe_portal_anzeige(liste = fehler) {
   const { portalBuchungTeile } = createRequire(import.meta.url)(path.join(WURZEL, 'portal_seite.js'));
-  const frei = portalBuchungTeile({ kuerzel: 'besigheim0', anreise: '06.01.2027', abreise: '20.01.2027', lodgify: '24671550',
-    zahlung: { art: 'BELEG_GEPRUEFT', text: 'Zahlungsbeleg geprüft – vielen Dank.', rechnung: '' },
+  const frei = portalBuchungTeile({ schluessel: '24671550', kuerzel: 'besigheim0', anreise: '06.01.2027', abreise: '20.01.2027', lodgify: '24671550', phase: 'CODE_ERHALTEN',
+    labels: { rechnung: 'BELEG_DA' }, anzeige: { ton: 'erfolg', status: 'Zugangscode bereit', naechstes: 'Ihr Code steht unten. Anreise ab 16 Uhr.' },
+    zahlung: { text: 'Zahlungsbeleg geprüft – vielen Dank.', beleg: 'GEPRUEFT', link: '' },
     wohnung: { adresse: 'Friedrichstraße 9, 74354 Besigheim', etage: 'EG, Mitte' },
     checkin: { code: 'CODE-besigheim0', code2: 'CODE2-besigheim0', hinweis: '', parken: 'Own parking on the property.', zeiten: 'Anreise am Anreisetag ab 16 Uhr, Abreise bis 10 Uhr.' },
-    verlaengerungen: [] }).map(t => t.text).join(' | ');
-  ['Friedrichstraße 9, 74354 Besigheim', '06.01.2027 – 20.01.2027', 'Zahlungsbeleg geprüft', 'CODE-besigheim0', 'CODE2-besigheim0', 'ab 16 Uhr', 'Own parking'].forEach(t => {
-    if (!frei.includes(t)) liste.push(`Portal-Anzeige (Beleg geprüft): „${t}“ fehlt.`);
+    verlaengerungen: [] });
+  const text = frei.map(t => t.text).join(' | ');
+  ['Friedrichstraße 9, 74354 Besigheim', '06.01.2027', '20.01.2027', 'Zugangscode bereit', 'CODE-besigheim0', 'CODE2-besigheim0', 'ab 16 Uhr', 'Own parking'].forEach(t => {
+    if (!text.includes(t)) liste.push(`Portal-Anzeige (Code bereit): „${t}“ fehlt.`);
   });
-  const offen = portalBuchungTeile({ kuerzel: 'cs0', anreise: '21.12.2026', abreise: '30.01.2027', lodgify: '24929989',
-    zahlung: { art: 'OFFEN', text: 'Rechnung offen.', rechnung: 'https://drive.google.com/uc?export=download&id=RE3' }, wohnung: { adresse: 'Calwer Straße 112, 75175 Pforzheim', etage: '' },
+  // Forschung (NN/g Status-Tracker, GOV.UK): Status + „was als Nächstes“ ganz oben, dann Handlung, dann Code, dann Adresse
+  const reihe = frei.map(t => t.art);
+  if (reihe.indexOf('status') !== 1 || reihe.indexOf('naechstes') !== 2) liste.push('Portal-Anzeige: Status und „was als Nächstes“ stehen nicht direkt unter der Adresse.');
+  if (reihe.indexOf('code') > reihe.indexOf('adresse-link')) liste.push('Portal-Anzeige: Code muss vor Adresse/Route stehen.');
+  if (frei.find(t => t.art === 'status').ton !== 'erfolg') liste.push('Portal-Anzeige: Ton des Status fehlt (Farbe + Text).');
+  const offen = portalBuchungTeile({ schluessel: '24929989', kuerzel: 'cs0', anreise: '21.12.2026', abreise: '30.01.2027', lodgify: '24929989', phase: 'CODE_FEHLT',
+    labels: { rechnung: 'GESENDET' }, anzeige: { ton: 'handeln', status: 'Rechnung offen', naechstes: 'Sobald die Zahlung da ist oder Ihr Beleg geprüft ist, erscheint hier Ihr Zugangscode.' },
+    zahlung: { text: 'Rechnung offen.', beleg: '', link: 'https://drive.google.com/uc?export=download&id=RE3' }, wohnung: { adresse: 'Calwer Straße 112, 75175 Pforzheim', etage: '' },
     checkin: null, verlaengerungen: [] });
-  if (!offen.some(t => t.link === 'https://drive.google.com/uc?export=download&id=RE3')) liste.push('Portal-Anzeige (offen): Link zur Rechnung fehlt.');
-  if (!offen.some(t => /Zugangscode erscheint hier/.test(t.text))) liste.push('Portal-Anzeige (offen): Hinweis, wann der Code kommt, fehlt.');
+  if (!offen.some(t => t.link === 'https://drive.google.com/uc?export=download&id=RE3' && t.art === 'aktion')) liste.push('Portal-Anzeige (offen): Rechnung als Handlung (Knopf) fehlt.');
+  if (!offen.some(t => t.art === 'code-wartet' && /nach Zahlungseingang/.test(t.text))) liste.push('Portal-Anzeige (offen): Platzhalter „Code nach Zahlungseingang“ fehlt.');
   if (offen.some(t => /CODE/.test(t.text))) liste.push('Portal-Anzeige (offen): Code sichtbar, obwohl nicht freigegeben.');
 }

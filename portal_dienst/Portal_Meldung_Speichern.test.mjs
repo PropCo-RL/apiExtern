@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { RE, D, OUTPUT } from './Portal_Testdaten.mjs';
 import { portal_stand_baue } from './Portal_Stand_Bauen.mjs';
-import { meldung_pruefe, meldung_baue_id, MELDUNG_KATEGORIEN } from './Portal_Meldung_Speichern.mjs';
+import { meldung_pruefe, meldung_baue_id, meldung_fuer_gast, MELDUNG_KATEGORIEN } from './Portal_Meldung_Speichern.mjs';
 import { meldung_baue_threads_zeilen } from './Portal_Meldung_Threads.mjs';
 
 const JETZT = new Date('2026-12-20T08:00:00+01:00');
@@ -64,4 +64,33 @@ test('Threads-Zeile: Kanal Portal, Absender = Gast, Nachricht-ID in L, nie doppe
   assert.strictEqual(zeile[11], 'portal:' + m.meldung_id);
   assert.strictEqual(meldung_baue_threads_zeilen([m, m], [], JETZT).length, 1);
   assert.strictEqual(meldung_baue_threads_zeilen([m], [['portal:' + m.meldung_id]], JETZT).length, 0);
+});
+
+test('Jede Kategorie führt zu einem Haken und Label-Status des Orchestrators (1:1)', async () => {
+  const { KATALOG_ORCHESTRATOR } = await import('./Portal_Katalog.mjs');
+  Object.entries(MELDUNG_KATEGORIEN).forEach(([name, k]) => {
+    assert.ok(KATALOG_ORCHESTRATOR.haken.includes(k.haken), `${name}: Haken ${k.haken}`);
+    if (k.label) assert.ok(KATALOG_ORCHESTRATOR.labels[k.label[0]].includes(k.label[1]), `${name}: ${k.label.join(':')}`);
+  });
+  assert.deepStrictEqual(MELDUNG_KATEGORIEN.heizung_wasser.label, ['hausmeister_fall', 'GEMELDET']);
+  assert.deepStrictEqual(MELDUNG_KATEGORIEN.zugang.label, ['zugang_problem', 'OFFEN']);
+  assert.strictEqual(MELDUNG_KATEGORIEN.internet.haken, 'wlan', 'WLAN ist im Katalog ein eigener Haken, kein Mangel');
+});
+
+test('Meldungen eines Gastes erscheinen dauerhaft an seiner Buchung (mit Label-Status)', () => {
+  const m = meldung_pruefe({ buchung: '24583061', kategorie: 'zugang', text: 'Code geht nicht', anfrageId: 'a1b2c3e9' }, stand('kunde1@beispiel.de'), SCHLUESSEL, JETZT).meldung;
+  const [sicht] = meldung_fuer_gast([m, { ...m, email: 'andere@beispiel.de', meldung_id: 'P-ANDERE00' }], 'kunde1@beispiel.de');
+  assert.strictEqual(sicht.nummer, m.meldung_id);
+  assert.strictEqual(sicht.schluessel, '24583061');
+  assert.deepStrictEqual(sicht.label, ['zugang_problem', 'OFFEN']);
+  assert.strictEqual(sicht.statusText, 'Gemeldet');
+  assert.strictEqual(meldung_fuer_gast([m], 'kunde2@beispiel.de').length, 0);
+});
+
+test('Seite bietet genau die Kategorien an, die der Dienst annimmt', async () => {
+  const { createRequire } = await import('node:module');
+  const { PORTAL_KATEGORIEN } = createRequire(import.meta.url)('../portal_seite.js');
+  const seite = Object.values(PORTAL_KATEGORIEN).flat().map(k => k[0]).sort();
+  assert.deepStrictEqual(seite, Object.keys(MELDUNG_KATEGORIEN).sort());
+  PORTAL_KATEGORIEN.AENDERUNG.forEach(([k]) => assert.strictEqual(MELDUNG_KATEGORIEN[k].art, 'AENDERUNG'));
 });

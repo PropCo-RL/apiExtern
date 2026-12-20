@@ -10,7 +10,8 @@ function umgebung() {
   const mails = [];
   return { mails, jetzt: () => new Date('2026-12-20T08:00:00+01:00'), schluessel: anmeldung_leite_schluessel_ab('TEST'),
     tabellen: async () => ({ re: RE, vl: [RE[0]], d: D, output: OUTPUT, archiv: [OUTPUT[0]], hinweise: [] }),
-    sendeMail: async (email, marke, code) => mails.push({ email, marke, code }), verbraucht: new Set(), versuche: new Map(), mailZeiten: [] };
+    sendeMail: async (email, marke, code) => mails.push({ email, marke, code }), verbraucht: new Set(), versuche: new Map(), mailZeiten: [],
+    meldungZeiten: [], neueMeldungen: [], speichereMeldung: async () => {}, lieseMeldungen: async () => [] };
 }
 const post = (u, pfad, daten) => dienst_bearbeite({ methode: 'POST', pfad, kopf: HERKUNFT, text: JSON.stringify(daten) }, u);
 
@@ -57,7 +58,6 @@ test('Angemeldeter Gast meldet „Heizung“ per Knopf -> gespeichert, Nummer zu
   const u = umgebung();
   const gespeichert = [];
   u.speichereMeldung = async m => gespeichert.push(m);
-  u.meldungZeiten = [];
   await post(u, '/anmelden', { email: 'kunde1@beispiel.de' });
   const { sitzung } = (await post(u, '/bestaetigen', { marke: u.mails[0].marke })).daten;
   const melde = daten => dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: { ...HERKUNFT, authorization: `Bearer ${sitzung}` }, text: JSON.stringify(daten) }, u);
@@ -67,6 +67,9 @@ test('Angemeldeter Gast meldet „Heizung“ per Knopf -> gespeichert, Nummer zu
   assert.match(erste.daten.nummer, /^P-/);
   assert.strictEqual(zweite.daten.nummer, erste.daten.nummer);
   assert.strictEqual(gespeichert[0].wohnung, 'bsf4r');
+  const stand = await dienst_bearbeite({ methode: 'GET', pfad: '/stand', kopf: { ...HERKUNFT, authorization: `Bearer ${sitzung}` } }, u);
+  assert.strictEqual(stand.daten.meldungen.length, 1, 'Meldung bleibt an der Buchung sichtbar, auch vor BigQuery');
+  assert.deepStrictEqual(stand.daten.meldungen[0].label, ['hausmeister_fall', 'GEMELDET']);
   assert.strictEqual((await melde({ ...daten, buchung: '24671550' })).status, 400, 'fremde Buchung');
   assert.strictEqual((await dienst_bearbeite({ methode: 'POST', pfad: '/melden', kopf: HERKUNFT, text: JSON.stringify(daten) }, u)).status, 401);
 });

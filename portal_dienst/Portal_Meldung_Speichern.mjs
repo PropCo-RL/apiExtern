@@ -5,21 +5,25 @@
 // =================================================================
 import crypto from 'node:crypto';
 import { zugang_hole_token } from './Portal_Google_Zugang.mjs';
+import { LABEL_TEXTE } from './Portal_Katalog.mjs';
 
 export const MELDUNG_KONFIG = { projekt: 'l8-datenspeicherung-langzeit', datensatz: 'kommunikation', tabelle: 'portal_meldungen',
   scope: 'https://www.googleapis.com/auth/bigquery', maxText: 1000, maxJeTag: 10 };
 
-// Haken = passender Haken im Threads-Orchestrator (ORCHESTRATOR.md), damit der Ablauf die Meldung ohne Raten übernimmt
+// Haken und Label-Status 1:1 aus dem Threads-Orchestrator (Portal_Katalog.mjs): der Ablauf übernimmt die Meldung ohne Raten
+const k = (art, titel, haken, label = null) => ({ art, titel, haken, label });
 export const MELDUNG_KATEGORIEN = {
-  zugang: { art: 'PROBLEM', titel: 'Zugang / Code funktioniert nicht', haken: 'zugang_problem' },
-  heizung_wasser: { art: 'PROBLEM', titel: 'Heizung / Warmwasser', haken: 'mangel' },
-  strom_internet: { art: 'PROBLEM', titel: 'Strom / Internet', haken: 'mangel' },
-  defekt: { art: 'PROBLEM', titel: 'Gerät oder Möbel defekt', haken: 'mangel' },
-  sauberkeit: { art: 'PROBLEM', titel: 'Sauberkeit', haken: 'mangel' },
-  verlaengern: { art: 'AENDERUNG', titel: 'Aufenthalt verlängern', haken: 'verlaengerung' },
-  umbuchen: { art: 'AENDERUNG', titel: 'Datum oder Personen ändern', haken: 'umbuchung' },
-  storno: { art: 'AENDERUNG', titel: 'Buchung stornieren', haken: 'storno' },
-  sonstiges: { art: 'PROBLEM', titel: 'Sonstiges', haken: '' }
+  zugang: k('PROBLEM', 'Zugang / Code', 'zugang_problem', ['zugang_problem', 'OFFEN']),
+  heizung_wasser: k('PROBLEM', 'Heizung / Wasser', 'mangel', ['hausmeister_fall', 'GEMELDET']),
+  strom: k('PROBLEM', 'Strom / Licht', 'mangel', ['hausmeister_fall', 'GEMELDET']),
+  internet: k('PROBLEM', 'Internet / WLAN', 'wlan'),
+  defekt: k('PROBLEM', 'Gerät oder Möbel defekt', 'mangel', ['hausmeister_fall', 'GEMELDET']),
+  sauberkeit: k('PROBLEM', 'Sauberkeit', 'mangel', ['hausmeister_fall', 'GEMELDET']),
+  sonstiges: k('PROBLEM', 'Sonstiges', 'unklar'),
+  verlaengern: k('AENDERUNG', 'Aufenthalt verlängern', 'verlaengerung', ['verlaengerung', 'GEFRAGT']),
+  umbuchen: k('AENDERUNG', 'Datum oder Wohnung ändern', 'umbuchung', ['umbuchung', 'ANGEFRAGT']),
+  storno: k('AENDERUNG', 'Buchung stornieren', 'storno', ['storno', 'ANGEFRAGT']),
+  rechnung: k('AENDERUNG', 'Rechnung ändern', 'rechnung_korrektur', ['rechnung', 'KORREKTUR_ANGEFRAGT'])
 };
 
 // ---------- Prüfen (rein) ----------
@@ -35,6 +39,18 @@ export function meldung_pruefe(daten, stand, schluessel, jetzt) {
   return { meldung: { meldung_id: meldung_baue_id(stand.email, anfrageId, schluessel), eingang: jetzt.toISOString(), email: stand.email,
     firma: buchung.firma, buchung: buchung.lodgify, wohnung: buchung.kuerzel, anreise: String(buchung.anreise || ''),
     abreise: String(buchung.abreise || ''), art: kategorie.art, kategorie: daten.kategorie, haken: kategorie.haken, text } };
+}
+
+// Meldungen eines Gastes für die Anzeige an seiner Buchung (neueste zuerst); Label-Status beim Eingang, bis der Orchestrator ihn fortschreibt
+export function meldung_fuer_gast(meldungen, email) {
+  return meldungen.filter(m => m.email === email)
+    .map(m => ({ nummer: m.meldung_id, eingang: m.eingang, schluessel: m.buchung || `${m.wohnung}|${m.anreise}`, kategorie: m.kategorie,
+      titel: (MELDUNG_KATEGORIEN[m.kategorie] || { titel: m.kategorie }).titel, ...meldung_status((MELDUNG_KATEGORIEN[m.kategorie] || {}).label || null) }))
+    .sort((a, b) => String(b.eingang).localeCompare(String(a.eingang)));
+}
+
+function meldung_status(label) {
+  return { label, statusText: (label && (LABEL_TEXTE[label[0]] || {})[label[1]]) || 'Eingegangen' };
 }
 
 // Gleiche Anfrage (Doppelklick, erneutes Senden) -> gleiche Nummer; 8 Zeichen, gut vorzulesen

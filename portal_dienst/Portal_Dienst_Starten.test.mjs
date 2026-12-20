@@ -93,3 +93,11 @@ test('Gleichzeitige Meldungen überschreiten die Tagesgrenze nicht; Fehler beim 
   const antworten = await Promise.all(Array.from({ length: 14 }, (_, i) => melde(String(1000 + i))));
   assert.strictEqual(antworten.filter(a => a.status === 200).length, 10);
 });
+
+test('Nach zu vielen Fehlversuchen klarer Hinweis auf den Knopf in der Mail statt „neu anfordern“ (Claude-Prüfer #88)', async () => {
+  const u = umgebung();
+  for (let i = 0; i < 10; i++) await post(u, '/bestaetigen', { email: 'kunde3@beispiel.de', code: '000000' });
+  const antwort = await post(u, '/bestaetigen', { email: 'kunde3@beispiel.de', code: '000000' });
+  assert.strictEqual(antwort.status, 429);
+  assert.match(antwort.daten.fehler, /Knopf in der E-Mail/);
+});

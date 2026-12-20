@@ -71,11 +71,20 @@ export function anmeldung_baue_code(email, schluessel, jetztMs) {
   return anmeldung_code_fuer_fenster(email, schluessel, Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs));
 }
 
+// Fehlversuche je Zeitfenster UND je Tag (sonst ~100 Rateversuche pro Tag über wechselnde Fenster)
+function anmeldung_zaehler(email, jetztMs) {
+  return [[`${email}:${Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs)}`, ANMELDUNG_KONFIG.maxFehlversuche],
+    [`${email}:tag:${Math.floor(jetztMs / 86400000)}`, ANMELDUNG_KONFIG.maxFehlversucheTag]];
+}
+
+export function anmeldung_ist_gesperrt(email, jetztMs, versuche) {
+  return anmeldung_zaehler(email, jetztMs).some(([k, max]) => (versuche.get(k) || 0) >= max);
+}
+
 export function anmeldung_pruefe_code(email, code, schluessel, jetztMs, versuche) {
   const fenster = Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs);
-  // Fehlversuche je Zeitfenster UND je Tag (sonst ~100 Rateversuche pro Tag über wechselnde Fenster)
-  const zaehler = [[`${email}:${fenster}`, ANMELDUNG_KONFIG.maxFehlversuche], [`${email}:tag:${Math.floor(jetztMs / 86400000)}`, ANMELDUNG_KONFIG.maxFehlversucheTag]];
-  if (zaehler.some(([k, max]) => (versuche.get(k) || 0) >= max)) return false;
+  const zaehler = anmeldung_zaehler(email, jetztMs);
+  if (anmeldung_ist_gesperrt(email, jetztMs, versuche)) return false;
   const passt = [fenster, fenster - 1].some(f => anmeldung_code_fuer_fenster(email, schluessel, f) === String(code || '').trim());
   if (!passt) zaehler.forEach(([k]) => versuche.set(k, (versuche.get(k) || 0) + 1));
   return passt;

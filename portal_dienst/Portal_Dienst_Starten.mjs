@@ -60,6 +60,9 @@ function dienst_bestaetigen(daten, u) {
   if (daten.marke) email = anmeldung.anmeldung_pruefe_link_token(daten.marke, u.schluessel, jetztMs, u.verbraucht);
   else {
     const kandidat = anmeldung.anmeldung_normalisiere_email(daten.email);
+    if (kandidat && anmeldung.anmeldung_ist_gesperrt(kandidat, jetztMs, u.versuche)) {
+      return { status: 429, daten: { fehler: 'Zu viele falsche Codes. Bitte den Knopf in der E-Mail nutzen oder per WhatsApp melden.' } };
+    }
     if (kandidat && anmeldung.anmeldung_pruefe_code(kandidat, daten.code, u.schluessel, jetztMs, u.versuche)) email = kandidat;
   }
   if (!email) return { status: 401, daten: { fehler: 'Link oder Code ungültig oder abgelaufen. Bitte neu anfordern.' } };

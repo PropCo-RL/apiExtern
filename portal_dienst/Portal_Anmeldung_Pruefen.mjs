@@ -8,7 +8,7 @@
 // =================================================================
 import crypto from 'node:crypto';
 
-export const ANMELDUNG_KONFIG = { linkMs: 15 * 60000, codeFensterMs: 15 * 60000, sitzungMs: 60 * 86400000, maxFehlversuche: 5, maxFehlversucheTag: 10 };
+export const ANMELDUNG_KONFIG = { linkMs: 15 * 60000, codeFensterMs: 15 * 60000, sitzungMs: 60 * 86400000, maxFehlversuche: 5, maxFehlversucheTag: 10, maxEintraege: 50000 };
 
 export function anmeldung_leite_schluessel_ab(privaterSchluessel) {
   if (!privaterSchluessel) throw new Error('Kein Schlüssel für die Anmeldung');
@@ -77,6 +77,15 @@ function anmeldung_zaehler(email, jetztMs) {
     [`${email}:tag:${Math.floor(jetztMs / 86400000)}`, ANMELDUNG_KONFIG.maxFehlversucheTag]];
 }
 
+// Speicher begrenzen: nur Zähler des aktuellen Zeitfensters und des aktuellen Tages behalten (voll -> Code-Weg zu, Link bleibt)
+function anmeldung_raeume_auf(versuche, jetztMs) {
+  const aktuell = new Set([String(Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs)), `tag:${Math.floor(jetztMs / 86400000)}`]);
+  for (const k of versuche.keys()) {
+    const teil = k.match(/:((?:tag:)?\d+)$/);
+    if (!teil || !aktuell.has(teil[1])) versuche.delete(k);
+  }
+}
+
 export function anmeldung_ist_gesperrt(email, jetztMs, versuche) {
   return anmeldung_zaehler(email, jetztMs).some(([k, max]) => (versuche.get(k) || 0) >= max);
 }
@@ -84,7 +93,8 @@ export function anmeldung_ist_gesperrt(email, jetztMs, versuche) {
 export function anmeldung_pruefe_code(email, code, schluessel, jetztMs, versuche) {
   const fenster = Math.floor(jetztMs / ANMELDUNG_KONFIG.codeFensterMs);
   const zaehler = anmeldung_zaehler(email, jetztMs);
-  if (anmeldung_ist_gesperrt(email, jetztMs, versuche)) return false;
+  anmeldung_raeume_auf(versuche, jetztMs);
+  if (anmeldung_ist_gesperrt(email, jetztMs, versuche) || versuche.size >= ANMELDUNG_KONFIG.maxEintraege) return false;
   const passt = [fenster, fenster - 1].some(f => anmeldung_code_fuer_fenster(email, schluessel, f) === String(code || '').trim());
   if (!passt) zaehler.forEach(([k]) => versuche.set(k, (versuche.get(k) || 0) + 1));
   return passt;

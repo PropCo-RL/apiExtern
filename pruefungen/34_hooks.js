@@ -64,7 +64,7 @@ function pruef_hk_pruefe_main(zweig) {
 // Ziel des Pushs: main als Refspec (main, HEAD:main, x:refs/heads/main) ist gesperrt, egal von welchem Branch
 function pruef_hk_pruefe_pushziel(eingabe) {
   const befehl = String((eingabe.tool_input || {}).command || '');
-  const nachMain = befehl.split(/&&|\|\||;|\n/).some(teil => /\bgit\b.*\bpush\b/.test(teil) && teil.trim().split(/\s+/).some(wort => /^(?:\+?(?:[^:\s]*:)?(?:refs\/heads\/)?main)$/.test(wort)));
+  const nachMain = befehl.split(/&&|\|\||;|\n/).some(teil => /\bgit\b.*\bpush\b/.test(teil) && teil.trim().split(/\s+/).map(wort => wort.replace(/['"]/g, '')).some(wort => /^(?:\+?(?:[^:\s]*:)?(?:refs\/heads\/)?main)$/.test(wort)));
   return nachMain ? pruef_hk_verbot('Push nach main ist gesperrt – nur auf den eigenen Branch pushen und per PR mergen.') : {};
 }
 

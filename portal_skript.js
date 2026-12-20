@@ -12,19 +12,28 @@ function portalStarte(DIENST) {
   const sitzung = { lies: () => localStorage.getItem('l8_portal_sitzung') || '', setze: s => localStorage.setItem('l8_portal_sitzung', s), weg: () => localStorage.removeItem('l8_portal_sitzung') };
   const sende = (pfad, daten) => fetch(DIENST + pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }); // try-ok: alle Aufrufer rufen sende() in try/catch auf
   const melde = (id, text) => { $(id).textContent = text; };
+  // Meldung dort zeigen, wo der Gast gerade ist (nach dem ersten Versand ist der E-Mail-Schritt verborgen)
+  const meldeSichtbar = text => melde($('p-schritt-code').hidden ? 'p-meldung' : 'p-code-meldung', text);
+  // Abmelden/Sitzung abgelaufen: Karten (Türcodes, Rechnungslinks) und Stand-Zeit aus der Seite entfernen
+  function abmelden() {
+    sitzung.weg();
+    $('p-buchungen').replaceChildren();
+    $('p-zeit').textContent = '';
+    zeige('p-anmelden');
+  }
   async function mailAnfordern(e) {
     if (e) e.preventDefault();
     melde('p-meldung', 'Wird gesendet …');
     try {
       const antwort = await sende('/anmelden', { email: $('p-email').value });
-      if (antwort.status === 400) return melde('p-meldung', 'Diese E-Mail-Adresse ist nicht vollständig. Bitte prüfen, z. B. name@firma.de.');
+      if (antwort.status === 400) return meldeSichtbar('Diese E-Mail-Adresse ist nicht vollständig. Bitte prüfen, z. B. name@firma.de.');
       if (!antwort.ok) throw new Error(String(antwort.status));
       melde('p-meldung', '');
       $('p-an-adresse').textContent = $('p-email').value.trim();
       $('p-schritt-email').hidden = true;
       $('p-schritt-code').hidden = false;
       $('p-code').focus();
-    } catch (fehler) { melde('p-meldung', 'Gerade nicht erreichbar – bitte in einer Minute erneut versuchen oder per WhatsApp melden.'); }
+    } catch (fehler) { meldeSichtbar('Gerade nicht erreichbar – bitte in einer Minute erneut versuchen oder per WhatsApp melden.'); }
   }
   async function bestaetige(daten, meldeId) {
     try {
@@ -49,7 +58,7 @@ function portalStarte(DIENST) {
     try {
       const antwort = await fetch(DIENST + '/stand', { headers: { Authorization: 'Bearer ' + s } });
       if (sitzung.lies() !== s) return; // inzwischen abgemeldet oder anderes Konto: alte Antwort verwerfen
-      if (antwort.status === 401) { sitzung.weg(); return zeige('p-anmelden'); }
+      if (antwort.status === 401) return abmelden();
       if (!antwort.ok) throw new Error(String(antwort.status));
       const stand = await antwort.json();
       if (sitzung.lies() !== s) return;
@@ -63,7 +72,7 @@ function portalStarte(DIENST) {
   $('p-erneut').addEventListener('click', () => { melde('p-code-meldung', 'Neuer Code ist unterwegs.'); mailAnfordern(); });
   $('p-andere').addEventListener('click', () => { $('p-schritt-code').hidden = true; $('p-schritt-email').hidden = false; $('p-email').focus(); });
   $('p-neu').addEventListener('click', lade);
-  $('p-ab').addEventListener('click', () => { sitzung.weg(); zeige('p-anmelden'); });
+  $('p-ab').addEventListener('click', abmelden);
   const marke = window.L8_PORTAL_MARKE;
   if (marke) { zeige('p-link'); $('p-link-knopf').addEventListener('click', () => bestaetige({ marke }, 'p-link-meldung')); } else lade();
   setInterval(() => { if (!document.hidden && sitzung.lies() && !$('p-stand').hidden && !$('p-dialog').open) lade(); }, 60000);

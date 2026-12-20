@@ -49,3 +49,10 @@ test('Push nach main ist auch von einem anderen Branch aus gesperrt (Copilot #87
   assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push('git push -u origin claude/main-fix'))));
   assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push('git push -u origin claude/login-realtime-data-xfjf1u'))));
 });
+
+test('Push nach main auch mit Anführungszeichen gesperrt (Copilot #88)', () => {
+  const push = befehl => ({ tool_input: { command: befehl } });
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push("git push origin 'HEAD:main'"))));
+  assert.ok(verweigert(hk.pruef_hk_pruefe_pushziel(push('git push origin HEAD:"main"'))));
+  assert.ok(!verweigert(hk.pruef_hk_pruefe_pushziel(push("git push origin 'claude/x'"))));
+});

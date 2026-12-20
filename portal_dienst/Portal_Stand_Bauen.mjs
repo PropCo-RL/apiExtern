@@ -155,5 +155,7 @@ export function portal_stand_hat_email(zelle, email) {
 // TT.MM.JJJJ -> Date (Mitternacht), sonst null
 export function portal_stand_datum(text) {
   const t = String(text || '').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-  return t ? new Date(Number(t[3]), Number(t[2]) - 1, Number(t[1])) : null;
+  if (!t) return null;
+  const d = new Date(Number(t[3]), Number(t[2]) - 1, Number(t[1]));
+  return d.getDate() === Number(t[1]) && d.getMonth() === Number(t[2]) - 1 ? d : null; // 31.02. nicht zum 03.03. machen
 }

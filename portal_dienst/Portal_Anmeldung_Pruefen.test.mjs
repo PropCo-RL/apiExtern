@@ -57,3 +57,11 @@ test('Höchstens 10 Fehlversuche je Adresse und Tag, über alle Zeitfenster (geg
   assert.ok(!a.anmeldung_pruefe_code('kunde2@beispiel.de', richtig, SCHLUESSEL, spaeter, versuche), 'nach 12 Fehlversuchen am Tag gesperrt');
   assert.ok(a.anmeldung_pruefe_code('kunde3@beispiel.de', a.anmeldung_baue_code('kunde3@beispiel.de', SCHLUESSEL, spaeter), SCHLUESSEL, spaeter, versuche), 'andere Adresse frei');
 });
+
+test('Fehlversuche alter Zeitfenster/Tage werden aufgeräumt (Speicher; Copilot #88)', () => {
+  const versuche = new Map();
+  for (let i = 0; i < 50; i++) a.anmeldung_pruefe_code(`x${i}@beispiel.de`, '000000', SCHLUESSEL, T0, versuche);
+  assert.strictEqual(versuche.size, 100);
+  a.anmeldung_pruefe_code('kunde2@beispiel.de', '000000', SCHLUESSEL, T0 + 2 * 86400000, versuche);
+  assert.strictEqual(versuche.size, 2, 'nur noch Einträge von heute');
+});

@@ -141,3 +141,9 @@ test('Stornierte Verlängerung verschiebt die Abreise nicht (Copilot #88)', () =
   assert.strictEqual(b.abreise, '01.02.2027');
   assert.strictEqual(b.labels.verlaengerung, undefined);
 });
+
+test('Ungültiges Kalenderdatum (31.02.) gilt als unlesbar -> kein Code (Copilot #88)', async () => {
+  const { portal_stand_datum } = await import('./Portal_Stand_Bauen.mjs');
+  assert.strictEqual(portal_stand_datum('31.02.2027'), null);
+  assert.strictEqual(portal_stand_datum('01.02.2027').getDate(), 1);
+});

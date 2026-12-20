@@ -32,3 +32,12 @@ test('07.2 nicht lesbar -> RE trotzdem, Beleg-Tabellen leer, Hinweis', async () 
 test('01.1 nicht lesbar -> Fehler (ohne Buchungen kein Portal)', async () => {
   await assert.rejects(daten_lies_tabellen(holer([], DATEN_KONFIG.quellen[0].id), 0, {}));
 });
+
+test('Gleichzeitige Abrufe teilen sich einen laufenden Lesevorgang (Copilot #88)', async () => {
+  const { daten_lies_tabellen } = await import('./Portal_Daten_Lesen.mjs');
+  let aufrufe = 0;
+  const hole = async () => { aufrufe++; await new Promise(r => setTimeout(r, 5)); return [[], [], []]; };
+  const merker = {};
+  await Promise.all(Array.from({ length: 10 }, () => daten_lies_tabellen(hole, 1000, merker)));
+  assert.strictEqual(aufrufe, 2, 'je Quelle einmal');
+});

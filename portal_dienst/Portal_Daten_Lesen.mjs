@@ -18,8 +18,14 @@ export const DATEN_KONFIG = {
 const MERKER = {};
 
 // holeWerte(id, bereiche) -> Liste von Wertetabellen (austauschbar für Tests)
+// Ein laufender Lesevorgang wird von gleichzeitigen Abrufen mitbenutzt (sonst je Anfrage neue Sheet-Reads)
 export async function daten_lies_tabellen(holeWerte = daten_hole_werte, jetztMs = Date.now(), merker = MERKER) {
   if (merker.tabellen && jetztMs - merker.zeit < DATEN_KONFIG.merkerMs) return merker.tabellen;
+  if (!merker.laeuft) merker.laeuft = daten_lade_tabellen(holeWerte, jetztMs, merker).finally(() => { merker.laeuft = null; });
+  return merker.laeuft;
+}
+
+async function daten_lade_tabellen(holeWerte, jetztMs, merker) {
   const tabellen = { hinweise: [], gelesen: new Date(jetztMs).toISOString() };
   for (const quelle of DATEN_KONFIG.quellen) {
     try {

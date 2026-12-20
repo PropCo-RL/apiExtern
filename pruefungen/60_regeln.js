@@ -79,7 +79,7 @@ function pruef_rg_finde_ohne_try(pfad, text, neu) {
 // .catch( in derselben Anweisung (bis zum nächsten ';' auf Klammer-Ebene 0, höchstens 600 Zeichen)
 function pruef_rg_hat_catch(text, ab) {
   const rest = text.slice(ab, ab + 600);
-  const ende = rest.search(/;/); // jedes ';' beendet die Anweisung (Copilot #87: „JSON.parse(x); fetch(u).catch()“)
+  const ende = rest.search(/;/); // jedes ';' beendet die Anweisung (Copilot #87: .catch einer Folge-Anweisung zählt nicht)
   return /\.catch\s*\(/.test(ende === -1 ? rest : rest.slice(0, ende));
 }
 

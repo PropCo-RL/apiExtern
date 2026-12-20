@@ -20,7 +20,7 @@ function portalBuchungTeile(b) {
     teile.push({ art: 'label', text: 'Ihr Zugang' }, { art: 'code', text: b.checkin.code || 'Code folgt – bitte kurz per WhatsApp melden.' });
     if (b.checkin.code2) teile.push({ art: 'code2', text: b.checkin.code2 });
     if (b.checkin.hinweis) teile.push({ art: 'hinweis', text: b.checkin.hinweis });
-  } else if (b.phase !== 'ABGEREIST' && b.phase !== 'UNBEKANNT') teile.push({ art: 'code-wartet', text: 'Zugangscode: erscheint hier nach Zahlungseingang' });
+  } else if (!(b.zahlung || {}).frei && b.phase !== 'ABGEREIST' && b.phase !== 'UNBEKANNT') teile.push({ art: 'code-wartet', text: 'Zugangscode: erscheint hier nach Zahlungseingang' });
   teile.push({ art: 'klein', text: `Anreise ${b.anreise} ab 16 Uhr · Abreise ${b.abreise} bis 10 Uhr` });
   (b.verlaengerungen || []).forEach(v => teile.push({ art: 'klein', text: `Verlängert bis ${v.abreise}: ${v.zahlung.text}` }));
   const angaben = [b.wohnung && b.wohnung.etage, b.lodgify && 'Buchung ' + b.lodgify].filter(Boolean).join(' · ');

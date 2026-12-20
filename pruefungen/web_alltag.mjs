@@ -746,4 +746,9 @@ export function web_alltag_pruefe_portal_anzeige(liste = fehler) {
   if (!offen.some(t => t.link === 'https://drive.google.com/uc?export=download&id=RE3' && t.art === 'aktion')) liste.push('Portal-Anzeige (offen): Rechnung als Handlung (Knopf) fehlt.');
   if (!offen.some(t => t.art === 'code-wartet' && /nach Zahlungseingang/.test(t.text))) liste.push('Portal-Anzeige (offen): Platzhalter „Code nach Zahlungseingang“ fehlt.');
   if (offen.some(t => /CODE/.test(t.text))) liste.push('Portal-Anzeige (offen): Code sichtbar, obwohl nicht freigegeben.');
+  // Abreisetag nach 10 Uhr: bezahlt, Code schon weg -> kein „nach Zahlungseingang“ (Claude/Gemini #88)
+  const ausgezogen = portalBuchungTeile({ schluessel: '24583061', kuerzel: 'bsf4r', anreise: '20.12.2026', abreise: '01.02.2027', lodgify: '24583061', phase: 'ABREISE_NAHT',
+    labels: { rechnung: 'BEZAHLT' }, anzeige: { ton: 'warten', status: 'Abreise bald', naechstes: 'Abreise am 01.02.2027 bis 10 Uhr.' },
+    zahlung: { text: 'Bezahlt.', beleg: '', link: '', frei: true }, wohnung: { adresse: 'Musterweg 1, 74321 Bietigheim', etage: '' }, checkin: null, verlaengerungen: [] });
+  if (ausgezogen.some(t => t.art === 'code-wartet')) liste.push('Portal-Anzeige (bezahlt, nach Auszug): „Code nach Zahlungseingang“ irreführend.');
 }

@@ -48,7 +48,7 @@ function portal_stand_buchung(z, vl, belege, wohnungen, jetzt) {
   const phase = zahlung.storniert ? 'UNBEKANNT' : portal_stand_phase(z.anreise, abreise, codeErhalten, jetzt);
   const labels = portal_stand_labels(zahlung, verlaengerungen);
   return { schluessel: lodgify || `${kuerzel}|${z.anreise}`, lodgify, kuerzel, anreise: z.anreise, abreise, firma: z.firma || '', phase,
-    labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link }, verlaengerungen,
+    labels, anzeige: portal_stand_anzeige(phase, labels, zahlung, abreise), zahlung: { text: zahlung.text, beleg: zahlung.beleg, link: zahlung.link, frei: zahlung.codeFrei }, verlaengerungen,
     wohnung: wohnung ? { name: wohnung.name, adresse: wohnung.adresse, etage: wohnung.etage } : null,
     checkin: zahlung.codeFrei && wohnung && PHASEN_MIT_CODE.includes(phase) && !portal_stand_nach_auszug(abreise, jetzt) ? wohnung.checkin : null };
 }

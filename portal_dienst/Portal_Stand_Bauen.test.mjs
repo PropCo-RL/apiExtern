@@ -153,4 +153,5 @@ test('Abreisetag: Türcode bis 10 Uhr sichtbar, danach weg (nächster Gast kann 
   assert.ok(am('2027-02-01T09:30:00+01:00').checkin, 'Abreisetag vor 10 Uhr');
   assert.strictEqual(am('2027-02-01T11:30:00+01:00').checkin, null, 'nach 10 Uhr kein Code (Dienst läuft mit TZ=Europe/Berlin)');
   assert.strictEqual(am('2027-02-01T18:00:00+01:00').checkin, null, 'abends kein Code');
+  assert.strictEqual(am('2027-02-01T18:00:00+01:00').zahlung.frei, true, 'bezahlt bleibt bezahlt (kein „nach Zahlungseingang“)');
 });

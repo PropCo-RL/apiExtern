@@ -40,7 +40,7 @@ function portalStarte(DIENST) {
   const $ = id => document.getElementById(id);
   const zeige = id => ['p-anmelden', 'p-link', 'p-stand'].forEach(x => { $(x).hidden = x !== id; });
   const sitzung = { lies: () => localStorage.getItem('l8_portal_sitzung') || '', setze: s => localStorage.setItem('l8_portal_sitzung', s), weg: () => localStorage.removeItem('l8_portal_sitzung') };
-  const sende = (pfad, daten) => fetch(DIENST + pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) });
+  const sende = (pfad, daten) => fetch(DIENST + pfad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }); // try-ok: alle Aufrufer (anmelden, bestaetige) rufen sende() in try/catch auf
   const meldung = (id, text) => { $(id).textContent = text; };
   async function anmelden(e) {
     e.preventDefault();
@@ -62,19 +62,27 @@ function portalStarte(DIENST) {
       lade();
     } catch (fehler) { meldung(meldeId, 'Gerade nicht erreichbar – bitte erneut versuchen.'); }
   }
+  const BADGE = { bezahlt: 'success', beleg_geprueft: 'success', beleg_in_pruefung: 'warning', in_bearbeitung: 'warning' };
+  function baueTeil(t, knoepfe) {
+    if (t.link) {
+      const a = Object.assign(document.createElement('a'), { textContent: t.text, href: t.link, target: '_blank', rel: 'noopener', className: 'sub-region-btn' });
+      return knoepfe.append(a);
+    }
+    const zahlung = t.art.startsWith('zahlung-') ? t.art.slice(8) : '';
+    const el = document.createElement(t.art === 'titel' ? 'h3' : zahlung ? 'span' : 'p');
+    el.textContent = t.text;
+    el.className = zahlung ? 'badge badge-' + (BADGE[zahlung] || 'danger') : 'p-' + t.art;
+    return el;
+  }
   function zeichne(stand) {
     const ziel = $('p-buchungen');
     ziel.replaceChildren();
-    if (!stand.buchungen.length) ziel.append(Object.assign(document.createElement('p'), { textContent: 'Zu Ihrer E-Mail finden wir gerade keine laufende oder kommende Buchung. Bitte melden Sie sich per WhatsApp.' }));
+    if (!stand.buchungen.length) ziel.append(Object.assign(document.createElement('article'), { className: 'p-buchung', textContent: 'Zu Ihrer E-Mail finden wir gerade keine laufende oder kommende Buchung. Bitte melden Sie sich per WhatsApp.' }));
     stand.buchungen.forEach(b => {
-      const karte = document.createElement('article');
-      window.portalBuchungTeile(b).forEach(t => {
-        const el = document.createElement(t.link ? 'a' : t.art === 'titel' ? 'h3' : t.art.startsWith('code') ? 'p' : 'p');
-        el.textContent = t.text;
-        el.className = 'p-' + t.art;
-        if (t.link) { el.href = t.link; el.target = '_blank'; el.rel = 'noopener'; el.setAttribute('role', 'button'); }
-        karte.append(el);
-      });
+      const karte = Object.assign(document.createElement('article'), { className: 'p-buchung' });
+      const knoepfe = Object.assign(document.createElement('div'), { className: 'p-knoepfe' });
+      window.portalBuchungTeile(b).forEach(t => { const el = baueTeil(t, knoepfe); if (el) karte.append(el); });
+      if (knoepfe.childElementCount) karte.append(knoepfe);
       ziel.append(karte);
     });
     $('p-zeit').dataset.stand = stand.gelesen;
@@ -109,43 +117,63 @@ function portalStarte(DIENST) {
 // Kopf: Marke aus der Mail (#t=…) sofort merken und aus der Adresse entfernen – bevor irgendein anderes Skript läuft
 const PORTAL_KOPF_SKRIPT = `<script>(function(){var m=(location.hash.match(/[#&]t=([^&]+)/)||[])[1];window.L8_PORTAL_MARKE=m||'';if(m)history.replaceState(null,'',location.pathname);})();</script>`;
 
+const PORTAL_HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PORTAL_VORTEILE = ['Ohne Passwort', 'Code sofort nach Zahlung', 'Hilfe per WhatsApp'].map(t => `<li class="l8-vorteil">${PORTAL_HAKEN}${t}</li>`).join('');
+
+// Aufbau wie die Startseite (Überschrift l8-held, weiße Karte wie das Suchformular, Häkchen-Zeile l8-vorteile)
 const PORTAL_INHALT = `
-<section id="p-anmelden">
-  <h1>Kundenportal</h1>
-  <p>Ihre Buchung, Zahlung und Ihr Zugangscode an einem Ort – ohne Passwort.</p>
-  <form id="p-form">
-    <label>E-Mail-Adresse aus Ihrer Buchung<input type="email" id="p-email" name="email" autocomplete="email" required></label>
-    <button type="submit">Zugang per E-Mail senden</button>
-  </form>
-  <p id="p-meldung" aria-live="polite"></p>
-  <form id="p-code-form" hidden>
-    <label>Code aus der Mail<input id="p-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-    <button type="submit">Anmelden</button>
-  </form>
-  <p><small>Fragen? <a href="${PORTAL_WHATSAPP}">Per WhatsApp schreiben</a></small></p>
+<section id="p-anmelden" class="p-schmal">
+  <div class="l8-held"><h1 class="l8-titel">Kundenportal</h1><p class="p-unter">Buchung, Zahlung und Zugangscode an einem Ort.</p></div>
+  <article class="p-karte">
+    <form id="p-form">
+      <label for="p-email">E-Mail-Adresse aus Ihrer Buchung</label>
+      <input type="email" id="p-email" name="email" autocomplete="email" placeholder="z. B. info@firma.de" required>
+      <button type="submit">Zugang per E-Mail senden</button>
+    </form>
+    <p id="p-meldung" class="p-meldung" aria-live="polite"></p>
+    <form id="p-code-form" hidden>
+      <label for="p-code">Code aus der Mail</label>
+      <input id="p-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 Ziffern" required>
+      <button type="submit">Anmelden</button>
+    </form>
+  </article>
+  <ul class="l8-vorteile">${PORTAL_VORTEILE}</ul>
 </section>
-<section id="p-link" hidden>
-  <h1>Kundenportal</h1>
-  <p>Ein Klick, und Sie sind angemeldet.</p>
-  <button type="button" id="p-link-knopf">Jetzt anmelden</button>
-  <p id="p-link-meldung" aria-live="polite"></p>
+<section id="p-link" class="p-schmal" hidden>
+  <div class="l8-held"><h1 class="l8-titel">Kundenportal</h1><p class="p-unter">Ein Klick, und Sie sind angemeldet.</p></div>
+  <article class="p-karte">
+    <button type="button" id="p-link-knopf">Jetzt anmelden</button>
+    <p id="p-link-meldung" class="p-meldung" aria-live="polite"></p>
+  </article>
 </section>
-<section id="p-stand" hidden>
-  <h1>Ihre Buchungen</h1>
-  <p><small id="p-zeit">Wird geladen …</small> · <a href="#" id="p-neu" onclick="return false">Aktualisieren</a> · <a href="#" id="p-ab" onclick="return false">Abmelden</a></p>
+<section id="p-stand" class="p-schmal" hidden>
+  <div class="l8-held"><h1 class="l8-titel">Ihre Buchungen</h1>
+    <p class="p-unter"><span id="p-zeit">Wird geladen …</span> · <a href="#" id="p-neu" onclick="return false">Aktualisieren</a> · <a href="#" id="p-ab" onclick="return false">Abmelden</a></p></div>
   <div id="p-buchungen"></div>
-  <p><a href="${PORTAL_WHATSAPP}" role="button" class="secondary">Frage oder Problem? WhatsApp</a></p>
+  <div class="l8-info-kontakt"><a href="${PORTAL_WHATSAPP}" role="button">Frage oder Problem? WhatsApp</a></div>
 </section>`;
 
+// Nur Abstände und Größen – Farben, Karten, Badges und Knöpfe kommen aus SHARED_CSS (css.js) und Pico
 const PORTAL_CSS = `
-  .p-label { font-weight: 600; margin-bottom: .3rem; }
-  .p-code { font-size: 1.15rem; font-weight: 700; padding: .6rem .8rem; border: 2px solid var(--pico-primary); border-radius: .5rem; }
-  .p-code2 { font-size: 1.1rem; font-weight: 600; }
-  .p-klein { font-size: .9rem; color: var(--pico-muted-color); margin-bottom: .4rem; }
-  .p-zahlung-bezahlt, .p-zahlung-beleg_geprueft { color: #1b7f3b; font-weight: 600; }
-  .p-zahlung-beleg_in_pruefung, .p-zahlung-in_bearbeitung { color: #8a6d00; font-weight: 600; }
-  .p-zahlung-offen, .p-zahlung-beleg_abgelehnt, .p-zahlung-storniert { color: #b3261e; font-weight: 600; }
-  #p-buchungen article a[role=button] { margin: .3rem .5rem .3rem 0; }`;
+  .p-schmal { max-width: 640px; margin: 0 auto; }
+  .p-unter { color: var(--pico-muted-color); margin: 0; }
+  .p-karte { padding: 1.25rem; }
+  .p-karte label { font-size: 0.9rem; font-weight: 600; }
+  .p-karte button { width: 100%; margin-bottom: 0; }
+  .p-meldung { font-size: 0.9rem; margin: 0.8rem 0 0; }
+  .p-meldung:empty { display: none; }
+  #p-code-form { margin-top: 1rem; }
+  .p-buchung { padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; }
+  .p-buchung h3 { font-size: 1.15rem; margin-bottom: 0.2rem; }
+  .p-buchung .badge { margin: 0.2rem 0 0.6rem; }
+  .p-klein { font-size: 0.85rem; color: var(--pico-muted-color); margin-bottom: 0.4rem; }
+  .p-hinweis { font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .p-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pico-muted-color); margin: 0.6rem 0 0.3rem; }
+  .p-code { font-size: 1.1rem; font-weight: 700; padding: 0.7rem 0.9rem; border: 1px solid var(--pico-border-color); border-radius: var(--pico-border-radius);
+    background: var(--pico-background-color); margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+  .p-code2 { font-weight: 600; margin-bottom: 0.5rem; }
+  .p-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+  .p-knoepfe .sub-region-btn { font-weight: 600; }`;
 
 function portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS }) {
   return `<!DOCTYPE html>
@@ -160,7 +188,8 @@ function portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS })
   <link rel="canonical" href="https://a.l8street.com/portal/">
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <style>${SHARED_CSS}${PORTAL_CSS}</style>
+  <style>${SHARED_CSS}</style>
+  <style id="portal-stil">${PORTAL_CSS}</style>
 </head>
 <body>
   ${HEADER_HTML}

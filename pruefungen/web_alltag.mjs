@@ -60,6 +60,8 @@
 //     Zahlung („Beleg erhalten – wird geprüft“) und nach Freigabe den Zugangscode, mit „Stand: vor X Min.“. Pico v2, Kopf/Fuß, kein GA4
 //     im Kundenbereich, Marke aus der Mail wird sofort aus der Adresse entfernt, keine Kundendaten per innerHTML, nicht in Sitemap
 //     und noch nicht in Menü/Fußzeile verlinkt (Entscheidung 4a). Echter Fall (anonymisiert): Kunde2, besigheim0, Beleg ERFOLGREICH.
+//     Design wie die Website (Inhaber 20.12.: „nativ zur Website“, an der Website nichts ändern): Überschrift wie Startseite (l8-held/l8-titel),
+//     Zahlungsstand als Badge der Website (badge-success/-warning/-danger), Karten und Knöpfe aus SHARED_CSS, keine eigenen Farbwerte.
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -699,10 +701,18 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   if (sitemap.includes('/portal/')) liste.push('Portal steht in der Sitemap.');
   if (/href="\/portal\/"/.test(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'))) liste.push('Portal ist schon auf der Startseite verlinkt (erst nach OK des Inhabers).');
   if (!/indexOf\('\/portal'\) === 0\) return/.test(html)) liste.push('Portal: GA4 wird im Kundenbereich nicht abgeschaltet.');
+  web_alltag_pruefe_portal_design(html, liste);
   web_alltag_pruefe_portal_anzeige(liste);
 }
 
 // Anzeige einer Buchung aus dem Stand des Dienstes (Fall Kunde2: Beleg geprüft -> Code sichtbar; Kunde3: offen -> Rechnung, kein Code)
+export function web_alltag_pruefe_portal_design(html, liste = fehler) {
+  ['l8-held', 'l8-titel', 'badge-success', 'badge-warning', 'badge-danger'].forEach(k => { if (!html.includes(k)) liste.push(`Portal-Design: Website-Klasse „${k}“ fehlt.`); });
+  const eigen = (html.match(/<style id="portal-stil">([\s\S]*?)<\/style>/) || [, null])[1];
+  if (eigen === null) return liste.push('Portal-Design: eigener Stil-Block <style id="portal-stil"> fehlt.');
+  if (/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(eigen)) liste.push('Portal-Design: eigene Farbwerte – nur Farben der Website (Pico-Variablen, Badges).');
+}
+
 export function web_alltag_pruefe_portal_anzeige(liste = fehler) {
   const { portalBuchungTeile } = createRequire(import.meta.url)(path.join(WURZEL, 'portal_seite.js'));
   const frei = portalBuchungTeile({ kuerzel: 'besigheim0', anreise: '06.01.2027', abreise: '20.01.2027', lodgify: '24671550',

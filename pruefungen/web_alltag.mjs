@@ -704,6 +704,7 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   if (!/linkUngueltig/.test(html)) liste.push('Portal: abgelaufener Link führt nicht zurück zur Anmeldung.');
   if (!/function abmelden/.test(html) || !/p-buchungen'\)\.replaceChildren\(\)/.test(html)) liste.push('Portal: Abmelden löscht Karten (Türcodes) nicht.');
   if (!/meldeSichtbar/.test(html)) liste.push('Portal: Fehler beim erneuten Senden nicht sichtbar.');
+  if (!/addEventListener\('storage'/.test(html)) liste.push('Portal: Abmelden in anderem Tab räumt diesen Tab nicht (Copilot #88).');
   const sitemap = fs.existsSync(path.join(ziel, 'sitemap.xml')) ? fs.readFileSync(path.join(ziel, 'sitemap.xml'), 'utf8') : '';
   if (sitemap.includes('/portal/')) liste.push('Portal steht in der Sitemap.');
   if (/href="\/portal\/"/.test(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'))) liste.push('Portal ist schon auf der Startseite verlinkt (erst nach OK des Inhabers).');

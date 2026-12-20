@@ -73,6 +73,8 @@ function portalStarte(DIENST) {
   $('p-andere').addEventListener('click', () => { $('p-schritt-code').hidden = true; $('p-schritt-email').hidden = false; $('p-email').focus(); });
   $('p-neu').addEventListener('click', lade);
   $('p-ab').addEventListener('click', abmelden);
+  // Abmelden in einem anderen Tab: Sitzung ist weg -> auch hier Türcodes und Rechnungslinks entfernen
+  window.addEventListener('storage', e => { if (e.key === 'l8_portal_sitzung' && !e.newValue && !$('p-stand').hidden) abmelden(); });
   const marke = window.L8_PORTAL_MARKE;
   if (marke) { zeige('p-link'); $('p-link-knopf').addEventListener('click', () => bestaetige({ marke }, 'p-link-meldung')); } else lade();
   setInterval(() => { if (!document.hidden && sitzung.lies() && !$('p-stand').hidden && !$('p-dialog').open) lade(); }, 60000);

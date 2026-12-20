@@ -71,3 +71,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 20.12. Copilot #88 (geparkt): nach 5 Fehlversuchen hilft „Code erneut senden“ erst im nächsten Zeitfenster; Code gilt 15–30 statt genau 15 Min.; BigQuery-Folgeseiten/laufende Jobs bei Meldungen; Katalog-Abgleich nur lokal (CI hat keinen Lesezugriff auf AppScripts_Write).
 - 20.12. Portal: Label-Status je Meldung aus dem Threads-Orchestrator lesen (über Meldungs-ID), sobald der Orchestrator ihn schreibt – bis dahin Status bei Eingang.
 - 20.12. Claude-Prüfer (50_ki_claude.mjs): bei großem PR-Diff endet die Antwort leer an der Grenze von 16000 Ausgabe-Tokens (#88) – Streaming mit höherer Grenze oder Aufteilen nach Dateien.
+- 20.12. Copilot #88: verspätete Antwort von /bestaetigen kann nach „Andere E-Mail-Adresse“ die neuere Anmeldung überschreiben (gleiches Gerät, beide Codes nötig) – Anmeldeversuche mit Generation kennzeichnen.
+- 20.12. Claude-Prüfer #88: bezahlt, aber Wohnung nicht in 01.1 'd' (oder Code Import leer) -> „Zugangscode bereit“ ohne Code; Hinweis „Code folgt – bitte per WhatsApp melden“ ausgeben.

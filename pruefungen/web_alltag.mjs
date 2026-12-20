@@ -696,7 +696,7 @@ export function web_alltag_pruefe_portal(ziel, liste = fehler) {
   if (!/<meta name="robots" content="noindex">/.test(html)) liste.push('Portal: noindex fehlt.');
   const kopf = html.split('<body')[0];
   if (!/history\.replaceState/.test(kopf)) liste.push('Portal: Marke aus der Mail wird nicht sofort (im Kopf) aus der Adresse entfernt.');
-  ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'internet', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'Code erneut senden', 'Andere E-Mail-Adresse', 'p-kacheln', 'Kopieren', 'Ihre Meldungen', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
+  ['/anmelden', '/bestaetigen', '/stand', '/melden', 'Problem melden', 'Änderung anfragen', 'p-dialog', 'heizung_wasser', 'internet', 'verlaengern', 'storno', 'Eingegangen: Nr.', 'randomUUID', 'Code erneut senden', 'Andere E-Mail-Adresse', 'meist in 1–2 Minuten', 'Code geht nicht?', 'portalMeldeZugang', 'p-kacheln', 'Kopieren', 'Ihre Meldungen', 'portal-dienst-478994595357.europe-west3.run.app'].forEach(t => { if (!html.includes(t)) liste.push(`Portal: ${t} fehlt im Skript.`); });
   if (/innerHTML/.test((html.match(/<script id="portal-skript">[\s\S]*?<\/script>/) || [''])[0])) liste.push('Portal: Kundendaten nicht per innerHTML einsetzen.');
   if (!/Code per E-Mail senden/.test(html) || !/wa\.me\/4917684801295/.test(html)) liste.push('Portal: E-Mail-Anmeldung oder WhatsApp-Ausweg fehlt.');
   // Copilot #88: Antwort einer alten Sitzung verwerfen (Abmelden/Kontowechsel); abgelaufener Link führt zurück zur E-Mail-Anmeldung
@@ -724,21 +724,26 @@ export function web_alltag_pruefe_portal_design(html, liste = fehler) {
 }
 
 export function web_alltag_pruefe_portal_anzeige(liste = fehler) {
-  const { portalBuchungTeile } = createRequire(import.meta.url)(path.join(WURZEL, 'portal_seite.js'));
+  const { portalBuchungTeile, portalStandText } = createRequire(import.meta.url)(path.join(WURZEL, 'portal_seite.js'));
+  // Stand mit Uhrzeit (NN/g Status-Tracker: Zeitpunkt nennen), nicht nur „vor X Min.“
+  const standText = portalStandText('2026-12-20T13:05:00Z', Date.parse('2026-12-20T13:08:00Z'));
+  if (!/\d{1,2}:05 Uhr/.test(standText) || !/vor 3 Min\./.test(standText)) liste.push(`Portal-Anzeige: Stand ohne Uhrzeit („${standText}“).`);
   const frei = portalBuchungTeile({ schluessel: '24671550', kuerzel: 'besigheim0', anreise: '06.01.2027', abreise: '20.01.2027', lodgify: '24671550', phase: 'CODE_ERHALTEN',
     labels: { rechnung: 'BELEG_DA' }, anzeige: { ton: 'erfolg', status: 'Zugangscode bereit', naechstes: 'Ihr Code steht unten. Anreise ab 16 Uhr.' },
     zahlung: { text: 'Zahlungsbeleg geprüft – vielen Dank.', beleg: 'GEPRUEFT', link: '' },
     wohnung: { adresse: 'Friedrichstraße 9, 74354 Besigheim', etage: 'EG, Mitte' },
-    checkin: { code: 'CODE-besigheim0', code2: 'CODE2-besigheim0', hinweis: '', parken: 'Own parking on the property.', zeiten: 'Anreise am Anreisetag ab 16 Uhr, Abreise bis 10 Uhr.' },
+    checkin: { code: 'CODE-besigheim0', code2: 'CODE2-besigheim0', hinweis: '', parken: 'Own parking on the property.', box: 'Links neben dem Eingang an der Wand', box2: '', zeiten: 'Anreise am Anreisetag ab 16 Uhr, Abreise bis 10 Uhr.' },
     verlaengerungen: [] });
   const text = frei.map(t => t.text).join(' | ');
-  ['Friedrichstraße 9, 74354 Besigheim', '06.01.2027', '20.01.2027', 'Zugangscode bereit', 'CODE-besigheim0', 'CODE2-besigheim0', 'ab 16 Uhr', 'Own parking'].forEach(t => {
+  ['Friedrichstraße 9, 74354 Besigheim', '06.01.2027', '20.01.2027', 'Zugangscode bereit', 'CODE-besigheim0', 'CODE2-besigheim0', 'ab 16 Uhr', 'Own parking', 'Schlüsselbox: Links neben dem Eingang an der Wand'].forEach(t => {
     if (!text.includes(t)) liste.push(`Portal-Anzeige (Code bereit): „${t}“ fehlt.`);
   });
   // Forschung (NN/g Status-Tracker, GOV.UK): Status + „was als Nächstes“ ganz oben, dann Handlung, dann Code, dann Adresse
   const reihe = frei.map(t => t.art);
   if (reihe.indexOf('status') !== 1 || reihe.indexOf('naechstes') !== 2) liste.push('Portal-Anzeige: Status und „was als Nächstes“ stehen nicht direkt unter der Adresse.');
   if (reihe.indexOf('code') > reihe.indexOf('adresse-link')) liste.push('Portal-Anzeige: Code muss vor Adresse/Route stehen.');
+  if (frei.some(t => /2\. Schlüsselbox/.test(t.text))) liste.push('Portal-Anzeige: leere 2. Box-Position wird angezeigt.');
+  if (!frei.some(t => t.art === 'code-hilfe')) liste.push('Portal-Anzeige: Knopf „Code geht nicht?“ beim Zugangscode fehlt (echte Fälle: Box leer/Code öffnet nicht).');
   if (frei.find(t => t.art === 'status').ton !== 'erfolg') liste.push('Portal-Anzeige: Ton des Status fehlt (Farbe + Text).');
   const offen = portalBuchungTeile({ schluessel: '24929989', kuerzel: 'cs0', anreise: '21.12.2026', abreise: '30.01.2027', lodgify: '24929989', phase: 'CODE_FEHLT',
     labels: { rechnung: 'GESENDET' }, anzeige: { ton: 'handeln', status: 'Rechnung offen', naechstes: 'Sobald die Zahlung da ist oder Ihr Beleg geprüft ist, erscheint hier Ihr Zugangscode.' },

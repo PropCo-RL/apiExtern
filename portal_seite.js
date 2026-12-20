@@ -19,6 +19,9 @@ function portalBuchungTeile(b) {
   if (b.checkin) {
     teile.push({ art: 'label', text: 'Ihr Zugang' }, { art: 'code', text: b.checkin.code || 'Code folgt – bitte kurz per WhatsApp melden.' });
     if (b.checkin.code2) teile.push({ art: 'code2', text: b.checkin.code2 });
+    if (b.checkin.box) teile.push({ art: 'klein', text: 'Schlüsselbox: ' + b.checkin.box });
+    if (b.checkin.box2) teile.push({ art: 'klein', text: '2. Schlüsselbox: ' + b.checkin.box2 });
+    teile.push({ art: 'code-hilfe', text: 'Code geht nicht?' });
     if (b.checkin.hinweis) teile.push({ art: 'hinweis', text: b.checkin.hinweis });
   } else if (!(b.zahlung || {}).frei && b.phase !== 'ABGEREIST' && b.phase !== 'UNBEKANNT') teile.push({ art: 'code-wartet', text: 'Zugangscode: erscheint hier nach Zahlungseingang' });
   teile.push({ art: 'klein', text: `Anreise ${b.anreise} ab 16 Uhr · Abreise ${b.abreise} bis 10 Uhr` });
@@ -30,10 +33,12 @@ function portalBuchungTeile(b) {
   return teile;
 }
 
-// „Stand: vor X Min.“ (Sichtbarkeit des Systemstatus: Zeitpunkt der Daten zeigen)
+// „Stand: 14:05 Uhr · vor 3 Min.“ (NN/g Status-Tracker: Zeitpunkt der Daten nennen)
 function portalStandText(iso, jetzt) {
-  const min = Math.max(0, Math.round((jetzt - new Date(iso).getTime()) / 60000));
-  return min < 1 ? 'Stand: gerade eben' : `Stand: vor ${min} Min.`;
+  const zeit = new Date(iso);
+  const min = Math.max(0, Math.round((jetzt - zeit.getTime()) / 60000));
+  const uhr = zeit.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  return `Stand: ${uhr} · ${min < 1 ? 'gerade eben' : `vor ${min} Min.`}`;
 }
 
 // Auswahl beim Melden – gleiche Schlüssel wie portal_dienst/Portal_Meldung_Speichern.mjs (MELDUNG_KATEGORIEN); Zeichen + Text (NN/g: Symbole nie ohne Text)
@@ -67,7 +72,7 @@ const PORTAL_ANMELDEN = `
         <button type="submit">Anmelden</button>
       </form>
       <p id="p-code-meldung" class="p-meldung" aria-live="polite"></p>
-      <p class="p-klein">Keine Mail? Bitte auch im Spam-Ordner nachsehen. Sie kommt nur, wenn die Adresse zu einer Buchung gehört.</p>
+      <p class="p-klein">Die Mail kommt meist in 1–2 Minuten. Keine Mail? Bitte auch im Spam-Ordner nachsehen. Sie kommt nur, wenn die Adresse zu einer Buchung gehört.</p>
       <div class="p-knoepfe"><button type="button" class="outline p-melde-knopf" id="p-erneut">Code erneut senden</button>
         <button type="button" class="outline p-melde-knopf" id="p-andere">Andere E-Mail-Adresse</button></div>
     </div>
@@ -131,6 +136,7 @@ const PORTAL_CSS = `
   .p-code2 { font-weight: 600; margin-bottom: 0.5rem; }
   .p-knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
   .p-melde-knopf { flex: 1 1 12rem; min-height: 44px; padding: 0.5rem 0.9rem; font-size: 0.9rem; margin: 0; }
+  .p-code-hilfe { margin: 0.2rem 0 0.8rem; min-height: 44px; }
   .p-meldungen { margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--pico-muted-border-color); }
   .p-kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.8rem; }
   .p-kachel { min-height: 56px; margin: 0 !important; text-align: left; font-size: 0.9rem; }

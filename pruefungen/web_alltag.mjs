@@ -87,7 +87,7 @@ const FOTOS = ["https://lh3.googleusercontent.com/d/13JNAlcBwMUorsIO9-NFWfoxTwkW
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
 export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/kf6', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Birkenfeld, Mühlacker, Niefern-Öschelbronn, Teubingen',
-    internalTitle: 'Pforzheim KF F6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4, bathrooms: 1.5 }, // Bäder wie Sheet 08.1 Spalte „Badezimmer“ (z. B. AX Hösbach 1.5)
+    internalTitle: 'Pforzheim KF F6', displayAddress: 'Bertholdstraße 19, 75177 Pforzheim', images: FOTOS.slice(0, 5), pricePerNight: 89, beds: 8, bedrooms: 4 },
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
@@ -104,6 +104,8 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
+// Bäder kommen beim Bau aus 08.1 Tab 'M' (Kopf „Title“ … „Badezimmer“, z. B. AX Hösbach 1.5); CS3 ohne Angabe -> kein Feld „Bäder“
+export const WEB_ALLTAG_BAEDER = [['Title', 'ID', 'Badezimmer'], ['Pforzheim KF F6 ', 'x', '1.5'], ['CS3', 'y', '']];
 export const WEB_ALLTAG_CAL = [['Pforzheim KF F6', '01.12.2026', '17.12.2026'], ['pforzheim kf f6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
 export const WEB_ALLTAG_VERFUEGBAR = { 'Pforzheim KF F6': { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
   ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])),
@@ -152,7 +154,7 @@ export function web_alltag_baue(ziel) {
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
     ? ${JSON.stringify(WEB_ALLTAG_WOHNUNGEN)} : ${JSON.stringify(WEB_ALLTAG_VERFUEGBAR)} });`);
   try {
-    const env = { ...process.env, L8_BELEGUNG_JSON: JSON.stringify(WEB_ALLTAG_CAL), L8_HEUTE: '2026-11-20', GCP_SA_KEY: '' };
+    const env = { ...process.env, L8_BELEGUNG_JSON: JSON.stringify(WEB_ALLTAG_CAL), L8_BAEDER_JSON: JSON.stringify(WEB_ALLTAG_BAEDER), L8_HEUTE: '2026-11-20', GCP_SA_KEY: '' };
     execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000, env });
     return true;
   } catch (f) {

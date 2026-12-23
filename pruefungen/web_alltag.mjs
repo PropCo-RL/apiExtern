@@ -114,6 +114,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_standorte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'), ziel);
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
   web_alltag_pruefe_seo(ziel);
+  web_alltag_pruefe_umzug(ziel);
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
@@ -220,6 +221,26 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
   if (daten.address?.streetAddress || daten.address?.postalCode || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: nur Ort erlaubt, keine Straße/PLZ.');
   if (daten.url !== 'https://a.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
   if (daten.aggregateRating) liste.push('JSON-LD darf keine Bewertungen enthalten (fremde Quellen).');
+}
+
+// -----------------------------------------------------------------
+// 6b. ALLTAGSFALL UMZUG VON WIX (Inhaber 23.12.): alte Adressen von www.l8street.com (echt, abgerufen 23.12., alle Status 200) führen auf
+//     die passende neue Seite; Preisliste „Pauschalen“ (auf Wix aus den AGB verlinkt) steht mit gleichen Werten auf der neuen Website.
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_umzug(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d, 'index.html')) ? fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8') : '');
+  const wege = { partner: '/vermieten/', 'en/partner': '/vermieten/', mmz: '/', 'en/mmz': '/', en: '/', 'mmz/heilbronn1': '/heilbronn/', 'en/mmz/heilbronn3': '/heilbronn/',
+    'en/agb': '/agb/', 'en/datenschutz': '/datenschutz/', 'en/impressum': '/impressum/', 'en/pauschalen': '/pauschalen/', 'en/a/kf6': '/a/kf6/' };
+  Object.entries(wege).forEach(([alt, neu]) => {
+    const html = lies(alt);
+    if (!html.includes(`http-equiv="refresh" content="0; url=${neu}"`)) liste.push(`Alte Wix-Adresse /${alt} leitet nicht auf ${neu} weiter.`);
+    if (!html.includes(`<a href="${neu}">`)) liste.push(`Alte Wix-Adresse /${alt}: Link auf ${neu} für Browser ohne Weiterleitung fehlt.`);
+    if (neu !== '/' && !lies(neu)) liste.push(`Ziel ${neu} der alten Adresse /${alt} gibt es nicht.`);
+  });
+  const text = lies('pauschalen').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  ['Matratzen (mattress): €292,50', 'Einbauküche (kitchen): €4500', 'Haustür €2.900', 'pro Apartment (bed bugs per apartment): €4.500', '75 €/Besuch', 'Nachtrennen Abfall: €24/ Tonne']
+    .filter(s => !text.includes(s)).forEach(s => liste.push(`Pauschalen: „${s}“ fehlt (Stand Wix 23.12.).`));
+  if (!lies('agb').includes('<a href="/pauschalen/">Pauschalen</a>')) liste.push('AGB: Link auf die Pauschalen fehlt (auf Wix vorhanden).');
 }
 
 // -----------------------------------------------------------------

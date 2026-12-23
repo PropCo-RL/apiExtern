@@ -11,6 +11,7 @@ const { anfrageFormularHtml } = require('./anfrage_formular');
 const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
+const { umzugWege } = require('./umzug_wix');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 
@@ -30,12 +31,13 @@ try {
   FOOTER_HTML = hfContent.split('<!-- FOOTER -->')[1]?.split('<!-- /FOOTER -->')[0] || '';
 } catch (e) { console.warn("header_footer.html nicht gefunden."); }
 
-let IMPRESSUM_BODY = "", AGB_BODY = "", DATENSCHUTZ_BODY = "";
+let IMPRESSUM_BODY = "", AGB_BODY = "", DATENSCHUTZ_BODY = "", PAUSCHALEN_BODY = "";
 try {
   const legalContent = fs.readFileSync(path.join(__dirname, 'legal.html'), 'utf8');
   IMPRESSUM_BODY = legalContent.split('<!-- IMPRESSUM -->')[1]?.split('<!-- /IMPRESSUM -->')[0] || legalContent;
   AGB_BODY = legalContent.split('<!-- AGB -->')[1]?.split('<!-- /AGB -->')[0] || legalContent;
   DATENSCHUTZ_BODY = legalContent.split('<!-- DATENSCHUTZ -->')[1]?.split('<!-- /DATENSCHUTZ -->')[0] || legalContent;
+  PAUSCHALEN_BODY = legalContent.split('<!-- PAUSCHALEN -->')[1]?.split('<!-- /PAUSCHALEN -->')[0] || '';
 } catch (e) { console.warn("legal.html nicht gefunden."); }
 
 // === NEU: Einzelne Sektions-Dateien laden ===
@@ -195,7 +197,8 @@ function merkeAlteAdressen(rohNamen, alteAdressen) {
 }
 
 // Weiterleitungsseite, damit alte Links und Lesezeichen nicht ins Leere laufen
-function schreibeWeiterleitung(alt, neu, ortName) {
+function schreibeWeiterleitung(alt, neu, titel) {
+  const ziel = neu ? `/${neu}/` : '/';
   const dir = path.join(process.cwd(), alt);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>
@@ -203,17 +206,17 @@ function schreibeWeiterleitung(alt, neu, ortName) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="refresh" content="0; url=/${neu}/">
+  <meta http-equiv="refresh" content="0; url=${ziel}">
   <meta name="robots" content="noindex">
-  <link rel="canonical" href="https://a.l8street.com/${neu}/">
-  <title>Monteurwohnungen in ${ortName} | L8 Street</title>
+  <link rel="canonical" href="https://a.l8street.com${ziel}">
+  <title>${titel} | L8 Street</title>
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>${SHARED_CSS}</style>
 </head>
 <body>
   ${HEADER_HTML}
-  <main class="container"><p>Weiter zu <a href="/${neu}/">Monteurwohnungen in ${ortName}</a> …</p></main>
+  <main class="container"><p>Weiter zu <a href="${ziel}">${titel}</a> …</p></main>
   ${FOOTER_HTML}
 </body>
 </html>`);
@@ -416,7 +419,11 @@ async function buildSite() {
 
   Object.entries(alteAdressen)
     .filter(([alt, neu]) => !regionsMap[alt] && regionsMap[neu])
-    .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, regionsMap[neu].name));
+    .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, `Monteurwohnungen in ${regionsMap[neu].name}`));
+  // Alte Wix-Adressen (Umzug, Inhaber 23.12.); eine Stadtseite mit gleichem Namen hat Vorrang
+  umzugWege(kiEintraege.map(e => e.pfad), regionsMap)
+    .filter(([alt]) => !regionsMap[alt])
+    .forEach(([alt, neu, titel]) => schreibeWeiterleitung(alt, neu, titel));
 
   // 3. HAUPT-STARTSEITE GENERIEREN (/index.html) (Favicon-Stelle 3)
   const homepageClustersHtml = startseiteOrteHtml(regionsMap, region => startseiteKachelnHtml(region, availMap));
@@ -502,6 +509,7 @@ async function buildSite() {
   generateLegalPage('impressum', 'Impressum', IMPRESSUM_BODY);
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
+  if (PAUSCHALEN_BODY) generateLegalPage('pauschalen', 'Pauschalen', PAUSCHALEN_BODY); // Preisliste zu den AGB, Punkt Haftung (bisher Wix)
   // Foto für den Kopf der Infoseiten: wie Startseite (KF6), sonst erstes echtes Wohnungsfoto
   const ersatzFoto = apartments.map(a => parseImages(a.images)[0] || '').find(u => u && !u.includes('placeholder')) || '';
   const infoFoto = startseiteFotoUrl(apartments) || (ersatzFoto.includes('googleusercontent.com') && !ersatzFoto.includes('=w') ? `${ersatzFoto}=w1600` : ersatzFoto);

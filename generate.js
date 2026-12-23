@@ -257,6 +257,7 @@ async function buildSite() {
   const belegung = await belegungLies(); // 08.1 'cal' -> graue Tage im Buchungskalender
   const heute = process.env.L8_HEUTE || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const kiEintraege = []; // -> /llms.txt
+  const wohnungspfade = []; // alle gebauten Wohnungsseiten, auch ohne Ort
   // Nur auf eine Stadtseite verlinken, die es auch gibt (Stadtseiten entstehen aus regions bzw. city)
   const stadtSeiten = new Map(); // Schlüssel -> Name (Spalte W)
   apartments.forEach(a => parseApartmentRegions(a).regionList.forEach(n => {
@@ -273,6 +274,7 @@ async function buildSite() {
     const cleanPath = rawPath.toString().replace(/^\/+|\/+$/g, '').trim(); 
     if (!cleanPath) return;
 
+    wohnungspfade.push(cleanPath);
     const dir = path.join(process.cwd(), cleanPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
@@ -421,7 +423,7 @@ async function buildSite() {
     .filter(([alt, neu]) => !regionsMap[alt] && regionsMap[neu])
     .forEach(([alt, neu]) => schreibeWeiterleitung(alt, neu, `Monteurwohnungen in ${regionsMap[neu].name}`));
   // Alte Wix-Adressen (Umzug, Inhaber 23.12.); eine Stadtseite mit gleichem Namen hat Vorrang
-  umzugWege(kiEintraege.map(e => e.pfad), regionsMap)
+  umzugWege(wohnungspfade, regionsMap)
     .filter(([alt]) => !regionsMap[alt])
     .forEach(([alt, neu, titel]) => schreibeWeiterleitung(alt, neu, titel));
 

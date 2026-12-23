@@ -230,7 +230,8 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
 export function web_alltag_pruefe_umzug(ziel, liste = fehler) {
   const lies = (d) => (fs.existsSync(path.join(ziel, d, 'index.html')) ? fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8') : '');
   const wege = { partner: '/vermieten/', 'en/partner': '/vermieten/', mmz: '/', 'en/mmz': '/', en: '/', 'mmz/heilbronn1': '/heilbronn/', 'en/mmz/heilbronn3': '/heilbronn/',
-    'en/agb': '/agb/', 'en/datenschutz': '/datenschutz/', 'en/impressum': '/impressum/', 'en/pauschalen': '/pauschalen/', 'en/a/kf6': '/a/kf6/' };
+    'en/agb': '/agb/', 'en/datenschutz': '/datenschutz/', 'en/impressum': '/impressum/', 'en/pauschalen': '/pauschalen/', 'en/a/kf6': '/a/kf6/',
+    'en/a/ohneort': '/a/ohneort/' }; // Wohnung ohne Ort im Sheet hat trotzdem eine Seite (Copilot #95)
   Object.entries(wege).forEach(([alt, neu]) => {
     const html = lies(alt);
     if (!html.includes(`http-equiv="refresh" content="0; url=${neu}"`)) liste.push(`Alte Wix-Adresse /${alt} leitet nicht auf ${neu} weiter.`);

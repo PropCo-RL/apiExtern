@@ -73,3 +73,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 20.12. Claude-Prüfer (50_ki_claude.mjs): bei großem PR-Diff endet die Antwort leer an der Grenze von 16000 Ausgabe-Tokens (#88) – Streaming mit höherer Grenze oder Aufteilen nach Dateien.
 - 20.12. Copilot #88: verspätete Antwort von /bestaetigen kann nach „Andere E-Mail-Adresse“ die neuere Anmeldung überschreiben (gleiches Gerät, beide Codes nötig) – Anmeldeversuche mit Generation kennzeichnen.
 - 20.12. Claude-Prüfer #88: bezahlt, aber Wohnung nicht in 01.1 'd' (oder Code Import leer) -> „Zugangscode bereit“ ohne Code; Hinweis „Code folgt – bitte per WhatsApp melden“ ausgeben.
+- 23.12. (PR #94, Claude-Prüfer): Die Prüfung der festen Leiste in `pruefungen/web_alltag.mjs` schneidet den Block zu großzügig aus (bis zur Lightbox) – genauer fassen.
+- 23.12. (PR #94, Screenshot-Prüfer): Kachel ohne Betten/Zimmer im Sheet (Testfall Mühlacker) lässt am PC eine kleine Lücke zwischen Adresse und Preis.

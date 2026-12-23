@@ -1,5 +1,5 @@
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
-const { AUSSTATTUNG } = require('./ki_lesbar');
+const { wohnungFaktenHtml, wohnungAusstattungHtml, wohnungLeisteHtml, WOHNUNG_CSS } = require('./wohnung_ansicht');
 
 // Eigener Titel je Wohnung (Search Console 03.12.: gleiche Titel im selben Ort = „Duplikat“): Straße nur, wenn die Adresse
 // öffentlich ist (anonyme Wohnungen zeigen nur den Ort), dazu Zimmer und Betten
@@ -14,6 +14,7 @@ function renderApartmentHtml({
   fullAddress,
   bedrooms,
   beds,
+  bathrooms,
   price,
   proPerson,
   description,
@@ -44,7 +45,7 @@ function renderApartmentHtml({
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <style>${SHARED_CSS}${KALENDER_CSS}</style>
+  <style>${SHARED_CSS}${KALENDER_CSS}${WOHNUNG_CSS}</style>
 </head>
 <body>
 
@@ -53,28 +54,25 @@ function renderApartmentHtml({
   <main class="container">
 
     <article>
-      <div id="detail-gallery-grid" class="gallery-grid">${galleryItemsHtml}</div>
+      <div class="l8-galerie">
+        <div id="detail-gallery-grid" class="gallery-grid">${galleryItemsHtml}</div>
+        <span id="l8-galerie-zahl" class="l8-galerie-zahl"${Math.min(images.length, 5) > 1 ? '' : ' hidden'}>1 / ${Math.min(images.length, 5)}</span>
+      </div>
 
       <h2 style="margin-bottom: 0.2rem; margin-top: 1rem;">${title}</h2>
       <p style="color: var(--pico-muted-color); font-size: 0.95rem; margin-bottom: 1.5rem;">${fullAddress}</p>
       ${BEWERTUNG_KLEIN_HTML || ''}
+      ${wohnungFaktenHtml({ beds, bedrooms, bathrooms })}
 
       <div class="detail-grid-container">
         <div>
-          <p><strong>Gesamte Monteurwohnung mit eigener Küche und eigenem Badezimmer (keine geteilten Bereiche).</strong></p>
-          <div style="margin: 1rem 0;">
-            ${bedrooms ? `<p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${String(bedrooms).replace('.', ',')}</span></p>` : ''}
-            ${beds ? `<p style="margin-bottom: 0.2rem;"><strong>Einzelbetten:</strong> <span>${beds}</span></p>` : ''}
-          </div>
-          <p style="margin-bottom: 0.5rem;"><strong>Ausstattung:</strong></p>
-          <ul style="padding-left: 1.2rem; margin-bottom: 1.5rem;">
-            ${AUSSTATTUNG.map(a => `<li>${a}</li>`).join('\n            ')}
-          </ul>
+          <p style="margin-bottom: 0.7rem;"><strong>Ausstattung:</strong></p>
+          ${wohnungAusstattungHtml()}
           <p style="color: var(--pico-muted-color); font-size: 0.95rem;">${description}</p>
         </div>
 
         <div>
-          <article style="background: var(--pico-card-background-color); border: 1px solid var(--pico-border-color); padding: 1.2rem; border-radius: 12px;">
+          <article id="l8-preis" style="background: var(--pico-card-background-color); border: 1px solid var(--pico-border-color); padding: 1.2rem; border-radius: 12px;">
             ${proPerson
               ? `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">ab ${proPerson} € pro Person/Nacht</h3>
             <p style="font-size: 0.9rem; color: var(--pico-muted-color); margin-bottom: 0.4rem;">bei ${beds} Personen</p>
@@ -161,6 +159,7 @@ function renderApartmentHtml({
   </main>
 
   ${FOOTER_HTML}
+  ${wohnungLeisteHtml({ proPerson, price, freiText })}
 
   <div id="lightboxModal" class="lightbox-modal">
     <span class="lightbox-close" onclick="closeLightbox()">&times;</span>

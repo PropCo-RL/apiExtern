@@ -146,8 +146,8 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson
     ? `<p class="l8-karte-preis">ab ${proPerson} € <small>pro Person/Nacht</small></p>
-            <p class="l8-karte-preis-klein">Ganze Wohnung ab ${price} € / Nacht</p>`
-    : `<p class="l8-karte-preis">ab ${price} € <small>/ Nacht</small></p>`;
+            <p class="l8-karte-preis-klein">Ganze Wohnung ab ${price} € pro Nacht</p>`
+    : `<p class="l8-karte-preis">ab ${price} € <small>pro Nacht</small></p>`;
   const cleanPath = (apt.Apartment || apt.apartmentPath || apt.apartment || '').toString().replace(/^\/+|\/+$/g, '').trim();
   const addressDisplay = apt.isAnonymous
     ? `${apt.city || ortName} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`

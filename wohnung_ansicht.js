@@ -36,12 +36,11 @@ function wohnungAusstattungHtml() {
   return `<div class="l8-ausstattung">${AUSSTATTUNG_KURZ.map(a => `<div>${HAKEN_SVG}${a}</div>`).join('')}</div>`;
 }
 
-// Feste Leiste (nur Handy, zuerst verborgen – das Skript zeigt sie, solange Preis-Kasten und Formular nicht im Bild sind);
-// von mehreren freien Zeiten nur die erste (eine Zeile), alle stehen im Preis-Kasten
+// Feste Leiste (nur Handy, zuerst verborgen – das Skript zeigt sie, solange Preis-Kasten und Formular nicht im Bild sind)
 function wohnungLeisteHtml({ proPerson, price, freiText }) {
-  const preis = proPerson ? `<b>ab ${proPerson} €</b> <small>pro Person/Nacht</small>` : `<b>${price} €</b> <small>pro Nacht</small>`;
+  const preis = proPerson ? `<b>ab ${proPerson} €</b> <small>pro Person/Nacht</small>` : `<b>ab ${price} €</b> <small>pro Nacht</small>`;
   return `<div id="l8-leiste" class="l8-leiste" hidden>
-    <div>${preis}${freiText ? `<span>${String(freiText).split(',')[0]}</span>` : ''}</div>
+    <div>${preis}${freiText ? `<span>${freiText}</span>` : ''}</div>
     <a href="#booking-form" role="button">Zeitraum wählen</a>
   </div>${LEISTE_SKRIPT}`;
 }

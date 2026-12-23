@@ -32,7 +32,7 @@ const SUMME_BROWSER = `
       if (!start || !ende || ende <= start || !(je > 0)) return null;
       var tag = function (iso) { return new Date(iso + 'T12:00:00Z').getTime(); };
       var naechte = Math.round((tag(ende) - tag(start)) / 86400000);
-      var anzahl = Number(personen), passt = anzahl > 0 && anzahl <= Number(betten); // mehr Personen als Betten: kein Preis pro Person
+      var anzahl = Number(personen), passt = anzahl >= 2 && anzahl <= Number(betten); // wie Kachel: erst ab 2; mehr Personen als Betten: kein Preis pro Person
       var frist = new Date(tag(start) - 14 * 86400000).toISOString().slice(0, 10);
       return {
         naechte: naechte, miete: naechte * je, reinigung: je, gesamt: (naechte + 1) * je,

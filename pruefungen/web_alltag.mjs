@@ -301,6 +301,7 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   try { k = web_alltag_summe(html); } catch (e) { return liste.push(`Wohnungsseite KF6: Gesamtpreis-Skript kaputt (${e.message}).`); }
   if (typeof k.l8Rechne !== 'function') return liste.push('Wohnungsseite KF6: Gesamtpreis nach der Datumswahl fehlt.');
   const r = k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', k.L8_BETTEN) || {};
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '1', '2026-11-20', 8) || {}).proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person bei nur 1 Person (Kachel zeigt ihn erst ab 2).');
   if (k.L8_BETTEN !== 8) liste.push(`Gesamtpreis KF6: Bettenzahl ${k.L8_BETTEN}, erwartet 8 (Sheet).`);
   if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '20', '2026-11-20', 8) || {}).proPerson !== 0) liste.push('Gesamtpreis: 20 Personen in 8 Betten zeigt einen Preis pro Person (zu niedrig, irreführend).');
   if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', 0) || {}).proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person ohne Bettenzahl im Sheet.');

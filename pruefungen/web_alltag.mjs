@@ -316,6 +316,7 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   if (drei.stornoBis !== '2026-11-23') liste.push(`Storno 3 Nächte ab 30.11.: kostenfrei bis ${drei.stornoBis}, erwartet 23.11. (7 Tage laut AGB).`);
   const sieben = k.l8Rechne('2026-11-30', '2026-12-07', '89', '', '2026-11-20') || {};
   if (sieben.stornoBis !== '') liste.push('Storno 7 Nächte ab 30.11.: gilt die 14-Tage-Frist, also nicht mehr kostenfrei.');
+  if (typeof k.l8HeuteBerlin !== 'function' || !/^\d{4}-\d\d-\d\d$/.test(k.l8HeuteBerlin()) || !html.includes('L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN')) liste.push('Stornofrist rechnet mit der Uhr des Geräts statt mit dem Datum in Deutschland (Europe/Berlin).');
   if (!html.includes('Nicht kostenfrei stornierbar')) liste.push('Gesamtpreis: Hinweis „Nicht kostenfrei stornierbar“ fehlt, wenn die Frist vorbei ist.');
   if (!/bei Aufenthalten unter 7 Nächten bis 7 Tage/.test(html)) liste.push('Storno-Hinweis im Formular nennt die 7-Tage-Regel der AGB nicht.');
   if (!html.includes("l8SummeZeile(unten, 'Abrechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ fehlt.');

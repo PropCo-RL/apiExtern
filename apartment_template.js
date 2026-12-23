@@ -317,7 +317,7 @@ function renderApartmentHtml({
     }
   </script>
   ${kalenderSkript(belegt)}
-  ${summeSkript(preisBekannt === false ? '' : price)}
+  ${summeSkript(preisBekannt === false ? '' : price, beds)}
 </body>
 </html>`;
 }

@@ -291,7 +291,7 @@ export function web_alltag_summe(html) {
 // Fehlt der Preis im Sheet, baut generate.js mit dem Ersatzwert 49 € – damit darf keine Rechnung erscheinen
 function web_alltag_pruefe_summe_ohne_preis(liste) {
   const quelle = fs.readFileSync(path.join(WURZEL, 'generate.js'), 'utf8') + fs.readFileSync(path.join(WURZEL, 'apartment_template.js'), 'utf8');
-  if (!/preisBekannt: !!\(apt\.pricePerNight \|\| apt\.Preis\)/.test(quelle) || !/summeSkript\(preisBekannt === false \? '' : price\)/.test(quelle)) {
+  if (!/preisBekannt: !!\(apt\.pricePerNight \|\| apt\.Preis\)/.test(quelle) || !/summeSkript\(preisBekannt === false \? '' : price, beds\)/.test(quelle)) {
     liste.push('Gesamtpreis: Wohnung ohne Preis im Sheet würde mit dem Ersatzwert 49 € gerechnet (erfundene Summe).');
   }
 }
@@ -300,7 +300,10 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   let k;
   try { k = web_alltag_summe(html); } catch (e) { return liste.push(`Wohnungsseite KF6: Gesamtpreis-Skript kaputt (${e.message}).`); }
   if (typeof k.l8Rechne !== 'function') return liste.push('Wohnungsseite KF6: Gesamtpreis nach der Datumswahl fehlt.');
-  const r = k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20') || {};
+  const r = k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', k.L8_BETTEN) || {};
+  if (k.L8_BETTEN !== 8) liste.push(`Gesamtpreis KF6: Bettenzahl ${k.L8_BETTEN}, erwartet 8 (Sheet).`);
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '20', '2026-11-20', 8) || {}).proPerson !== 0) liste.push('Gesamtpreis: 20 Personen in 8 Betten zeigt einen Preis pro Person (zu niedrig, irreführend).');
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', 0) || {}).proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person ohne Bettenzahl im Sheet.');
   const soll = { naechte: 14, miete: 1246, reinigung: 89, gesamt: 1335, proPerson: 14, stornoBis: '2027-01-04' };
   Object.keys(soll).forEach(f => { if (r[f] !== soll[f]) liste.push(`Gesamtpreis 18.01.–01.02., 6 Personen: ${f} ist ${r[f]}, erwartet ${soll[f]}.`); });
   const kurz = k.l8Rechne('2026-11-25', '2026-11-27', '89', '', '2026-11-20') || {};

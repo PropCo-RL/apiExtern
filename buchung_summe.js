@@ -4,7 +4,7 @@
 // GOV.UK „Check answers“). Rechnung: Nächte × Preis je Nacht + einmalige Endreinigung (= ein Tagespreis, steht so in der Rechnung).
 // Nur Anzeige: gesendet wird weiter nur pricePerNight (apartment_template.js), an der Buchung selbst ändert sich nichts.
 // Preise sind netto (AGB: „netto zzgl. MwSt. und Endreinigung“) – der Betrag heißt deshalb „Gesamt netto“.
-// Nichts raten: ohne Abreise oder ohne echten Preis aus dem Sheet keine Summe; ohne Personenzahl kein Preis pro Person;
+// Nichts raten: ohne Abreise oder ohne echten Preis aus dem Sheet keine Summe; ohne Personenzahl, ohne Bettenzahl oder bei mehr Personen als Betten kein Preis pro Person;
 // „kostenfrei stornierbar bis“ nur, wenn die Anreise noch mindestens 14 Tage entfernt ist (Frist aus dem Storno-Hinweis im Formular).
 // Rechen-Teil l8Rechne läuft im Browser und im Test (pruefungen/web_alltag.mjs Fall 7b).
 // =================================================================
@@ -27,16 +27,16 @@ const PRUEFEN_HTML = `
 // Browser-Teil (als Text, damit er auch im Test läuft); Preis pro Person wie auf den Kacheln auf volle Euro abgerundet (Inhaber 18.12.)
 const SUMME_BROWSER = `
     // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei) } oder null
-    function l8Rechne(start, ende, preis, personen, heute) {
+    function l8Rechne(start, ende, preis, personen, heute, betten) {
       var je = Number(String(preis).replace(',', '.'));
       if (!start || !ende || ende <= start || !(je > 0)) return null;
       var tag = function (iso) { return new Date(iso + 'T12:00:00Z').getTime(); };
       var naechte = Math.round((tag(ende) - tag(start)) / 86400000);
-      var anzahl = Number(personen);
+      var anzahl = Number(personen), passt = anzahl > 0 && anzahl <= Number(betten); // mehr Personen als Betten: kein Preis pro Person
       var frist = new Date(tag(start) - 14 * 86400000).toISOString().slice(0, 10);
       return {
         naechte: naechte, miete: naechte * je, reinigung: je, gesamt: (naechte + 1) * je,
-        proPerson: anzahl > 0 ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
+        proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
       };
     }
     function l8Euro(zahl) { return zahl.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €'; }
@@ -64,7 +64,7 @@ const SUMME_BROWSER = `
       if (!oben || !unten) return;
       var start = document.getElementById('form-start').value, ende = document.getElementById('form-end').value;
       var personen = document.getElementById('form-guests').value, zyklus = document.getElementById('form-billing-cycle');
-      var r = l8Rechne(start, ende, L8_PREIS, personen, l8Heute());
+      var r = l8Rechne(start, ende, L8_PREIS, personen, l8Heute(), L8_BETTEN);
       oben.replaceChildren(); unten.replaceChildren();
       oben.hidden = unten.hidden = !r;
       if (!r) return;
@@ -86,11 +86,12 @@ const SUMME_BROWSER = `
     });
 `;
 
-// preis = '' (kein echter Preis im Sheet) -> keine Rechnung, die Kästen bleiben zu
-function summeSkript(preis) {
+// preis = '' (kein echter Preis im Sheet) -> keine Rechnung, die Kästen bleiben zu; betten leer -> kein Preis pro Person
+function summeSkript(preis, betten) {
   return `<script>
     // L8-SUMME
     var L8_PREIS = ${JSON.stringify(String(preis == null ? '' : preis))};
+    var L8_BETTEN = ${Number(betten) > 0 ? Number(betten) : 0};
 ${SUMME_BROWSER}  </script>`;
 }
 

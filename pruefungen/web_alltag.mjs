@@ -283,6 +283,19 @@ export function web_alltag_pruefe_belegung(html, liste = fehler) {
 //     Statt Sackgasse zeigt die Seite die andere Pforzheimer Wohnung (CS3, frei ab 30.11.) mit Foto, Preis und Link.
 //     Durchgehend freie Wohnung (HN1) zeigt nichts; nichts raten: keine Wohnung aus fremder Stadt, keine dauerhaft belegte.
 // -----------------------------------------------------------------
+// Regeln der Auswahl ohne Bau (Prüfer #101): gleiche Stadt trotz Schreibweise, Preis mit Komma, kein Preis ohne Sheet-Preis, „1 Bett“
+function web_alltag_pruefe_alternativen_regeln(liste) {
+  const { alternativenWaehle, alternativenHtml } = createRequire(import.meta.url)(path.join(WURZEL, 'wohnung_alternativen.js'));
+  const frei = [['2026-11-20', '']], w = (pfad, mehr) => ({ pfad, titel: 'Monteurwohnung', stadt: 'Mühlacker', ortKey: 'muehlacker', stadtKey: '', zeitraeume: frei, preis: '80', ...mehr });
+  const liste1 = [w('a/x', { zeitraeume: [] }), w('a/teuer', { preis: '100' }), w('a/komma', { preis: '90,50', stadt: 'Muehlacker' }), w('a/billig', {}), w('a/fremd', { ortKey: 'gera', stadt: 'Gera', preis: '10' })];
+  const wahl = alternativenWaehle(liste1, 'a/x', '2026-11-20').map(e => e.pfad).join(',');
+  if (wahl !== 'a/billig,a/komma') liste.push(`Vorschläge: erwartet a/billig,a/komma (gleicher Ort trotz Schreibweise, günstigste zuerst, Preis mit Komma), ist ${wahl}.`);
+  const html = alternativenHtml([w('a/x', { zeitraeume: [] }), w('a/ohnepreis', { preis: '', proPerson: '6', betten: 1, zimmer: '2.5' })], 'a/x', '2026-11-20');
+  if (/€/.test(html)) liste.push('Vorschlag ohne Preis im Sheet zeigt trotzdem einen Preis (Ersatzwert).');
+  if (!html.includes('1 Bett · 2,5 Zimmer')) liste.push('Vorschlag: „1 Bett · 2,5 Zimmer“ falsch geschrieben.');
+  if (/Alle Wohnungen in/.test(html)) liste.push('Vorschlag: Link zur Stadtseite ohne vorhandene Stadtseite.');
+}
+
 export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
   const seite = name => fs.readFileSync(path.join(ziel, 'a', name, 'index.html'), 'utf8');
   const kasten = html => (html.match(/<section class="l8-alt"[\s\S]*?<\/section>/) || [''])[0];
@@ -300,6 +313,7 @@ export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
   if (!/href="\/a\/kf6\/"/.test(cs3) || !cs3.includes('Sofort frei')) liste.push('CS3 (frei erst ab 30.11.): Vorschlag KF6 mit „Sofort frei“ fehlt.');
   if (kasten(seite('hn1'))) liste.push('HN1 ist durchgehend frei und zeigt trotzdem „Wunschtermin hier belegt?“.');
   if (kasten(seite('mu1'))) liste.push('MU1 (einzige Wohnung im Ort): leerer Kasten ohne Vorschläge.');
+  web_alltag_pruefe_alternativen_regeln(liste);
   const html = seite('kf6');
   if (html.indexOf('class="l8-alt"') > html.indexOf('Apartment buchen') || html.indexOf('class="l8-alt"') < html.indexOf('id="l8-preis"')) liste.push('KF6: Kasten steht nicht zwischen Preis-Kasten und Buchungsformular.');
 }

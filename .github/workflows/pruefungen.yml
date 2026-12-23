@@ -89,15 +89,15 @@ jobs:
         run: node --test pruefungen/57_design.test.mjs
       - name: Design messen (Start-, Stadt-, Wohnungsseite)
         env:
-          OUT_FILE: design.md
+          OUT_FILE: design-bericht.md
         run: node pruefungen/57_design.mjs
       - name: Bericht als PR-Kommentar posten
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('design.md') != '' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('design-bericht.md') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMMER: ${{ github.event.pull_request.number }}
-        run: node pruefungen/90_pr_kommentar.js design.md "<!-- design-pflicht -->"
+        run: node pruefungen/90_pr_kommentar.js design-bericht.md "<!-- design-pflicht -->"
       - name: Bericht in Job-Zusammenfassung
-        if: ${{ !cancelled() && hashFiles('design.md') != '' }}
-        run: cat design.md >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() && hashFiles('design-bericht.md') != '' }}
+        run: cat design-bericht.md >> "$GITHUB_STEP_SUMMARY"

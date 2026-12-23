@@ -6,7 +6,7 @@
 //     querscrollen (etwas ragt über den Bildschirm) · bild_ohne_alt · zoom_gesperrt
 //   HINWEIS (nie rot): text_abgeschnitten · schrift_klein (unter 12 px)
 // Bestand: bekannte Funde stehen in design_bestand.json und bleiben Hinweis – rot macht nur NEUES.
-// Aufruf: node pruefungen/57_design.mjs [--bestand-schreiben]   Umgebung: OUT_FILE (Bericht, Standard design.md)
+// Aufruf: node pruefungen/57_design.mjs [--bestand-schreiben]   Umgebung: OUT_FILE (Bericht, Standard design-bericht.md)
 // Exit-Code: 1 = neuer Design-Fehler, 2 = Prüfung selbst ausgefallen (Browser, Bau).
 // =================================================================
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ import { screens_starte_server } from './55_screenshots.mjs';
 const ORDNER = path.dirname(fileURLToPath(import.meta.url));
 const BESTAND_DATEI = path.join(ORDNER, 'design_bestand.json');
 const MESSUNG = path.join(ORDNER, '57_design_messung.js');
-const OUT_FILE = process.env.OUT_FILE || 'design.md';
+const OUT_FILE = process.env.OUT_FILE || 'design-bericht.md';
 const SEITEN = [['startseite', '/'], ['stadtseite', '/pforzheim/'], ['wohnungsseite', '/a/kf6/']];
 const GERAETE = [['pc', { width: 1280, height: 800 }], ['handy', { width: 390, height: 844 }], ['schmal', { width: 320, height: 700 }]];
 const ERLAUBT = /^(http:\/\/127\.0\.0\.1[:/]|https:\/\/cdn\.jsdelivr\.net\/|data:)/;

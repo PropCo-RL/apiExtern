@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { design_kontrast, design_vergleiche, design_lade_playwright, design_messe_ordner } from './57_design.mjs';
+import { design_kontrast, design_mische, design_vergleiche, design_lade_playwright, design_messe_ordner } from './57_design.mjs';
 
 const KOPF = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>T</title>';
 const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"></head>
@@ -15,6 +15,8 @@ const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, init
 <button id="winzig" style="width:18px;height:18px;padding:0;border:0;font-size:8px">ok</button><button id="nachbar" style="width:18px;height:18px;padding:0;border:0;font-size:8px">no</button>
 <div id="breit" style="width:900px;height:20px;background:#eeeeee"></div>
 <img id="ohnealt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<p id="durchsichtig" style="color:rgba(0,0,0,0.2)">Halb durchsichtige Schrift</p>
+<div id="cookie-banner" style="background:#1e293b;color:#64748b;padding:8px">Cookie-Hinweis mit blasser Schrift</div>
 <p id="knapp" style="width:80px;overflow:hidden;white-space:nowrap">Monteurwohnung Pforzheim Bertholdstraße</p>
 </body></html>`;
 const GUT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -28,6 +30,9 @@ test('Kontrast: Schwarz auf Weiß 21:1, hellgrau auf Weiß unter 4,5:1', () => {
   assert.strictEqual(Math.round(design_kontrast([0, 0, 0], [255, 255, 255])), 21);
   assert.ok(design_kontrast([184, 188, 196], [255, 255, 255]) < 4.5);
   assert.ok(design_kontrast([30, 41, 59], [246, 248, 251]) > 4.5);
+  // Schwarz mit 20 % Deckkraft auf Weiß ist blasses Grau (ca. 1,6:1), nicht 21:1
+  assert.ok(design_kontrast(design_mische([0, 0, 0, 0.2], [255, 255, 255]), [255, 255, 255]) < 2);
+  assert.deepStrictEqual(design_mische([30, 41, 59], [255, 255, 255]), [30, 41, 59]);
 });
 
 test('Bestand: bekannter Fund bleibt Hinweis, neuer Fehler macht rot, Hinweis-Regel macht nie rot', () => {
@@ -54,5 +59,7 @@ test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t
   ['kontrast', 'tippflaeche', 'querscrollen', 'bild_ohne_alt', 'zoom_gesperrt', 'text_abgeschnitten', 'schrift_klein'].forEach(r => {
     assert.ok(regeln.has(r), `Regel ${r} hat auf der schlechten Seite nicht ausgelöst (gefunden: ${[...regeln].join(', ')})`);
   });
+  assert.ok(funde.some(f => f.regel === 'kontrast' && f.kennung.startsWith('p#durchsichtig')), 'halb durchsichtige Schrift nicht als Kontrastfehler erkannt');
+  assert.ok(funde.some(f => f.seite === 'Cookie-Hinweis' && f.regel === 'kontrast'), 'Cookie-Hinweis wurde nicht gemessen');
   assert.deepStrictEqual(funde.filter(f => f.seite === '/gut/').map(f => `${f.regel} ${f.kennung}`), []);
 });

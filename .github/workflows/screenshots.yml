@@ -14,8 +14,6 @@ on:
       - 'home_s_*'
       - 'pruefungen/web_alltag.mjs'
       - 'pruefungen/55_screenshots.mjs'
-      - 'pruefungen/57_design*'
-      - 'pruefungen/design_bestand.json'
       - 'DESIGN.md'
       - '.github/workflows/screenshots.yml'
   workflow_dispatch:
@@ -62,32 +60,3 @@ jobs:
       - name: Bericht in Job-Zusammenfassung
         if: ${{ !cancelled() && hashFiles('screenshots.md') != '' }}
         run: cat screenshots.md >> "$GITHUB_STEP_SUMMARY"
-
-  # Inhaber 23.12.: feste Design-Regeln aus DESIGN.md, im Browser gemessen (ohne KI). Rot nur bei NEUEN Fehlern (Bestand: design_bestand.json).
-  design-pflicht:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Playwright installieren
-        run: |
-          npm install --no-save --no-audit --no-fund playwright@1.49.1
-          npx playwright install --with-deps chromium
-      - name: Goldener Fall (schlechte Seite muss jede Regel auslösen)
-        run: node --test pruefungen/57_design.test.mjs
-      - name: Design messen (Start-, Stadt-, Wohnungsseite)
-        env:
-          OUT_FILE: design.md
-        run: node pruefungen/57_design.mjs
-      - name: Bericht als PR-Kommentar posten
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('design.md') != '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMMER: ${{ github.event.pull_request.number }}
-        run: node pruefungen/90_pr_kommentar.js design.md "<!-- design-pflicht -->"
-      - name: Bericht in Job-Zusammenfassung
-        if: ${{ !cancelled() && hashFiles('design.md') != '' }}
-        run: cat design.md >> "$GITHUB_STEP_SUMMARY"

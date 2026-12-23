@@ -1,6 +1,6 @@
 // =================================================================
 // DESIGN-MESSUNG IM BROWSER (Inhaber 23.12., gehört zu 57_design.mjs – dort Regeln, Bestand und Bericht)
-// Wird von Playwright in die fertige Seite geladen und liefert Rohdaten: window.l8DesignMesse(geraet).
+// Wird von Playwright in die fertige Seite geladen und liefert Rohdaten: window.l8DesignMesse(geraet, nur).
 // Nur messen, nichts bewerten: Kontrast rechnet 57_design.mjs (dort getestet). DESIGN.md nennt die Regeln.
 // tests-ok: läuft nur im Browser; der goldene Fall in 57_design.test.mjs lädt diese Datei in eine schlechte und eine gute Seite
 // =================================================================
@@ -46,8 +46,8 @@
     return false;
   }
 
-  function texte() {
-    return [...document.body.querySelectorAll('*')].filter(el => hatText(el) && sichtbar(el) && !el.closest('script, style, noscript')).map(el => {
+  function texte(wurzel) {
+    return [wurzel, ...wurzel.querySelectorAll('*')].filter(el => hatText(el) && sichtbar(el) && !el.closest('script, style, noscript')).map(el => {
       const s = getComputedStyle(el);
       const knapp = /hidden|clip/.test(s.overflowX) && s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2;
       return { kennung: kennung(el), vorn: farbe(s.color), hinten: hintergrund(el), groesse: parseFloat(s.fontSize), fett: Number(s.fontWeight) >= 700, knapp, fuss: !!el.closest('footer') };
@@ -61,20 +61,34 @@
     return (gestreckt ? el.offsetParent : el).getBoundingClientRect();
   }
 
-  // WCAG 2.5.8: unter 24 × 24 px ist erlaubt, wenn im 24-px-Feld um die Mitte kein anderes Ziel liegt
+  function klein(r) {
+    return r.width < 24 || r.height < 24;
+  }
+
+  // Abstand vom Punkt zum Rechteck (0 = Punkt liegt darin)
+  function abstand(x, y, r) {
+    return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+  }
+
+  // WCAG 2.5.8: unter 24 × 24 px ist erlaubt, wenn der 24-px-Kreis um die Mitte kein anderes Ziel berührt
+  // und auch nicht den Kreis eines ebenfalls zu kleinen Nachbarn
   function zuEng(r, alle) {
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    return alle.some(a => a !== r && a.left < x + 12 && a.right > x - 12 && a.top < y + 12 && a.bottom > y - 12);
+    return alle.some(a => {
+      if (a === r) return false;
+      if (abstand(x, y, a) < 12) return true;
+      return klein(a) && Math.hypot(x - (a.left + a.width / 2), y - (a.top + a.height / 2)) < 24;
+    });
   }
 
   // Link mitten im Fließtext ist ausgenommen (WCAG 2.5.8), alles andere braucht 24 × 24 px oder genug Abstand
-  function tippflaechen() {
-    const ziele = [...document.querySelectorAll(INTERAKTIV)].filter(sichtbar).filter(el => {
+  function tippflaechen(wurzel) {
+    const ziele = [...wurzel.querySelectorAll(INTERAKTIV)].filter(sichtbar).filter(el => {
       const imText = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && hatText(el.parentElement);
       return !imText;
     }).map(el => ({ el, r: tippRechteck(el) }));
     const alle = ziele.map(z => z.r);
-    return ziele.filter(z => (z.r.width < 24 || z.r.height < 24) && zuEng(z.r, alle))
+    return ziele.filter(z => klein(z.r) && zuEng(z.r, alle))
       .map(z => ({ kennung: kennung(z.el), breite: Math.round(z.r.width), hoehe: Math.round(z.r.height), fuss: !!z.el.closest('footer') }));
   }
 
@@ -84,11 +98,14 @@
       .map(kennung).slice(0, 5);
   }
 
-  window.l8DesignMesse = (geraet) => {
+  // nur = Auswahl eines Bausteins (z. B. '#cookie-banner'): dann wird nur er gemessen; fehlt er oder ist er zu, kommt null
+  window.l8DesignMesse = (geraet, nur) => {
+    const wurzel = nur ? document.querySelector(nur) : document.body;
+    if (!wurzel || (nur && !sichtbar(wurzel))) return null;
     const viewport = (document.querySelector('meta[name=viewport]') || { content: '' }).content;
     return {
-      geraet, viewport, texte: texte(), tippflaechen: tippflaechen(), zuBreit: zuBreit(),
-      ohneAlt: [...document.querySelectorAll('img:not([alt])')].filter(sichtbar).map(kennung)
+      geraet, viewport, texte: texte(wurzel), tippflaechen: tippflaechen(wurzel), zuBreit: nur ? [] : zuBreit(),
+      ohneAlt: [...wurzel.querySelectorAll('img:not([alt])')].filter(sichtbar).map(kennung)
     };
   };
 })();

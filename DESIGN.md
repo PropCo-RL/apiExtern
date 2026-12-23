@@ -26,7 +26,7 @@ Neue Entscheidung des Inhabers → hier eintragen, im selben PR.
 ## Gemessen im PR (Job `design-pflicht`)
 
 Gemessen wird der Probe-Bau mit Testdaten auf Start-, Stadt- und Wohnungsseite, am PC (1280), Handy (390) und schmal (320).
-Fremd-Bausteine (Bewertungs-Widget, Karte) werden nicht gemessen. Quelle der Grenzwerte: WCAG 2.2 Stufe AA.
+Der Cookie-Hinweis wird mitgemessen. Fremd-Bausteine (Bewertungs-Widget, Karte) werden nicht gemessen. Quelle der Grenzwerte: WCAG 2.2 Stufe AA.
 
 | Regel | Verlangt | Stufe |
 |---|---|---|

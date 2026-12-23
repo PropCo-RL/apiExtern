@@ -1,5 +1,5 @@
 // =================================================================
-// 57 DESIGN-PFLICHT – feste Prüfung ohne KI (Inhaber 23.12., Job design-pflicht in screenshots.yml)
+// 57 DESIGN-PFLICHT – feste Prüfung ohne KI (Inhaber 23.12., Job design-pflicht in pruefungen.yml, läuft bei jedem PR)
 // Baut die Seiten mit den Testdaten aus web_alltag.mjs, öffnet Start-, Stadt- und Wohnungsseite im Browser
 // (PC 1280, Handy 390, schmal 320) und misst die Regeln aus DESIGN.md:
 //   FEHLER (PR rot): kontrast (Text unter 4,5:1, großer Text unter 3:1) · tippflaeche (unter 24 × 24 px und zu dicht, Handy) ·
@@ -61,20 +61,22 @@ export async function design_lade_playwright() {
 export async function design_messe_ordner(ordner, seiten) {
   const chromium = await design_lade_playwright();
   const server = await screens_starte_server(ordner);
-  const browser = await chromium.launch();
   const funde = new Map();
+  let browser = null;
   try {
+    browser = await chromium.launch();
     for (const [geraet, viewport] of GERAETE) {
       const seite = await browser.newPage({ viewport, isMobile: geraet !== 'pc', hasTouch: geraet !== 'pc' });
       for (const [, url] of seiten) {
         const roh = await design_messe_seite(seite, `http://127.0.0.1:${server.address().port}${url}`, geraet);
-        design_bewerte(roh, url).forEach(f => funde.set(design_schluessel(f), f));
+        if (roh.hinweis) design_bewerte(roh.hinweis, 'Cookie-Hinweis').forEach(f => funde.set(design_schluessel(f), f));
+        design_bewerte(roh.seite, url).forEach(f => funde.set(design_schluessel(f), f));
       }
       await seite.close();
     }
   } finally {
-    await browser.close();
-    server.close();
+    server.close(); // zuerst: ein offener Server hielte Node sonst am Leben, auch wenn der Browser nicht startet
+    if (browser) await browser.close().catch(() => {});
   }
   return [...funde.values()];
 }
@@ -85,9 +87,10 @@ async function design_messe_seite(seite, adresse, geraet) {
   await seite.route('**/*', weg => (ERLAUBT.test(weg.request().url()) ? weg.continue() : weg.abort()));
   await seite.goto(adresse, { waitUntil: 'load', timeout: 30000 });
   await seite.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-  await seite.addStyleTag({ content: '#cookie-banner{display:none!important}' }); // Hinweis verdeckt sonst die Seite; er wird einmal weggeklickt
   await seite.addScriptTag({ path: MESSUNG });
-  return seite.evaluate(g => window.l8DesignMesse(g), geraet);
+  const hinweis = await seite.evaluate(g => window.l8DesignMesse(g, '#cookie-banner'), geraet); // erst der Cookie-Hinweis allein …
+  await seite.addStyleTag({ content: '#cookie-banner{display:none!important}' }); // … dann die Seite ohne ihn (er verdeckt sie sonst)
+  return { hinweis, seite: await seite.evaluate(g => window.l8DesignMesse(g), geraet) };
 }
 
 // -----------------------------------------------------------------
@@ -105,14 +108,22 @@ export function design_kontrast(vorn, hinten) {
   return (hell + 0.05) / (dunkel + 0.05);
 }
 
+// Halb durchsichtige Schrift: erst mit dem Hintergrund verrechnen, sonst gilt blasses Grau als Schwarz
+export function design_mische(vorn, hinten) {
+  const a = vorn.length > 3 ? vorn[3] : 1;
+  return [0, 1, 2].map(i => vorn[i] * a + hinten[i] * (1 - a));
+}
+
+// pc: Texte + Bilder · handy: alles · schmal (320): nur das Querscrollen
 function design_bewerte(roh, seite) {
   // Der Fuß ist auf jeder Seite gleich: Funde dort zählen einmal („Fuß“), nicht je Seite
   const fund = (regel, kennung, text, fuss) => ({ regel, seite: fuss ? 'Fuß' : seite, kennung, text, stufe: FEHLER_REGELN.includes(regel) ? 'fehler' : 'hinweis' });
-  const funde = design_bewerte_texte(roh, fund);
+  const funde = roh.geraet === 'schmal' ? [] : design_bewerte_texte(roh, fund);
   if (roh.geraet !== 'pc') roh.zuBreit.forEach(k => funde.push(fund('querscrollen', k, `${k} ragt bei ${roh.geraet} über den Bildschirm`)));
-  if (roh.geraet !== 'handy') return funde.filter(f => roh.geraet === 'pc' || f.regel === 'querscrollen'); // schmal (320) prüft nur das Querscrollen
-  roh.tippflaechen.forEach(t => funde.push(fund('tippflaeche', t.kennung, `${t.kennung} ist ${t.breite} × ${t.hoehe} px und zu dicht am nächsten Ziel (24 × 24)`, t.fuss)));
+  if (roh.geraet === 'schmal') return funde;
   roh.ohneAlt.forEach(k => funde.push(fund('bild_ohne_alt', k, `${k} ohne Bildbeschreibung (alt)`)));
+  if (roh.geraet === 'pc') return funde;
+  roh.tippflaechen.forEach(t => funde.push(fund('tippflaeche', t.kennung, `${t.kennung} ist ${t.breite} × ${t.hoehe} px und zu dicht am nächsten Ziel (24 × 24)`, t.fuss)));
   const zoom = /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(roh.viewport);
   if (!roh.viewport || zoom) funde.push(fund('zoom_gesperrt', 'meta viewport', `Viewport „${roh.viewport}“: fehlt oder sperrt das Zoomen`));
   return funde;
@@ -122,7 +133,7 @@ function design_bewerte_texte(roh, fund) {
   const funde = [];
   for (const t of roh.texte) {
     const gross = t.groesse >= 24 || (t.groesse >= 18.66 && t.fett);
-    const wert = t.hinten ? design_kontrast(t.vorn, t.hinten) : 21; // null = Bild/Verlauf dahinter, nicht messbar
+    const wert = t.hinten ? design_kontrast(design_mische(t.vorn, t.hinten), t.hinten) : 21; // null = Bild/Verlauf dahinter, nicht messbar
     if (wert < (gross ? 3 : 4.5)) funde.push(fund('kontrast', t.kennung, `${t.kennung}: Kontrast ${wert.toFixed(1)}:1 (mindestens ${gross ? '3' : '4,5'}:1)`, t.fuss));
     if (t.knapp) funde.push(fund('text_abgeschnitten', t.kennung, `${t.kennung} ist abgeschnitten`, t.fuss));
     if (t.groesse < 12) funde.push(fund('schrift_klein', t.kennung, `${t.kennung}: Schrift ${t.groesse} px (unter 12 px)`, t.fuss));

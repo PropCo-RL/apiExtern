@@ -307,7 +307,7 @@ async function buildSite() {
     const htmlContent = renderApartmentHtml({
       title, fullAddress, bedrooms, beds, bathrooms: baeder[String(apt.internalTitle || '').trim().toLowerCase()] || '', price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
-      belegt, pfad: cleanPath, freiText: freiAb, anfragePfad: kiAnfragePfad(stadtKey)
+      belegt, pfad: cleanPath, preisBekannt: !!(apt.pricePerNight || apt.Preis), freiText: freiAb, anfragePfad: kiAnfragePfad(stadtKey)
     });
     if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume }); // ohne Ersatzwerte – nicht raten
 

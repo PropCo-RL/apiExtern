@@ -3,7 +3,8 @@
 // und vor „Jetzt verbindlich buchen“ dieselbe Rechnung als „Bitte prüfen“ (Baymard: fehlender Gesamtpreis = häufiger Abbruchgrund;
 // GOV.UK „Check answers“). Rechnung: Nächte × Preis je Nacht + einmalige Endreinigung (= ein Tagespreis, steht so in der Rechnung).
 // Nur Anzeige: gesendet wird weiter nur pricePerNight (apartment_template.js), an der Buchung selbst ändert sich nichts.
-// Nichts raten: ohne Abreise, ohne Zahl als Preis keine Summe; ohne Personenzahl kein Preis pro Person;
+// Preise sind netto (AGB: „netto zzgl. MwSt. und Endreinigung“) – der Betrag heißt deshalb „Gesamt netto“.
+// Nichts raten: ohne Abreise oder ohne echten Preis aus dem Sheet keine Summe; ohne Personenzahl kein Preis pro Person;
 // „kostenfrei stornierbar bis“ nur, wenn die Anreise noch mindestens 14 Tage entfernt ist (Frist aus dem Storno-Hinweis im Formular).
 // Rechen-Teil l8Rechne läuft im Browser und im Test (pruefungen/web_alltag.mjs Fall 7b).
 // =================================================================
@@ -23,11 +24,8 @@ const SUMME_HTML = `
 const PRUEFEN_HTML = `
           <div class="l8-summe" id="l8-pruefen" hidden></div>`;
 
-function summeSkript(preis) {
-  return `<script>
-    // L8-SUMME
-    var L8_PREIS = ${JSON.stringify(String(preis == null ? '' : preis))};
-
+// Browser-Teil (als Text, damit er auch im Test läuft); Preis pro Person wie auf den Kacheln auf volle Euro abgerundet (Inhaber 18.12.)
+const SUMME_BROWSER = `
     // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei) } oder null
     function l8Rechne(start, ende, preis, personen, heute) {
       var je = Number(String(preis).replace(',', '.'));
@@ -38,7 +36,7 @@ function summeSkript(preis) {
       var frist = new Date(tag(start) - 14 * 86400000).toISOString().slice(0, 10);
       return {
         naechte: naechte, miete: naechte * je, reinigung: je, gesamt: (naechte + 1) * je,
-        proPerson: anzahl > 0 ? Math.round(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
+        proPerson: anzahl > 0 ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
       };
     }
     function l8Euro(zahl) { return zahl.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €'; }
@@ -55,8 +53,9 @@ function summeSkript(preis) {
     function l8SummeRechnung(kasten, r, personen) {
       l8SummeZeile(kasten, r.naechte + (r.naechte === 1 ? ' Nacht' : ' Nächte') + ' × ' + l8Euro(r.reinigung), l8Euro(r.miete));
       l8SummeZeile(kasten, 'Einmalige Endreinigung', l8Euro(r.reinigung));
-      if (r.proPerson) l8SummeZeile(kasten, 'Bei ' + personen + ' Personen', 'ca. ' + l8Euro(r.proPerson) + ' pro Person/Nacht');
-      l8SummeZeile(kasten, 'Gesamt', l8Euro(r.gesamt), 'l8-summe-gesamt');
+      if (r.proPerson) l8SummeZeile(kasten, 'Bei ' + personen + ' Personen', 'ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht');
+      l8SummeZeile(kasten, 'Gesamt netto', l8Euro(r.gesamt), 'l8-summe-gesamt');
+      l8SummeText(kasten, 'l8-summe-klein', 'Netto-Preise, zzgl. MwSt.');
       if (r.stornoBis) l8SummeText(kasten, 'l8-summe-storno', '✓ Kostenfrei stornierbar bis ' + l8Deutsch(r.stornoBis));
     }
     // Zeichnet beide Kästen neu: unter dem Kalender („Ihr Zeitraum“) und vor dem Buchen-Knopf („Bitte prüfen“)
@@ -85,7 +84,14 @@ function summeSkript(preis) {
       if (personen) personen.addEventListener('input', l8ZeigeSumme);
       if (zyklus) zyklus.addEventListener('change', l8ZeigeSumme);
     });
-  </script>`;
+`;
+
+// preis = '' (kein echter Preis im Sheet) -> keine Rechnung, die Kästen bleiben zu
+function summeSkript(preis) {
+  return `<script>
+    // L8-SUMME
+    var L8_PREIS = ${JSON.stringify(String(preis == null ? '' : preis))};
+${SUMME_BROWSER}  </script>`;
 }
 
 module.exports = { SUMME_CSS, SUMME_HTML, PRUEFEN_HTML, summeSkript };

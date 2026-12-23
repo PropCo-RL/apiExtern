@@ -17,6 +17,7 @@ function renderApartmentHtml({
   beds,
   bathrooms,
   price,
+  preisBekannt,
   proPerson,
   description,
   aptCode,
@@ -316,7 +317,7 @@ function renderApartmentHtml({
     }
   </script>
   ${kalenderSkript(belegt)}
-  ${summeSkript(price)}
+  ${summeSkript(preisBekannt === false ? '' : price)}
 </body>
 </html>`;
 }

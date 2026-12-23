@@ -64,6 +64,11 @@
 //     Zahlungsstand als Badge der Website (badge-success/-warning/-danger), Karten und Knöpfe aus SHARED_CSS, keine eigenen Farbwerte.
 //     Je Buchung Knöpfe „Problem melden“ und „Änderung anfragen“ (Inhaber 20.12.): Fenster mit Auswahl (Zugang, Heizung/Wasser … / Verlängern,
 //     Umbuchen, Storno) und Text, Senden an /melden; danach „Eingegangen: Nr. P-…“. Gleiche Anfrage-ID beim Doppelklick -> keine zweite Meldung.
+// 20. Entwurf 3 (Inhaber 23.12., Handy-Screenshots + Recherche „UX Forschung Buchungsseite Design“): Kunde sucht am Handy eine Wohnung
+//     in Pforzheim. Kachel ohne Knopf, ganze Kachel ist EIN Link auf dem Titel „Monteurwohnung Pforzheim“ (SEO), darunter Felder
+//     „8 Betten / 4 Zimmer“ und „Details ansehen ›“. Wohnungsseite KF6: Felder 8 Einzelbetten · 4 Schlafzimmer · 1 Küche · 1,5 Bäder
+//     (Bäder nur, wenn das Sheet sie liefert – CS3 ohne), Ausstattung als kurze Häkchen-Liste, Foto-Zähler „1 / 5“, unten feste Leiste
+//     „ab 11 € pro Person/Nacht · Frei … · Zeitraum wählen“ (springt zum Buchungsformular, das unverändert bleibt).
 // Aufruf: node pruefungen/web_alltag.mjs [--ziel <ordner>]  (Ordner bleibt für Screenshots liegen)
 // =================================================================
 import fs from 'node:fs';
@@ -99,6 +104,8 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/ohneort', title: 'Monteurwohnung', internalTitle: 'X1', displayAddress: '', images: '', pricePerNight: 50 }
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
+// Bäder kommen beim Bau aus 08.1 Tab 'M' (Kopf „Title“ … „Badezimmer“, z. B. AX Hösbach 1.5); CS3 ohne Angabe -> kein Feld „Bäder“
+export const WEB_ALLTAG_BAEDER = [['Title', 'ID', 'Badezimmer'], ['Pforzheim KF F6 ', 'x', '1.5'], ['CS3', 'y', ''], ['MU1', 'z', '2']];
 export const WEB_ALLTAG_CAL = [['Pforzheim KF F6', '01.12.2026', '17.12.2026'], ['pforzheim kf f6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
 export const WEB_ALLTAG_VERFUEGBAR = { 'Pforzheim KF F6': { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
   ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])),
@@ -148,7 +155,7 @@ export function web_alltag_baue(ziel) {
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
     ? ${JSON.stringify(WEB_ALLTAG_WOHNUNGEN)} : ${JSON.stringify(WEB_ALLTAG_VERFUEGBAR)} });`);
   try {
-    const env = { ...process.env, L8_BELEGUNG_JSON: JSON.stringify(WEB_ALLTAG_CAL), L8_HEUTE: '2026-11-20', GCP_SA_KEY: '' };
+    const env = { ...process.env, L8_BELEGUNG_JSON: JSON.stringify(WEB_ALLTAG_CAL), L8_BAEDER_JSON: JSON.stringify(WEB_ALLTAG_BAEDER), L8_HEUTE: '2026-11-20', GCP_SA_KEY: '' };
     execFileSync(process.execPath, ['--import', stub, 'generate.js'], { cwd: ziel, stdio: 'pipe', timeout: 60000, env });
     return true;
   } catch (f) {
@@ -538,24 +545,27 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/Über 10\.000 Aufträge seit 2020/.test(start) || /1\.300 Firmen/.test(start)) liste.push('Startseite: Vertrauens-Fakt „Über 10.000 Aufträge seit 2020“ fehlt.');
   // Sheet schreibt halbe Zimmer mit Punkt – die Seite zeigt deutsches Komma
   const heilbronn = lies('heilbronn');
-  if (/2\.5 Zimmer/.test(heilbronn) || !/2,5 Zimmer/.test(heilbronn)) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
+  if (/2\.5 ?Zimmer/.test(heilbronn.replace(/<[^>]+>/g, '')) || !/2,5 Zimmer/.test(heilbronn.replace(/<[^>]+>/g, ''))) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
   web_alltag_pruefe_fuss(start, liste);
   web_alltag_pruefe_infoseiten(ziel, start, liste);
   web_alltag_pruefe_bewertung_fest(ziel, liste);
+  web_alltag_pruefe_entwurf3(lies, liste);
   const block = start.split('class="cluster-card"').find(b => b.includes('cluster-main-link">Heilbronn<')) || '';
   if (zahl(block, /class="apt-card"/g) !== 4) liste.push(`Startseite Heilbronn: ${zahl(block, /class="apt-card"/g)} Kacheln (erwartet 4 – eine Zeile).`);
   if (/maps\.googleapis\.com/.test(start)) liste.push('Startseite lädt Google Maps, obwohl keine Karte gezeigt wird.');
   if (zahl(gera, /class="apt-card"/g) !== 14) liste.push('Stadtseite Gera: nicht alle 14 Wohnungen im Seiteninhalt.');
   if (!/class="catalog-grid l8-gekuerzt"/.test(gera) || !/Weitere 2 Wohnungen anzeigen/.test(gera)) liste.push('Stadtseite Gera: Kürzung auf 12 mit Knopf „Weitere 2 Wohnungen anzeigen“ fehlt.');
   if (/class="catalog-grid l8-gekuerzt"/.test(lies('pforzheim'))) liste.push('Stadtseite Pforzheim (unter 13 Wohnungen) darf nicht gekürzt sein.');
-  if (/1 Betten/.test(gera) || !/1 Bett \|/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/·/g, '|'))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
-  if (/Einzelbetten:<\/strong> <span>1</.test(einBett) === false) liste.push('Wohnungsseite gera1: Bettenzahl 1 fehlt.');
-  if (/Schlafzimmer:|Einzelbetten:|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  if (/1 Betten/.test(gera) || !/1 Bett 1 Zimmer/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
+  if (!/<b>1<\/b> Einzelbett</.test(einBett)) liste.push('Wohnungsseite gera1: Bettenzahl „1 Einzelbett“ fehlt.');
+  const faktenOhne = ((ohne.match(/<div class="l8-fakten">[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/Einzelbett|Schlafzimmer/.test(faktenOhne) || /4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  if (faktenOhne !== '1 Küche 2 Bäder') liste.push(`Wohnungsseite MU1 (nur Bäder im Sheet): Felder „1 Küche · 2 Bäder“ erwartet, ist „${faktenOhne}“.`);
   const karteOhne = lies('muehlacker').split('<article class="apt-card">').find(k => k.includes('Teststraße 1')) || '';
-  if (!karteOhne || /l8-karte-daten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
+  if (!karteOhne || /l8-karte-fakten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
   const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];
   if (!/l8-cookie-nein/.test(banner) || !/l8-cookie-ja/.test(banner) || /secondary outline/.test(banner)) liste.push('Cookie-Hinweis: Knöpfe „Ablehnen“/„Akzeptieren“ nicht im lesbaren Stil.');
   // Inhaber 18.12. (wie Limehome): „Akzeptieren“ zuerst, beide Knöpfe gleich groß und gleich gestaltet (kein Drängen)
@@ -563,6 +573,35 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/Google Analytics/.test(banner) || !/Google Ads/.test(banner)) liste.push('Cookie-Hinweis nennt Google Analytics/Google Ads nicht mehr.');
   const kopf = (start.match(/<header[\s\S]*?<\/header>/) || [''])[0];
   if (!/<svg/.test(kopf) || !/wa\.me\/4917684801295/.test(kopf)) liste.push('Kopf: WhatsApp-Zeichen an der Nummer fehlt.');
+}
+
+// -----------------------------------------------------------------
+// 20. ALLTAGSFALL ENTWURF 3 (Inhaber 23.12.): Kachel ohne Knopf, Felder mit Zahlen, feste Leiste auf der Wohnungsseite
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_entwurf3(lies, liste = fehler) {
+  const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const karte = lies('pforzheim').split('<article class="apt-card">').find(k => k.includes('Bertholdstraße 19')) || '';
+  if (/Details (&amp;|&) Buchen|role="button"/.test(karte)) liste.push('Kachel KF6: Knopf „Details & Buchen“ noch da.');
+  if ((karte.match(/<a /g) || []).length !== 1 || !/<h4><a href="\/a\/kf6\/" class="l8-karte-link">Monteurwohnung Pforzheim<\/a><\/h4>/.test(karte)) liste.push('Kachel KF6: genau EIN Link auf dem Titel „Monteurwohnung Pforzheim“ (ganze Kachel antippbar) fehlt.');
+  if (!/class="l8-karte-fakten"/.test(karte) || !text(karte).includes('8 Betten 4 Zimmer')) liste.push('Kachel KF6: Felder „8 Betten / 4 Zimmer“ fehlen.');
+  if (!/Details ansehen/.test(karte)) liste.push('Kachel KF6: Hinweis „Details ansehen ›“ fehlt.');
+  const kf6 = lies('a/kf6'), fakten = text((kf6.match(/<div class="l8-fakten">[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]);
+  if (!fakten.includes('8 Einzelbetten 4 Schlafzimmer 1 Küche 1,5 Bäder')) liste.push(`Wohnungsseite KF6: Felder „8 Einzelbetten · 4 Schlafzimmer · 1 Küche · 1,5 Bäder“ fehlen: ${fakten || 'leer'}.`);
+  if (/Bäder|> Bad</.test((lies('a/cs3').match(/<div class="l8-fakten">[\s\S]*?<\/div>\s*<\/div>/) || [''])[0])) liste.push('Wohnungsseite CS3: Bäder-Zahl ohne Angabe im Sheet (geraten).');
+  if (/Gesamte Monteurwohnung mit eigener Küche|<li>Voll ausgestattete Küche<\/li>/.test(kf6) || !/class="l8-ausstattung"/.test(kf6) || !text(kf6).includes('WLAN gratis')) liste.push('Wohnungsseite KF6: Ausstattung nicht als kurze Häkchen-Liste (weniger Text).');
+  if (!/id="l8-galerie-zahl"[^>]*>1 \/ 5</.test(kf6)) liste.push('Wohnungsseite KF6: Foto-Zähler „1 / 5“ fehlt.');
+  web_alltag_pruefe_leiste(kf6, lies('a/mu1'), text, liste);
+}
+
+// Feste Leiste unten (nur Handy): Preis, „Frei …“, Knopf „Zeitraum wählen“ -> Buchungsformular; erst per Skript sichtbar (nie über Formular/Cookie-Hinweis)
+export function web_alltag_pruefe_leiste(kf6, ohne, text, liste = fehler) {
+  const leiste = (kf6.match(/<div id="l8-leiste"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0];
+  if (!/<div id="l8-leiste" class="l8-leiste" hidden>/.test(leiste)) liste.push('Wohnungsseite KF6: feste Leiste fehlt oder ist nicht zuerst verborgen.');
+  if (!text(leiste).includes('ab 11 € pro Person/Nacht') || !/Frei/.test(leiste)) liste.push(`Leiste KF6: „ab 11 € pro Person/Nacht“ oder „Frei …“ fehlt: ${text(leiste)}.`);
+  if (!/<a href="#booking-form" role="button">Zeitraum wählen<\/a>/.test(leiste)) liste.push('Leiste KF6: Knopf „Zeitraum wählen“ zum Buchungsformular fehlt.');
+  if (!text((ohne.match(/<div id="l8-leiste"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]).includes('70 € pro Nacht')) liste.push('Leiste MU1 (ohne Bettenzahl): „70 € pro Nacht“ fehlt (kein geratener Preis pro Person).');
+  if (!/<form id="booking-form" onsubmit="handleBookingSubmit\(event\)">/.test(kf6) || !/Jetzt verbindlich buchen/.test(kf6)) liste.push('Wohnungsseite KF6: Buchungsformular verändert.');
+  if (!/l8LeistePruefe/.test(kf6) || !/cookie-banner/.test((kf6.match(/function l8LeistePruefe[\s\S]*?\n    \}/) || [''])[0])) liste.push('Leiste: Skript blendet sie nicht aus, solange Formular/Preis im Bild oder der Cookie-Hinweis offen ist.');
 }
 
 // -----------------------------------------------------------------

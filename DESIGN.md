@@ -13,6 +13,7 @@ Neue Entscheidung des Inhabers → hier eintragen, im selben PR.
 - Wohnungsseite: Felder mit Zahlen (Einzelbetten, Schlafzimmer, Küche, Bäder), Ausstattung als kurze Häkchen-Liste, wenig Fließtext.
 - Preis: zuerst „ab X € pro Person/Nacht“, darunter „Ganze Wohnung ab Y € pro Nacht“. Immer „pro Nacht“, nie „/ Nacht“, nie „Festpreis“.
 - Buchungsformular: nach der Datumswahl steht der Gesamtpreis unter dem Kalender (Nächte × Preis + einmalige Endreinigung = ein Tagespreis, als „Gesamt netto, zzgl. MwSt.“), vor „Jetzt verbindlich buchen“ dieselbe Rechnung als „Bitte prüfen“. Der Preis pro Person steht dort nur klein in Klammern unter dem Gesamtpreis, nicht als Rechenzeile. „Kostenfrei stornierbar bis <Datum>“ nach AGB (14 Tage vor Anreise, bei Aufenthalt unter 7 Nächten 7 Tage), danach „Nicht kostenfrei stornierbar“.
+- Keine Sackgasse: Ist eine Wohnung nicht durchgehend frei, steht zwischen Preis-Kasten und Buchungsformular „Wunschtermin hier belegt?“ mit bis zu zwei anderen Wohnungen im selben Ort (Foto, Betten/Zimmer, Preis, „Sofort frei“ / „Frei ab <Datum>“) und dem Link zur Stadtseite.
 - Verfügbarkeit: „Frei ab <Datum>“, nie „von–bis“. Belegte Tage zeigt der Kalender.
 - Handy, Wohnungsseite: feste Leiste unten mit Preis, „Frei ab“ und Knopf „Zeitraum wählen“ – nicht über Preis-Kasten, Formular, Tastatur oder Cookie-Hinweis.
 - Nichts raten: ein Feld oder Preis erscheint nur mit Angabe aus dem Sheet.

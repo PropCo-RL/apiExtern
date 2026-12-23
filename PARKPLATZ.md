@@ -77,3 +77,6 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 23.12. (PR #94, Screenshot-Prüfer): Kachel ohne Betten/Zimmer im Sheet (Testfall Mühlacker) lässt am PC eine kleine Lücke zwischen Adresse und Preis.
 - 23.12. (Recherche Buchungsbereich): Knopf „Jetzt verbindlich buchen“ – für Verbraucher verlangt § 312j BGB „zahlungspflichtig bestellen“ oder gleich klare Worte; bei gemischten Kunden vom Anwalt prüfen lassen (keine Rechtsberatung).
 - 23.12. (Design-Pflicht): 21 Hinweise „Schrift unter 12 px“ (Kachel-Schilder, Kalender-Wochentage, Fuß „Auch in …“) – bei Gelegenheit auf 12 px anheben.
+- 23.12. (PR #98, Screenshot-Prüfer): Feste Leiste am Handy – der Preis bricht unschön um („ab 11 € pro / Person/Nacht“).
+- 23.12. (PR #98, Screenshot-Prüfer): Testseiten – Kachel Bertholdstraße 19 zeigt „Sofort verfügbar“, die Wohnungsseite „Frei ab 20.11.2026“; prüfen, ob nur Testdaten oder echter Widerspruch.
+- 23.12. (PR #98, Claude-Prüfer): `web_alltag_pruefe_summe_ohne_preis` prüft nur den Quelltext – besser eine Testwohnung ohne Preis bauen und das Ergebnis prüfen.

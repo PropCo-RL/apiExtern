@@ -126,6 +126,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_summe(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_eindeutig(ziel);
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
@@ -274,6 +275,39 @@ export function web_alltag_pruefe_belegung(html, liste = fehler) {
   if (!/pricePerNight: "89"/.test(html)) liste.push('Buchung schickt den Preis (89 € je Nacht, ganze Wohnung) nicht mit.');
   if (/rechtssicher erfasst/.test(html) || !html.includes('Vielen Dank! Ihre Buchung ist eingegangen.')) liste.push('Meldung nach dem Buchen: „Vielen Dank! Ihre Buchung ist eingegangen.“ fehlt (Inhaber 01.12.).');
   if (/id="form-start"[^>]*type="date"|type="date"[^>]*id="form-start"/.test(html)) liste.push('Anreise ist noch das Browser-Datumsfeld (ohne graue Tage).');
+}
+
+// -----------------------------------------------------------------
+// 7b. ALLTAGSFALL GESAMTPREIS (Inhaber 23.12.): Bauleiter wählt 18.01.–01.02. für 6 Mann und sieht sofort, was es kostet:
+//     14 Nächte × 89 € + einmalige Endreinigung (ein Tagespreis) = 1.335 €; dasselbe steht vor „Jetzt verbindlich buchen“.
+// -----------------------------------------------------------------
+export function web_alltag_summe(html) {
+  const skript = (html.match(/<script>\s*\/\/ L8-SUMME([\s\S]*?)<\/script>/) || [])[1] || '';
+  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date, JSON, Math, String, Number };
+  vm.runInNewContext(skript, kontext, { timeout: 2000 });
+  return kontext;
+}
+
+export function web_alltag_pruefe_summe(html, liste = fehler) {
+  let k;
+  try { k = web_alltag_summe(html); } catch (e) { return liste.push(`Wohnungsseite KF6: Gesamtpreis-Skript kaputt (${e.message}).`); }
+  if (typeof k.l8Rechne !== 'function') return liste.push('Wohnungsseite KF6: Gesamtpreis nach der Datumswahl fehlt.');
+  const r = k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20') || {};
+  const soll = { naechte: 14, miete: 1246, reinigung: 89, gesamt: 1335, proPerson: 15, stornoBis: '2027-01-04' };
+  Object.keys(soll).forEach(f => { if (r[f] !== soll[f]) liste.push(`Gesamtpreis 18.01.–01.02., 6 Personen: ${f} ist ${r[f]}, erwartet ${soll[f]}.`); });
+  const kurz = k.l8Rechne('2026-11-25', '2026-11-27', '89', '', '2026-11-20') || {};
+  if (kurz.gesamt !== 267) liste.push(`Gesamtpreis 2 Nächte: ${kurz.gesamt}, erwartet 267 (2 × 89 + Endreinigung 89).`);
+  if (kurz.stornoBis !== '') liste.push('Gesamtpreis: Anreise in 5 Tagen zeigt trotzdem „kostenfrei stornierbar“.');
+  if (kurz.proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person wird ohne Personenzahl geraten.');
+  if (k.l8Rechne('2027-01-18', '', '89', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Abreise gezeigt.');
+  if (k.l8Rechne('2027-01-18', '2027-02-01', 'auf Anfrage', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Zahl als Preis gezeigt.');
+  if (!/id="l8-summe"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Ihr Zeitraum“ unter dem Kalender fehlt oder ist ohne Auswahl sichtbar.');
+  if (!/id="l8-pruefen"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Bitte prüfen“ vor dem Buchen-Knopf fehlt.');
+  if (html.indexOf('id="l8-pruefen"') > html.indexOf('Jetzt verbindlich bu')) liste.push('„Bitte prüfen“ steht nicht vor dem Buchen-Knopf.');
+  if (!html.includes('Einmalige Endreinigung')) liste.push('Gesamtpreis: Zeile „Einmalige Endreinigung“ fehlt.');
+  [['form-company', 'organization'], ['form-email', 'email'], ['form-phone', 'tel'], ['form-street', 'address-line1'], ['form-zip', 'postal-code'], ['form-city', 'address-level2']].forEach(([id, wert]) => {
+    if (!new RegExp(`id="${id}"[^>]*autocomplete="${wert}"`).test(html)) liste.push(`Formular: Feld ${id} ohne autocomplete="${wert}" (Handy füllt nicht selbst aus).`);
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();

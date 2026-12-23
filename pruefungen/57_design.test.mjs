@@ -12,7 +12,7 @@ const KOPF = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>
 const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"></head>
 <body style="margin:0;background:#ffffff;font:16px Arial">
 <p id="blass" style="color:#b8bcc4">Preis ab 89 € pro Nacht – kaum lesbar</p>
-<button id="winzig" style="width:18px;height:18px;padding:0;border:0;font-size:8px">x</button>
+<button id="winzig" style="width:18px;height:18px;padding:0;border:0;font-size:8px">ok</button><button id="nachbar" style="width:18px;height:18px;padding:0;border:0;font-size:8px">no</button>
 <div id="breit" style="width:900px;height:20px;background:#eeeeee"></div>
 <img id="ohnealt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
 <p id="knapp" style="width:80px;overflow:hidden;white-space:nowrap">Monteurwohnung Pforzheim Bertholdstraße</p>

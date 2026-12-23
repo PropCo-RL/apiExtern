@@ -75,3 +75,5 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 20.12. Claude-Prüfer #88: bezahlt, aber Wohnung nicht in 01.1 'd' (oder Code Import leer) -> „Zugangscode bereit“ ohne Code; Hinweis „Code folgt – bitte per WhatsApp melden“ ausgeben.
 - 23.12. (PR #94, Claude-Prüfer): Die Prüfung der festen Leiste in `pruefungen/web_alltag.mjs` schneidet den Block zu großzügig aus (bis zur Lightbox) – genauer fassen.
 - 23.12. (PR #94, Screenshot-Prüfer): Kachel ohne Betten/Zimmer im Sheet (Testfall Mühlacker) lässt am PC eine kleine Lücke zwischen Adresse und Preis.
+- 23.12. (Recherche Buchungsbereich): Knopf „Jetzt verbindlich buchen“ – für Verbraucher verlangt § 312j BGB „zahlungspflichtig bestellen“ oder gleich klare Worte; bei gemischten Kunden vom Anwalt prüfen lassen (keine Rechtsberatung).
+- 23.12. (Design-Pflicht): 21 Hinweise „Schrift unter 12 px“ (Kachel-Schilder, Kalender-Wochentage, Fuß „Auch in …“) – bei Gelegenheit auf 12 px anheben.

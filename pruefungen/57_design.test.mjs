@@ -80,3 +80,13 @@ test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t
   assert.ok(hat('tippflaeche', 'a#pfeil'), 'kleiner Link mit Pfeil-::after gilt fälschlich als große Fläche');
   assert.deepStrictEqual(funde.filter(f => f.seite === '/gut/').map(f => `${f.regel} ${f.kennung}`), []);
 });
+
+// Copilot #97: Bericht „design.md“ und Standard „DESIGN.md“ sind auf Mac/Windows dieselbe Datei – ein lokaler Lauf überschriebe den Standard
+test('Bericht der Design-Pflicht heißt nicht wie der Design-Standard (Groß-/Kleinschreibung egal)', () => {
+  const lies = datei => fs.readFileSync(new URL(`../${datei}`, import.meta.url), 'utf8');
+  const lokal = (lies('pruefungen/57_design.mjs').match(/process\.env\.OUT_FILE \|\| '([^']+)'/) || [])[1];
+  const ablauf = [...lies('.github/workflows/pruefungen.yml').matchAll(/OUT_FILE:\s*(.+)/g)].map(m => m[1].trim().replace(/^['"]|['"]$/g, ''));
+  assert.strictEqual(lokal, 'design-bericht.md', 'lokaler Standardname des Berichts');
+  assert.ok(ablauf.length > 0, 'OUT_FILE im Workflow nicht gefunden');
+  ablauf.forEach(name => assert.strictEqual(name, 'design-bericht.md', 'OUT_FILE im Workflow (die Folgeschritte lesen genau diese Datei)'));
+});

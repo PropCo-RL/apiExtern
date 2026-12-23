@@ -150,9 +150,9 @@ function dienst_lies_json(text) {
 }
 
 // ---------- HTTP ----------
-// Browser verlangen genau eine Adresse: die anfragende, wenn sie erlaubt ist (Umzug auf www.l8street.com, Inhaber 23.12.)
+// Browser verlangen genau eine Adresse (Umzug auf www.l8street.com, Inhaber 23.12.): immer der eigene Eintrag aus DIENST_KONFIG, nie der Wert des Besuchers
 export function dienst_erlaubte_herkunft(origin) {
-  return DIENST_KONFIG.herkunft.includes(origin) ? origin : DIENST_KONFIG.herkunft[0];
+  return DIENST_KONFIG.herkunft.find(adresse => adresse === origin) || DIENST_KONFIG.herkunft[0];
 }
 
 function dienst_antworte(antwort, ergebnis, origin) {

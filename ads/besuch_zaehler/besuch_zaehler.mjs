@@ -69,9 +69,9 @@ export function besuch_ki_antwort(status) {
 }
 
 // ---------- reine Logik (getestet) ----------
-// Browser verlangen in der Antwort genau eine Adresse: die anfragende, wenn sie erlaubt ist (Umzug auf www.l8street.com, Inhaber 23.12.)
+// Browser verlangen in der Antwort genau eine Adresse (Umzug auf www.l8street.com, Inhaber 23.12.): immer der eigene Eintrag aus KONFIG, nie der Wert des Besuchers
 export function besuch_erlaubte_herkunft(origin) {
-  return KONFIG.herkunftErlaubt.includes(origin) ? origin : KONFIG.herkunftErlaubt[0];
+  return KONFIG.herkunftErlaubt.find(adresse => adresse === origin) || KONFIG.herkunftErlaubt[0];
 }
 
 export function besuch_lies_json(text) {
@@ -151,6 +151,11 @@ async function besuch_schreibe_bigquery(zeile, ziel) {
 }
 
 // ---------- HTTP ----------
+export function besuch_baue_kopf(origin) {
+  return { 'Access-Control-Allow-Origin': besuch_erlaubte_herkunft(origin), Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST',
+    'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
+}
+
 function besuch_starte_dienst() {
   http.createServer((anfrage, antwort) => {
     let text = '';
@@ -162,8 +167,7 @@ function besuch_starte_dienst() {
       } catch (fehler) {
         console.error(String(fehler.message || fehler).slice(0, 400));
       }
-      antwort.writeHead(status, { 'Access-Control-Allow-Origin': besuch_erlaubte_herkunft(anfrage.headers.origin), Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST',
-        'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' });
+      antwort.writeHead(status, besuch_baue_kopf(anfrage.headers.origin));
       antwort.end(String(anfrage.url).split('?')[0] === '/ki-anfrage' ? besuch_ki_antwort(status) : '');
     });
   }).listen(Number(process.env.PORT) || 8080);

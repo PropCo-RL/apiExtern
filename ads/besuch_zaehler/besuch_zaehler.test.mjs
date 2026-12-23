@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { KONFIG, besuch_bearbeite_anfrage, besuch_baue_zeile, besuch_pruefe_seite, besuch_stadt_aus_seite,
-  besuch_pruefe_herkunft, besuch_pruefe_aktion, besuch_geraet, besuch_lies_json, besuch_baue_jwt, besuch_erlaubte_herkunft } from './besuch_zaehler.mjs';
+  besuch_pruefe_herkunft, besuch_pruefe_aktion, besuch_geraet, besuch_lies_json, besuch_baue_jwt, besuch_erlaubte_herkunft, besuch_baue_kopf } from './besuch_zaehler.mjs';
 
 const ANDROID_01_12 = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36';
 const IPHONE_01_12 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.8127.35 Mobile/15E148 Safari/604.1';
@@ -59,6 +59,7 @@ test('Umzug: Aufruf und Formular von a. und www. werden angenommen, Antwort nenn
     assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: adresse }), formular, JETZT, schreibe, '/anfrage', null), 201);
     assert.deepEqual(zeilen.map(z => z.stadt), ['heilbronn', 'Heilbronn']);
     assert.equal(besuch_erlaubte_herkunft(adresse), adresse);
+    assert.deepEqual([besuch_baue_kopf(adresse)['Access-Control-Allow-Origin'], besuch_baue_kopf(adresse).Vary], [adresse, 'Origin']);
   }
   assert.equal(besuch_erlaubte_herkunft('https://evil.example'), 'https://a.l8street.com');
   assert.equal(besuch_erlaubte_herkunft(undefined), 'https://a.l8street.com');

@@ -54,11 +54,12 @@ function alternativeKarteHtml(e) {
   const fakten = [betten ? `${betten} ${betten === 1 ? 'Bett' : 'Betten'}` : '', zimmer ? `${String(zimmer).replace('.', ',')} Zimmer` : ''].filter(Boolean).join(' · ');
   // Preis nur mit echtem Nachtpreis aus dem Sheet (proPerson kann sonst aus einem Ersatzwert stammen)
   const preis = !altZahl(e.preis) ? '' : e.proPerson ? `ab ${e.proPerson} € pro Person/Nacht` : `ab ${e.preis} € pro Nacht`;
+  const ganz = altZahl(e.preis) && e.proPerson ? `Ganze Wohnung ab ${e.preis} € pro Nacht` : ''; // Design-Standard: zweite Preiszeile
   const frei = e.freiAb ? `Frei ab ${altDeutsch(e.freiAb)}` : 'Sofort frei';
   const bild = e.bild ? `<img src="${altSicher(e.bild)}" alt="${altSicher(e.titel)}" loading="lazy" width="92" height="70">` : '';
   return `
           <a class="l8-alt-karte" href="/${altSicher(e.pfad)}/">${bild}
-            <div><strong>${altSicher(e.titel)}</strong>${fakten ? `<span>${altSicher(fakten)}</span>` : ''}${preis ? `<span class="l8-alt-preis">${altSicher(preis)}</span>` : ''}<span class="l8-alt-frei">${frei}</span></div>
+            <div><strong>${altSicher(e.titel)}</strong>${fakten ? `<span>${altSicher(fakten)}</span>` : ''}${preis ? `<span class="l8-alt-preis">${altSicher(preis)}</span>` : ''}${ganz ? `<span>${altSicher(ganz)}</span>` : ''}<span class="l8-alt-frei">${frei}</span></div>
           </a>`;
 }
 

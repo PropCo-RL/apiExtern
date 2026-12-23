@@ -28,7 +28,7 @@ const PRUEFEN_HTML = `
 
 // Browser-Teil (als Text, damit er auch im Test läuft); Preis pro Person wie auf den Kacheln auf volle Euro abgerundet (Inhaber 18.12.)
 const SUMME_BROWSER = `
-    // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei) } oder null
+    // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei, null = Datum unbekannt) } oder null
     function l8Rechne(start, ende, preis, personen, heute, betten) {
       var je = Number(String(preis).replace(',', '.'));
       if (!start || !ende || ende <= start || !(je > 0)) return null;
@@ -39,12 +39,12 @@ const SUMME_BROWSER = `
       var frist = new Date(tag(start) - stornoTage * 86400000).toISOString().slice(0, 10);
       return {
         naechte: naechte, miete: naechte * je, reinigung: je, gesamt: (naechte + 1) * je,
-        proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
+        proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: !heute ? null : frist >= heute ? frist : ''
       };
     }
     // Stornofrist gilt nach deutschem Datum, nicht nach der Uhr des Geräts (Kunde im Ausland)
     function l8HeuteBerlin() {
-      try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); } catch (e) { return new Date().toISOString().slice(0, 10); }
+      try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); } catch (e) { return ''; } // unbekannt -> keine Aussage zur Frist
     }
     function l8Euro(zahl) { return zahl.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €'; }
     function l8SummeZeile(kasten, links, rechts, klasse) {
@@ -64,6 +64,7 @@ const SUMME_BROWSER = `
       if (r.proPerson) l8SummeText(kasten, 'l8-summe-klein', '(ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht bei ' + personen + ' Personen)');
       l8SummeText(kasten, 'l8-summe-klein', 'Netto-Preise, zzgl. MwSt.');
       if (r.stornoBis) l8SummeText(kasten, 'l8-summe-storno', '✓ Kostenfrei stornierbar bis ' + l8Deutsch(r.stornoBis));
+      else if (r.stornoBis === null) l8SummeText(kasten, 'l8-summe-klein', 'Stornierung: es gelten die AGB.');
       else l8SummeText(kasten, 'l8-summe-storno l8-summe-storno-nein', '✕ Nicht kostenfrei stornierbar');
     }
     // Zeichnet beide Kästen neu: unter dem Kalender („Ihr Zeitraum“) und vor dem Buchen-Knopf („Bitte prüfen“)

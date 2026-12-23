@@ -207,6 +207,7 @@ ${ALTERNATIVEN_PLATZ}
         if (i === stepNum) tab.classList.add('active');
       }
       currentStep = stepNum;
+      if (typeof l8ZeigeSumme === 'function') l8ZeigeSumme(); // Frist und Summe beim Schrittwechsel neu rechnen
     }
 
     function openLightbox(index) { 

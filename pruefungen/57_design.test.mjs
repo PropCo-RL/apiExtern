@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { design_kontrast, design_mische, design_vergleiche, design_lade_playwright, design_messe_ordner } from './57_design.mjs';
+import { design_kontrast, design_mische, design_zoom_gesperrt, design_vergleiche, design_lade_playwright, design_messe_ordner } from './57_design.mjs';
 
 const KOPF = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>T</title>';
 const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"></head>
@@ -16,7 +16,11 @@ const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, init
 <div id="breit" style="width:900px;height:20px;background:#eeeeee"></div>
 <img id="ohnealt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
 <p id="durchsichtig" style="color:rgba(0,0,0,0.2)">Halb durchsichtige Schrift</p>
-<div id="cookie-banner" style="background:#1e293b;color:#64748b;padding:8px">Cookie-Hinweis mit blasser Schrift</div>
+<div id="cookie-banner" style="background:#1e293b;color:#64748b;padding:8px">Cookie-Hinweis mit blasser Schrift<div style="width:900px;height:4px">breiter Knopf</div></div>
+<style>#feld::placeholder{color:#f4f4f4}#pfeil{position:relative}#pfeil::after{content:"›";position:absolute;right:-6px}</style>
+<input id="feld" placeholder="Im Kalender wählen" style="background:#ffffff;border:1px solid #ccc;font-size:16px;height:40px">
+<span id="tag" style="color:#d0d0d0">7</span>
+<div style="position:relative;height:40px"><a id="pfeil" href="#a" style="display:inline-block;width:18px;height:18px;font-size:8px">aa</a><a id="pfeil2" href="#b" style="display:inline-block;width:18px;height:18px;font-size:8px">bb</a></div>
 <p id="knapp" style="width:80px;overflow:hidden;white-space:nowrap">Monteurwohnung Pforzheim Bertholdstraße</p>
 </body></html>`;
 const GUT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -33,6 +37,14 @@ test('Kontrast: Schwarz auf Weiß 21:1, hellgrau auf Weiß unter 4,5:1', () => {
   // Schwarz mit 20 % Deckkraft auf Weiß ist blasses Grau (ca. 1,6:1), nicht 21:1
   assert.ok(design_kontrast(design_mische([0, 0, 0, 0.2], [255, 255, 255]), [255, 255, 255]) < 2);
   assert.deepStrictEqual(design_mische([30, 41, 59], [255, 255, 255]), [30, 41, 59]);
+});
+
+test('Zoom: gesperrt bei user-scalable=NO oder maximum-scale unter 2, sonst frei', () => {
+  assert.strictEqual(design_zoom_gesperrt('width=device-width, initial-scale=1.0'), false);
+  assert.strictEqual(design_zoom_gesperrt('width=device-width, maximum-scale=5'), false);
+  assert.strictEqual(design_zoom_gesperrt('width=device-width, user-scalable=NO'), true);
+  assert.strictEqual(design_zoom_gesperrt('width=device-width, initial-scale=0.5, maximum-scale=0.5'), true);
+  assert.strictEqual(design_zoom_gesperrt('width=device-width, maximum-scale=1.0'), true);
 });
 
 test('Bestand: bekannter Fund bleibt Hinweis, neuer Fehler macht rot, Hinweis-Regel macht nie rot', () => {
@@ -61,5 +73,10 @@ test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t
   });
   assert.ok(funde.some(f => f.regel === 'kontrast' && f.kennung.startsWith('p#durchsichtig')), 'halb durchsichtige Schrift nicht als Kontrastfehler erkannt');
   assert.ok(funde.some(f => f.seite === 'Cookie-Hinweis' && f.regel === 'kontrast'), 'Cookie-Hinweis wurde nicht gemessen');
+  assert.ok(funde.some(f => f.seite === 'Cookie-Hinweis' && f.regel === 'querscrollen'), 'zu breiter Cookie-Hinweis nicht erkannt');
+  const hat = (regel, anfang) => funde.some(f => f.seite === '/' && f.regel === regel && f.kennung.startsWith(anfang));
+  assert.ok(hat('kontrast', 'input#feld'), 'blasser Platzhalter im Formularfeld nicht erkannt');
+  assert.ok(hat('kontrast', 'span#tag'), 'einstelliger Text (Kalendertag) nicht gemessen');
+  assert.ok(hat('tippflaeche', 'a#pfeil'), 'kleiner Link mit Pfeil-::after gilt fälschlich als große Fläche');
   assert.deepStrictEqual(funde.filter(f => f.seite === '/gut/').map(f => `${f.regel} ${f.kennung}`), []);
 });

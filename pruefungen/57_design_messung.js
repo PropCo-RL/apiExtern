@@ -28,8 +28,15 @@
     return [255, 255, 255];
   }
 
-  function hatText(el) {
-    return [...el.childNodes].some(k => k.nodeType === 3 && k.textContent.trim().length > 1);
+  // ab = Mindestlänge: 1 für die Textmessung (auch Kalendertag „7“), 2 für „steht mitten im Fließtext“
+  function hatText(el, ab) {
+    return [...el.childNodes].some(k => k.nodeType === 3 && k.textContent.trim().length >= ab);
+  }
+
+  // Formularfeld mit sichtbarem Wert oder Platzhalter (hat keinen Textknoten)
+  function feldText(el) {
+    if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || /^(checkbox|radio|hidden|range|file|color)$/.test(el.type)) return '';
+    return el.value ? 'wert' : (el.placeholder ? 'platzhalter' : '');
   }
 
   // Stabil über Bauten hinweg: Tag, id, bis zu zwei Klassen und der Textanfang
@@ -47,17 +54,20 @@
   }
 
   function texte(wurzel) {
-    return [wurzel, ...wurzel.querySelectorAll('*')].filter(el => hatText(el) && sichtbar(el) && !el.closest('script, style, noscript')).map(el => {
-      const s = getComputedStyle(el);
-      const knapp = /hidden|clip/.test(s.overflowX) && s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2;
-      return { kennung: kennung(el), vorn: farbe(s.color), hinten: hintergrund(el), groesse: parseFloat(s.fontSize), fett: Number(s.fontWeight) >= 700, knapp, fuss: !!el.closest('footer') };
+    return [wurzel, ...wurzel.querySelectorAll('*')].filter(el => (hatText(el, 1) || feldText(el)) && sichtbar(el) && !el.closest('script, style, noscript')).map(el => {
+      const s = getComputedStyle(el), platz = feldText(el) === 'platzhalter';
+      const knapp = !feldText(el) && /hidden|clip/.test(s.overflowX) && s.textOverflow !== 'ellipsis' && el.scrollWidth > el.clientWidth + 2;
+      const vorn = farbe((platz ? getComputedStyle(el, '::placeholder') : s).color);
+      const name = platz ? `${kennung(el)} (Platzhalter „${el.placeholder.slice(0, 20)}“)` : kennung(el);
+      return { kennung: name, vorn, hinten: hintergrund(el), groesse: parseFloat(s.fontSize), fett: Number(s.fontWeight) >= 700, knapp, fuss: !!el.closest('footer') };
     });
   }
 
   // Fläche, die wirklich antippbar ist: liegt ein ::after über der ganzen Kachel (Titel-Link), zählt die Kachel
   function tippRechteck(el) {
     const nach = getComputedStyle(el, '::after');
-    const gestreckt = nach.content !== 'none' && nach.position === 'absolute' && el.offsetParent;
+    const voll = ['top', 'right', 'bottom', 'left'].every(seite => nach[seite] === '0px'); // nur inset:0 spannt die Fläche auf, ein Pfeil-Symbol nicht
+    const gestreckt = nach.content !== 'none' && nach.position === 'absolute' && voll && el.offsetParent;
     return (gestreckt ? el.offsetParent : el).getBoundingClientRect();
   }
 
@@ -84,7 +94,7 @@
   // Link mitten im Fließtext ist ausgenommen (WCAG 2.5.8), alles andere braucht 24 × 24 px oder genug Abstand
   function tippflaechen(wurzel) {
     const ziele = [...wurzel.querySelectorAll(INTERAKTIV)].filter(sichtbar).filter(el => {
-      const imText = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && hatText(el.parentElement);
+      const imText = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && hatText(el.parentElement, 2);
       return !imText;
     }).map(el => ({ el, r: tippRechteck(el) }));
     const alle = ziele.map(z => z.r);
@@ -92,9 +102,9 @@
       .map(z => ({ kennung: kennung(z.el), breite: Math.round(z.r.width), hoehe: Math.round(z.r.height), fuss: !!z.el.closest('footer') }));
   }
 
-  function zuBreit() {
+  function zuBreit(wurzel) {
     const breite = document.documentElement.clientWidth;
-    return [...document.body.querySelectorAll('*')].filter(el => sichtbar(el) && el.getBoundingClientRect().right > breite + 1 && !imSeitwaertsRoller(el))
+    return [wurzel, ...wurzel.querySelectorAll('*')].filter(el => sichtbar(el) && el.getBoundingClientRect().right > breite + 1 && !imSeitwaertsRoller(el))
       .map(kennung).slice(0, 5);
   }
 
@@ -104,7 +114,7 @@
     if (!wurzel || (nur && !sichtbar(wurzel))) return null;
     const viewport = (document.querySelector('meta[name=viewport]') || { content: '' }).content;
     return {
-      geraet, viewport, texte: texte(wurzel), tippflaechen: tippflaechen(wurzel), zuBreit: nur ? [] : zuBreit(),
+      geraet, viewport, texte: texte(wurzel), tippflaechen: tippflaechen(wurzel), zuBreit: zuBreit(wurzel),
       ohneAlt: [...wurzel.querySelectorAll('img:not([alt])')].filter(sichtbar).map(kennung)
     };
   };

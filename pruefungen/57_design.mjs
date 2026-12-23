@@ -114,6 +114,13 @@ export function design_mische(vorn, hinten) {
   return [0, 1, 2].map(i => vorn[i] * a + hinten[i] * (1 - a));
 }
 
+// Zoomen muss bis 200 % gehen: gesperrt bei user-scalable=no/0 oder maximum-scale unter 2 (Groß-/Kleinschreibung egal)
+export function design_zoom_gesperrt(viewport) {
+  const text = String(viewport).toLowerCase();
+  const max = text.match(/maximum-scale\s*=\s*([\d.]+)/);
+  return /user-scalable\s*=\s*(no|0)\b/.test(text) || (!!max && Number(max[1]) < 2);
+}
+
 // pc: Texte + Bilder · handy: alles · schmal (320): nur das Querscrollen
 function design_bewerte(roh, seite) {
   // Der Fuß ist auf jeder Seite gleich: Funde dort zählen einmal („Fuß“), nicht je Seite
@@ -124,8 +131,7 @@ function design_bewerte(roh, seite) {
   roh.ohneAlt.forEach(k => funde.push(fund('bild_ohne_alt', k, `${k} ohne Bildbeschreibung (alt)`)));
   if (roh.geraet === 'pc') return funde;
   roh.tippflaechen.forEach(t => funde.push(fund('tippflaeche', t.kennung, `${t.kennung} ist ${t.breite} × ${t.hoehe} px und zu dicht am nächsten Ziel (24 × 24)`, t.fuss)));
-  const zoom = /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(roh.viewport);
-  if (!roh.viewport || zoom) funde.push(fund('zoom_gesperrt', 'meta viewport', `Viewport „${roh.viewport}“: fehlt oder sperrt das Zoomen`));
+  if (!roh.viewport || design_zoom_gesperrt(roh.viewport)) funde.push(fund('zoom_gesperrt', 'meta viewport', `Viewport „${roh.viewport}“: fehlt oder sperrt das Zoomen`));
   return funde;
 }
 

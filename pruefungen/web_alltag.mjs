@@ -317,6 +317,11 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   if (!/id="l8-pruefen"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Bitte prüfen“ vor dem Buchen-Knopf fehlt.');
   if (html.indexOf('id="l8-pruefen"') > html.indexOf('Jetzt verbindlich bu')) liste.push('„Bitte prüfen“ steht nicht vor dem Buchen-Knopf.');
   if (!html.includes('Einmalige Endreinigung')) liste.push('Gesamtpreis: Zeile „Einmalige Endreinigung“ fehlt.');
+  // Inhaber 23.12.: Preis pro Person irritiert zwischen den Rechenzeilen -> nur klein in Klammern unter dem Gesamtpreis; kein Umbruch bei „Abrechnung“
+  if (/l8SummeZeile\(kasten, 'Bei '/.test(html)) liste.push('Gesamtpreis: Preis pro Person steht noch als Zeile in der Rechnung (soll klein in Klammern unter „Gesamt“).');
+  if (!html.includes("' pro Person/Nacht bei ' + personen + ' Personen)'")) liste.push('Gesamtpreis: Hinweis „(ab X € pro Person/Nacht bei N Personen)“ unter dem Gesamtpreis fehlt.');
+  if (html.indexOf("'Gesamt netto'") > html.indexOf("' pro Person/Nacht bei '")) liste.push('Gesamtpreis: Preis pro Person steht nicht unter dem Gesamtpreis.');
+  if (html.includes("+ ', auf Rechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ ist zu lang und bricht am Handy um.');
   if (!html.includes('Gesamt netto') || !html.includes('zzgl. MwSt.')) liste.push('Gesamtpreis: Betrag ist nicht als „Gesamt netto, zzgl. MwSt.“ gekennzeichnet (AGB: Netto-Preise).');
   if (!/var L8_PREIS = "89"/.test(html)) liste.push('Gesamtpreis KF6 rechnet nicht mit dem Sheet-Preis 89 €.');
   web_alltag_pruefe_summe_ohne_preis(liste);

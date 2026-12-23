@@ -1,4 +1,5 @@
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
+const { ALTERNATIVEN_CSS, ALTERNATIVEN_PLATZ } = require('./wohnung_alternativen');
 const { SUMME_CSS, SUMME_HTML, PRUEFEN_HTML, summeSkript } = require('./buchung_summe');
 const { wohnungFaktenHtml, wohnungAusstattungHtml, wohnungLeisteHtml, WOHNUNG_CSS } = require('./wohnung_ansicht');
 
@@ -47,7 +48,7 @@ function renderApartmentHtml({
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <style>${SHARED_CSS}${KALENDER_CSS}${WOHNUNG_CSS}${SUMME_CSS}</style>
+  <style>${SHARED_CSS}${KALENDER_CSS}${WOHNUNG_CSS}${SUMME_CSS}${ALTERNATIVEN_CSS}</style>
 </head>
 <body>
 
@@ -90,7 +91,7 @@ function renderApartmentHtml({
           </article>
         </div>
       </div>
-
+${ALTERNATIVEN_PLATZ}
       <hr style="margin: 2rem 0;">
 
       <h3>Apartment buchen</h3>

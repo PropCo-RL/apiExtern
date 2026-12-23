@@ -83,10 +83,10 @@ test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t
 
 // Copilot #97: Bericht „design.md“ und Standard „DESIGN.md“ sind auf Mac/Windows dieselbe Datei – ein lokaler Lauf überschriebe den Standard
 test('Bericht der Design-Pflicht heißt nicht wie der Design-Standard (Groß-/Kleinschreibung egal)', () => {
-  const wurzel = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
-  const quellen = ['pruefungen/57_design.mjs', '.github/workflows/pruefungen.yml'].map(d => fs.readFileSync(path.join(wurzel, d), 'utf8')).join('\n');
-  const namen = quellen.match(/(?<![\w-])[\w-]+\.md\b/g) || [];
-  const gleich = namen.filter(n => n !== 'DESIGN.md' && n.toLowerCase() === 'design.md');
-  assert.deepStrictEqual(gleich, [], 'Berichtsdatei kollidiert mit DESIGN.md');
-  assert.ok(namen.includes('design-bericht.md'), 'Bericht heißt nicht design-bericht.md');
+  const lies = datei => fs.readFileSync(new URL(`../${datei}`, import.meta.url), 'utf8');
+  const lokal = (lies('pruefungen/57_design.mjs').match(/process\.env\.OUT_FILE \|\| '([^']+)'/) || [])[1];
+  const ablauf = [...lies('.github/workflows/pruefungen.yml').matchAll(/OUT_FILE:\s*(\S+)/g)].map(m => m[1]);
+  assert.strictEqual(lokal, 'design-bericht.md', 'lokaler Standardname des Berichts');
+  assert.ok(ablauf.length > 0, 'OUT_FILE im Workflow nicht gefunden');
+  [lokal, ...ablauf].forEach(name => assert.notStrictEqual(String(name).toLowerCase(), 'design.md', `Bericht ${name} kollidiert mit DESIGN.md`));
 });

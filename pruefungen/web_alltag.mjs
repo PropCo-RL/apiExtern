@@ -305,6 +305,7 @@ export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
   if (!/href="\/a\/cs3\/"/.test(kf6)) liste.push('KF6: andere Pforzheimer Wohnung (CS3) wird nicht vorgeschlagen.');
   if (!kf6.includes('Frei ab 30.11.2026')) liste.push('KF6: beim Vorschlag CS3 fehlt „Frei ab 30.11.2026“.');
   if (!kf6.includes('ab 14 € pro Person/Nacht')) liste.push('KF6: beim Vorschlag CS3 fehlt der Preis „ab 14 € pro Person/Nacht“.');
+  if (!kf6.includes('Ganze Wohnung ab 89 € pro Nacht')) liste.push('KF6: beim Vorschlag CS3 fehlt „Ganze Wohnung ab 89 € pro Nacht“ (Design-Standard: zweite Preiszeile).');
   if (!kf6.includes('6 Betten · 3 Zimmer')) liste.push('KF6: beim Vorschlag CS3 fehlt „6 Betten · 3 Zimmer“.');
   if (!/<img[^>]*alt="[^"]+"/.test(kf6)) liste.push('KF6: Vorschlag ohne Foto mit Bildbeschreibung.');
   if (/href="\/a\/kf6\/"/.test(kf6)) liste.push('KF6: die Seite schlägt sich selbst vor.');

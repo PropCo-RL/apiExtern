@@ -206,7 +206,8 @@ function schreibeWeiterleitung(alt, neu, titel) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="refresh" content="0; url=${ziel}">
+  <script>location.replace('${ziel}' + location.search + location.hash);</script>
+  <noscript><meta http-equiv="refresh" content="0; url=${ziel}"></noscript>
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://a.l8street.com${ziel}">
   <title>${titel} | L8 Street</title>

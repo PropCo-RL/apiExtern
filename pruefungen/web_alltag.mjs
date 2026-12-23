@@ -238,6 +238,12 @@ export function web_alltag_pruefe_umzug(ziel, liste = fehler) {
     if (!html.includes(`<a href="${neu}">`)) liste.push(`Alte Wix-Adresse /${alt}: Link auf ${neu} für Browser ohne Weiterleitung fehlt.`);
     if (neu !== '/' && !lies(neu)) liste.push(`Ziel ${neu} der alten Adresse /${alt} gibt es nicht.`);
   });
+  // Anzeigenklick auf alte Adresse: Klick-ID und Formular-Angaben bleiben in der Adresse (Copilot #95); ohne JavaScript greift der Meta-Refresh
+  const skript = (lies('mmz/heilbronn1').match(/<script>(location\.replace\([^<]*)<\/script>/) || [])[1] || '';
+  let gelandet = '';
+  if (skript) vm.runInNewContext(skript, { location: { search: '?gclid=Cj0KCQiAx', hash: '#angebot', replace: (u) => { gelandet = u; } } });
+  if (gelandet !== '/heilbronn/?gclid=Cj0KCQiAx#angebot') liste.push(`Weiterleitung /mmz/heilbronn1 verliert die Klick-ID (gelandet: „${gelandet}“).`);
+  if (!/<noscript><meta http-equiv="refresh"/.test(lies('mmz/heilbronn1'))) liste.push('Weiterleitung: Meta-Refresh nur ohne JavaScript, sonst überholt er das Skript.');
   const text = lies('pauschalen').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   ['Matratzen (mattress): €292,50', 'Einbauküche (kitchen): €4500', 'Haustür €2.900', 'pro Apartment (bed bugs per apartment): €4.500', '75 €/Besuch', 'Nachtrennen Abfall: €24/ Tonne']
     .filter(s => !text.includes(s)).forEach(s => liste.push(`Pauschalen: „${s}“ fehlt (Stand Wix 23.12.).`));

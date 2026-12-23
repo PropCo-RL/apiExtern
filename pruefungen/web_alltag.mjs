@@ -323,9 +323,9 @@ export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
 // 7b. ALLTAGSFALL GESAMTPREIS (Inhaber 23.12.): Bauleiter wählt 18.01.–01.02. für 6 Mann und sieht sofort, was es kostet:
 //     14 Nächte × 89 € + einmalige Endreinigung (ein Tagespreis) = 1.335 € netto; dasselbe steht vor „Jetzt verbindlich buchen“. Pro Person abgerundet wie auf der Kachel (89 / 6 = 14 €).
 // -----------------------------------------------------------------
-export function web_alltag_summe(html) {
+export function web_alltag_summe(html, Uhr = Date) {
   const skript = (html.match(/<script>\s*\/\/ L8-SUMME([\s\S]*?)<\/script>/) || [])[1] || '';
-  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date, JSON, Math, String, Number };
+  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date: Uhr, JSON, Math, String, Number };
   vm.runInNewContext(skript, kontext, { timeout: 2000 });
   return kontext;
 }
@@ -353,12 +353,33 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   if (kurz.gesamt !== 267) liste.push(`Gesamtpreis 2 Nächte: ${kurz.gesamt}, erwartet 267 (2 × 89 + Endreinigung 89).`);
   if (kurz.stornoBis !== '') liste.push('Gesamtpreis: Anreise in 5 Tagen zeigt trotzdem „kostenfrei stornierbar“.');
   if (kurz.proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person wird ohne Personenzahl geraten.');
+  // Inhaber 23.12., AGB: Storno bis 14 Tage vor Start, bei Aufenthalt unter 7 Nächten bis 7 Tage; sonst „Nicht kostenfrei stornierbar“
+  const drei = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '2026-11-20') || {};
+  if (drei.stornoBis !== '2026-11-23') liste.push(`Storno 3 Nächte ab 30.11.: kostenfrei bis ${drei.stornoBis}, erwartet 23.11. (7 Tage laut AGB).`);
+  const sieben = k.l8Rechne('2026-11-30', '2026-12-07', '89', '', '2026-11-20') || {};
+  if (sieben.stornoBis !== '') liste.push('Storno 7 Nächte ab 30.11.: gilt die 14-Tage-Frist, also nicht mehr kostenfrei.');
+  if (typeof k.l8HeuteBerlin !== 'function' || !/^\d{4}-\d\d-\d\d$/.test(k.l8HeuteBerlin()) || !html.includes('L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN')) liste.push('Stornofrist rechnet mit der Uhr des Geräts statt mit dem Datum in Deutschland (Europe/Berlin).');
+  // 23.11. 23:30 Uhr UTC ist in Berlin schon der 24.11. – eine falsche Zeitzone fällt hier auf
+  class Nachts extends Date { constructor(...a) { if (a.length) super(...a); else super('2026-11-23T23:30:00Z'); } }
+  if (web_alltag_summe(html, Nachts).l8HeuteBerlin() !== '2026-11-24') liste.push('Stornofrist: 23:30 Uhr UTC gilt nicht als nächster Tag in Deutschland.');
+  const ohneDatum = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '') || {};
+  if (ohneDatum.stornoBis !== null) liste.push('Stornofrist: ohne bekanntes Datum wird trotzdem eine Aussage zur Frist gemacht (soll neutral auf die AGB verweisen).');
+  if (!html.includes('Stornierung: es gelten die AGB')) liste.push('Stornofrist: neutraler Hinweis „Stornierung: es gelten die AGB“ fehlt.');
+  if (!/currentStep = stepNum;\s*if \(typeof l8ZeigeSumme === 'function'\) l8ZeigeSumme\(\);/.test(html)) liste.push('„Bitte prüfen“ wird beim Öffnen von Schritt 3 nicht neu berechnet (Frist kann über Mitternacht veralten).');
+  if (!html.includes('Nicht kostenfrei stornierbar')) liste.push('Gesamtpreis: Hinweis „Nicht kostenfrei stornierbar“ fehlt, wenn die Frist vorbei ist.');
+  if (!/bei Aufenthalten unter 7 Nächten bis 7 Tage/.test(html)) liste.push('Storno-Hinweis im Formular nennt die 7-Tage-Regel der AGB nicht.');
+  if (!html.includes("l8SummeZeile(unten, 'Abrechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ fehlt.');
   if (k.l8Rechne('2027-01-18', '', '89', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Abreise gezeigt.');
   if (k.l8Rechne('2027-01-18', '2027-02-01', 'auf Anfrage', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Zahl als Preis gezeigt.');
   if (!/id="l8-summe"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Ihr Zeitraum“ unter dem Kalender fehlt oder ist ohne Auswahl sichtbar.');
   if (!/id="l8-pruefen"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Bitte prüfen“ vor dem Buchen-Knopf fehlt.');
   if (html.indexOf('id="l8-pruefen"') > html.indexOf('Jetzt verbindlich bu')) liste.push('„Bitte prüfen“ steht nicht vor dem Buchen-Knopf.');
   if (!html.includes('Einmalige Endreinigung')) liste.push('Gesamtpreis: Zeile „Einmalige Endreinigung“ fehlt.');
+  // Inhaber 23.12.: Preis pro Person irritiert zwischen den Rechenzeilen -> nur klein in Klammern unter dem Gesamtpreis; kein Umbruch bei „Abrechnung“
+  if (/l8SummeZeile\(kasten, 'Bei '/.test(html)) liste.push('Gesamtpreis: Preis pro Person steht noch als Zeile in der Rechnung (soll klein in Klammern unter „Gesamt“).');
+  if (!html.includes("' pro Person/Nacht bei ' + personen + ' Personen)'")) liste.push('Gesamtpreis: Hinweis „(ab X € pro Person/Nacht bei N Personen)“ unter dem Gesamtpreis fehlt.');
+  if (html.indexOf("'Gesamt netto'") > html.indexOf("' pro Person/Nacht bei '")) liste.push('Gesamtpreis: Preis pro Person steht nicht unter dem Gesamtpreis.');
+  if (html.includes("+ ', auf Rechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ ist zu lang und bricht am Handy um.');
   if (!html.includes('Gesamt netto') || !html.includes('zzgl. MwSt.')) liste.push('Gesamtpreis: Betrag ist nicht als „Gesamt netto, zzgl. MwSt.“ gekennzeichnet (AGB: Netto-Preise).');
   if (!/var L8_PREIS = "89"/.test(html)) liste.push('Gesamtpreis KF6 rechnet nicht mit dem Sheet-Preis 89 €.');
   web_alltag_pruefe_summe_ohne_preis(liste);

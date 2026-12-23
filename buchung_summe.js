@@ -5,17 +5,19 @@
 // Nur Anzeige: gesendet wird weiter nur pricePerNight (apartment_template.js), an der Buchung selbst ändert sich nichts.
 // Preise sind netto (AGB: „netto zzgl. MwSt. und Endreinigung“) – der Betrag heißt deshalb „Gesamt netto“.
 // Nichts raten: ohne Abreise oder ohne echten Preis aus dem Sheet keine Summe; ohne Personenzahl, ohne Bettenzahl oder bei mehr Personen als Betten kein Preis pro Person;
-// „kostenfrei stornierbar bis“ nur, wenn die Anreise noch mindestens 14 Tage entfernt ist (Frist aus dem Storno-Hinweis im Formular).
+// „kostenfrei stornierbar bis“ nach AGB: 14 Tage vor Anreise, bei Aufenthalt unter 7 Nächten 7 Tage; danach „Nicht kostenfrei stornierbar“.
 // Rechen-Teil l8Rechne läuft im Browser und im Test (pruefungen/web_alltag.mjs Fall 7b).
 // =================================================================
 const SUMME_CSS = `
     .l8-summe { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.1rem; margin: 0 0 1.25rem; }
     .l8-summe-titel { font-weight: 700; font-size: 1.05rem; margin: 0 0 .4rem; color: #1e293b; }
-    .l8-summe-zeile { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; margin: 0; font-size: .95rem; color: #1e293b; }
+    .l8-summe-zeile { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .3rem 0; margin: 0; font-size: .95rem; color: #1e293b; }
     .l8-summe-zeile span:first-child { color: var(--pico-muted-color); }
+    .l8-summe-zeile span:last-child { text-align: right; margin-left: auto; }
     .l8-summe-gesamt { border-top: 1px solid #e2e8f0; margin-top: .4rem; padding-top: .6rem; font-weight: 700; font-size: 1.1rem; }
     .l8-summe-gesamt span:first-child { color: #1e293b; }
     .l8-summe-storno { color: #15803d; font-weight: 600; font-size: .9rem; margin: .5rem 0 0; }
+    .l8-summe-storno-nein { color: #b91c1c; }
     .l8-summe-klein { font-size: .85rem; color: var(--pico-muted-color); margin: .4rem 0 0; }`;
 
 const SUMME_HTML = `
@@ -26,18 +28,23 @@ const PRUEFEN_HTML = `
 
 // Browser-Teil (als Text, damit er auch im Test läuft); Preis pro Person wie auf den Kacheln auf volle Euro abgerundet (Inhaber 18.12.)
 const SUMME_BROWSER = `
-    // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei) } oder null
+    // -> { naechte, miete, reinigung, gesamt, proPerson (0 = unbekannt), stornoBis ('' = nicht mehr kostenfrei, null = Datum unbekannt) } oder null
     function l8Rechne(start, ende, preis, personen, heute, betten) {
       var je = Number(String(preis).replace(',', '.'));
       if (!start || !ende || ende <= start || !(je > 0)) return null;
       var tag = function (iso) { return new Date(iso + 'T12:00:00Z').getTime(); };
       var naechte = Math.round((tag(ende) - tag(start)) / 86400000);
       var anzahl = Number(personen), passt = anzahl >= 2 && anzahl <= Number(betten); // wie Kachel: erst ab 2; mehr Personen als Betten: kein Preis pro Person
-      var frist = new Date(tag(start) - 14 * 86400000).toISOString().slice(0, 10);
+      var stornoTage = naechte < 7 ? 7 : 14; // AGB: bis 14 Tage vor Start, bei Aufenthalt unter 7 Nächten bis 7 Tage
+      var frist = new Date(tag(start) - stornoTage * 86400000).toISOString().slice(0, 10);
       return {
         naechte: naechte, miete: naechte * je, reinigung: je, gesamt: (naechte + 1) * je,
-        proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
+        proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: !heute ? null : frist >= heute ? frist : ''
       };
+    }
+    // Stornofrist gilt nach deutschem Datum, nicht nach der Uhr des Geräts (Kunde im Ausland)
+    function l8HeuteBerlin() {
+      try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); } catch (e) { return ''; } // unbekannt -> keine Aussage zur Frist
     }
     function l8Euro(zahl) { return zahl.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €'; }
     function l8SummeZeile(kasten, links, rechts, klasse) {
@@ -53,10 +60,12 @@ const SUMME_BROWSER = `
     function l8SummeRechnung(kasten, r, personen) {
       l8SummeZeile(kasten, r.naechte + (r.naechte === 1 ? ' Nacht' : ' Nächte') + ' × ' + l8Euro(r.reinigung), l8Euro(r.miete));
       l8SummeZeile(kasten, 'Einmalige Endreinigung', l8Euro(r.reinigung));
-      if (r.proPerson) l8SummeZeile(kasten, 'Bei ' + personen + ' Personen', 'ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht');
       l8SummeZeile(kasten, 'Gesamt netto', l8Euro(r.gesamt), 'l8-summe-gesamt');
+      if (r.proPerson) l8SummeText(kasten, 'l8-summe-klein', '(ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht bei ' + personen + ' Personen)');
       l8SummeText(kasten, 'l8-summe-klein', 'Netto-Preise, zzgl. MwSt.');
       if (r.stornoBis) l8SummeText(kasten, 'l8-summe-storno', '✓ Kostenfrei stornierbar bis ' + l8Deutsch(r.stornoBis));
+      else if (r.stornoBis === null) l8SummeText(kasten, 'l8-summe-klein', 'Stornierung: es gelten die AGB.');
+      else l8SummeText(kasten, 'l8-summe-storno l8-summe-storno-nein', '✕ Nicht kostenfrei stornierbar');
     }
     // Zeichnet beide Kästen neu: unter dem Kalender („Ihr Zeitraum“) und vor dem Buchen-Knopf („Bitte prüfen“)
     function l8ZeigeSumme() {
@@ -64,7 +73,7 @@ const SUMME_BROWSER = `
       if (!oben || !unten) return;
       var start = document.getElementById('form-start').value, ende = document.getElementById('form-end').value;
       var personen = document.getElementById('form-guests').value, zyklus = document.getElementById('form-billing-cycle');
-      var r = l8Rechne(start, ende, L8_PREIS, personen, l8Heute(), L8_BETTEN);
+      var r = l8Rechne(start, ende, L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN);
       oben.replaceChildren(); unten.replaceChildren();
       oben.hidden = unten.hidden = !r;
       if (!r) return;
@@ -76,7 +85,7 @@ const SUMME_BROWSER = `
       l8SummeZeile(unten, 'Wohnung', document.getElementById('form-apt-title').value);
       l8SummeZeile(unten, 'Zeitraum', zeitraum);
       if (Number(personen) > 0) l8SummeZeile(unten, 'Personen', personen);
-      l8SummeZeile(unten, 'Abrechnung', zyklus.options[zyklus.selectedIndex].text + ', auf Rechnung');
+      l8SummeZeile(unten, 'Abrechnung', zyklus.options[zyklus.selectedIndex].text);
       l8SummeRechnung(unten, r, personen);
     }
     document.addEventListener('DOMContentLoaded', function () {

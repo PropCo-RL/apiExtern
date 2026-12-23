@@ -80,3 +80,13 @@ test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t
   assert.ok(hat('tippflaeche', 'a#pfeil'), 'kleiner Link mit Pfeil-::after gilt fälschlich als große Fläche');
   assert.deepStrictEqual(funde.filter(f => f.seite === '/gut/').map(f => `${f.regel} ${f.kennung}`), []);
 });
+
+// Copilot #97: Bericht „design.md“ und Standard „DESIGN.md“ sind auf Mac/Windows dieselbe Datei – ein lokaler Lauf überschriebe den Standard
+test('Bericht der Design-Pflicht heißt nicht wie der Design-Standard (Groß-/Kleinschreibung egal)', () => {
+  const wurzel = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+  const quellen = ['pruefungen/57_design.mjs', '.github/workflows/pruefungen.yml'].map(d => fs.readFileSync(path.join(wurzel, d), 'utf8')).join('\n');
+  const namen = quellen.match(/(?<![\w-])[\w-]+\.md\b/g) || [];
+  const gleich = namen.filter(n => n !== 'DESIGN.md' && n.toLowerCase() === 'design.md');
+  assert.deepStrictEqual(gleich, [], 'Berichtsdatei kollidiert mit DESIGN.md');
+  assert.ok(namen.includes('design-bericht.md'), 'Bericht heißt nicht design-bericht.md');
+});

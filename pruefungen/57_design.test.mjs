@@ -1,0 +1,58 @@
+// Tests: node --test pruefungen/57_design.test.mjs (Design-Pflicht, Inhaber 23.12.)
+// Goldener Fall: eine absichtlich schlechte Seite muss jede Regel auslösen, eine gute Seite keine.
+// Der Browser-Teil läuft nur, wo Playwright installiert ist (Job design-pflicht); die Rechen-Teile laufen überall.
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { design_kontrast, design_vergleiche, design_lade_playwright, design_messe_ordner } from './57_design.mjs';
+
+const KOPF = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>T</title>';
+const SCHLECHT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"></head>
+<body style="margin:0;background:#ffffff;font:16px Arial">
+<p id="blass" style="color:#b8bcc4">Preis ab 89 € pro Nacht – kaum lesbar</p>
+<button id="winzig" style="width:18px;height:18px;padding:0;border:0;font-size:8px">x</button>
+<div id="breit" style="width:900px;height:20px;background:#eeeeee"></div>
+<img id="ohnealt" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40">
+<p id="knapp" style="width:80px;overflow:hidden;white-space:nowrap">Monteurwohnung Pforzheim Bertholdstraße</p>
+</body></html>`;
+const GUT = `${KOPF}<meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;background:#f6f8fb;color:#1e293b;font:16px Arial">
+<h1>Monteurwohnung Pforzheim</h1><p>ab 11 € pro Person/Nacht</p>
+<a href="#x" role="button" style="display:inline-block;padding:12px 18px;background:#4f5d7e;color:#ffffff">Zeitraum wählen</a>
+<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40" alt="Wohnzimmer">
+</body></html>`;
+
+test('Kontrast: Schwarz auf Weiß 21:1, hellgrau auf Weiß unter 4,5:1', () => {
+  assert.strictEqual(Math.round(design_kontrast([0, 0, 0], [255, 255, 255])), 21);
+  assert.ok(design_kontrast([184, 188, 196], [255, 255, 255]) < 4.5);
+  assert.ok(design_kontrast([30, 41, 59], [246, 248, 251]) > 4.5);
+});
+
+test('Bestand: bekannter Fund bleibt Hinweis, neuer Fehler macht rot, Hinweis-Regel macht nie rot', () => {
+  const funde = [
+    { regel: 'kontrast', seite: '/', kennung: 'p.alt', stufe: 'fehler', text: 'a' },
+    { regel: 'kontrast', seite: '/', kennung: 'p.neu', stufe: 'fehler', text: 'b' },
+    { regel: 'schrift_klein', seite: '/', kennung: 'small', stufe: 'hinweis', text: 'c' }
+  ];
+  const ergebnis = design_vergleiche(funde, ['kontrast|/|p.alt', 'kontrast|/|p.weg']);
+  assert.deepStrictEqual(ergebnis.neu.map(f => f.kennung), ['p.neu']);
+  assert.deepStrictEqual(ergebnis.bestand.map(f => f.kennung), ['p.alt']);
+  assert.deepStrictEqual(ergebnis.erledigt, ['kontrast|/|p.weg']);
+  assert.deepStrictEqual(ergebnis.hinweise.map(f => f.kennung), ['small']);
+});
+
+test('Browser: schlechte Seite löst jede Regel aus, gute Seite keine', async (t) => {
+  if (!(await design_lade_playwright())) return t.skip('Playwright nicht installiert – läuft im Job design-pflicht');
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-design-'));
+  fs.mkdirSync(path.join(ordner, 'gut'));
+  fs.writeFileSync(path.join(ordner, 'index.html'), SCHLECHT);
+  fs.writeFileSync(path.join(ordner, 'gut', 'index.html'), GUT);
+  const funde = await design_messe_ordner(ordner, [['schlecht', '/'], ['gut', '/gut/']]);
+  const regeln = new Set(funde.filter(f => f.seite === '/').map(f => f.regel));
+  ['kontrast', 'tippflaeche', 'querscrollen', 'bild_ohne_alt', 'zoom_gesperrt', 'text_abgeschnitten', 'schrift_klein'].forEach(r => {
+    assert.ok(regeln.has(r), `Regel ${r} hat auf der schlechten Seite nicht ausgelöst (gefunden: ${[...regeln].join(', ')})`);
+  });
+  assert.deepStrictEqual(funde.filter(f => f.seite === '/gut/').map(f => `${f.regel} ${f.kennung}`), []);
+});

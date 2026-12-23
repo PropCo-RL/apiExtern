@@ -311,6 +311,14 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   if (kurz.gesamt !== 267) liste.push(`Gesamtpreis 2 Nächte: ${kurz.gesamt}, erwartet 267 (2 × 89 + Endreinigung 89).`);
   if (kurz.stornoBis !== '') liste.push('Gesamtpreis: Anreise in 5 Tagen zeigt trotzdem „kostenfrei stornierbar“.');
   if (kurz.proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person wird ohne Personenzahl geraten.');
+  // Inhaber 23.12., AGB: Storno bis 14 Tage vor Start, bei Aufenthalt unter 7 Nächten bis 7 Tage; sonst „Nicht kostenfrei stornierbar“
+  const drei = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '2026-11-20') || {};
+  if (drei.stornoBis !== '2026-11-23') liste.push(`Storno 3 Nächte ab 30.11.: kostenfrei bis ${drei.stornoBis}, erwartet 23.11. (7 Tage laut AGB).`);
+  const sieben = k.l8Rechne('2026-11-30', '2026-12-07', '89', '', '2026-11-20') || {};
+  if (sieben.stornoBis !== '') liste.push('Storno 7 Nächte ab 30.11.: gilt die 14-Tage-Frist, also nicht mehr kostenfrei.');
+  if (!html.includes('Nicht kostenfrei stornierbar')) liste.push('Gesamtpreis: Hinweis „Nicht kostenfrei stornierbar“ fehlt, wenn die Frist vorbei ist.');
+  if (!/bei Aufenthalten unter 7 Nächten bis 7 Tage/.test(html)) liste.push('Storno-Hinweis im Formular nennt die 7-Tage-Regel der AGB nicht.');
+  if (!html.includes("l8SummeZeile(unten, 'Abrechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ fehlt.');
   if (k.l8Rechne('2027-01-18', '', '89', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Abreise gezeigt.');
   if (k.l8Rechne('2027-01-18', '2027-02-01', 'auf Anfrage', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Zahl als Preis gezeigt.');
   if (!/id="l8-summe"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Ihr Zeitraum“ unter dem Kalender fehlt oder ist ohne Auswahl sichtbar.');

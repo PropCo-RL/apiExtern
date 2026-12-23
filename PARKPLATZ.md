@@ -80,3 +80,4 @@ Erledigt 30.11.: Startseite nur große Orte als Block (Stuttgart, Sindelfingen, 
 - 23.12. (PR #98, Screenshot-Prüfer): Feste Leiste am Handy – der Preis bricht unschön um („ab 11 € pro / Person/Nacht“).
 - 23.12. (PR #98, Screenshot-Prüfer): Testseiten – Kachel Bertholdstraße 19 zeigt „Sofort verfügbar“, die Wohnungsseite „Frei ab 20.11.2026“; prüfen, ob nur Testdaten oder echter Widerspruch.
 - 23.12. (PR #98, Claude-Prüfer): `web_alltag_pruefe_summe_ohne_preis` prüft nur den Quelltext – besser eine Testwohnung ohne Preis bauen und das Ergebnis prüfen.
+- 23.12. (PR #100, Copilot): Buchungsformular hat keinen festen Browserfall – Gesamtpreis-Kästen und Zeile „Abrechnung“ bei 320/390 px je Abrechnungsart automatisch messen (bisher von Hand).

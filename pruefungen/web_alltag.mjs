@@ -434,16 +434,18 @@ export function web_alltag_pruefe_ki(ziel, liste = fehler) {
   const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
   const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const kf6 = lies('a/kf6/index.html');
-  if (!text(kf6).includes('Frei: 20.11.2026–01.12.2026, ab 17.12.2026')) liste.push('Wohnungsseite KF6: freie Zeiten „Frei: 20.11.2026–01.12.2026, ab 17.12.2026“ fehlen als Text.');
+  // Inhaber 23.12.: auf der Seite nur „Frei ab <erster freier Tag>“ – ein „bis“ klingt, als wäre danach nichts mehr frei; belegte Tage zeigt der Kalender
+  if (!text(kf6).includes('Frei ab 20.11.2026')) liste.push('Wohnungsseite KF6: „Frei ab 20.11.2026“ fehlt als Text.');
+  if (/Frei: |20\.11\.2026–01\.12\.2026/.test(text(kf6))) liste.push('Wohnungsseite KF6: freie Zeit noch als „von–bis“ statt „Frei ab“.');
   if (!/href="\/pforzheim\/#angebot"[^>]*>Unverbindlich anfragen/.test(kf6)) liste.push('Wohnungsseite KF6: Link „Unverbindlich anfragen“ zum Formular /pforzheim/#angebot fehlt.');
-  if (!text(lies('a/cs3/index.html')).includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('Wohnungsseite CS3: freie Zeiten ab 30.11. (getAvailability) mit Belegung 20.12.–03.01. falsch.');
+  if (!text(lies('a/cs3/index.html')).includes('Frei ab 30.11.2026')) liste.push('Wohnungsseite CS3: freie Zeiten ab 30.11. (getAvailability) mit Belegung 20.12.–03.01. falsch.');
   if (!kf6.includes('Jetzt verbindlich buchen')) liste.push('Wohnungsseite KF6: Buchungsformular fehlt.');
 
   const llms = lies('llms.txt');
   if (!llms) return liste.push('/llms.txt fehlt.');
   const zeile = (pfad) => llms.split('\n').find(z => z.includes(`https://a.l8street.com/${pfad}/`)) || '';
   const kf6Zeile = zeile('a/kf6');
-  ['Pforzheim', '89 €', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
+  ['Pforzheim', 'ab 11 € pro Person/Nacht bei 8 Personen (ganze Wohnung ab 89 € pro Nacht)', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
     if (!kf6Zeile.includes(t)) liste.push(`llms.txt KF6: „${t}“ fehlt (Zeile: ${kf6Zeile || 'keine'}).`);
   });
   if (!zeile('a/cs3').includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('llms.txt CS3: freie Zeiten fehlen oder falsch.');

@@ -127,6 +127,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_summe(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_alternativen(ziel);
   web_alltag_pruefe_eindeutig(ziel);
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
@@ -275,6 +276,32 @@ export function web_alltag_pruefe_belegung(html, liste = fehler) {
   if (!/pricePerNight: "89"/.test(html)) liste.push('Buchung schickt den Preis (89 € je Nacht, ganze Wohnung) nicht mit.');
   if (/rechtssicher erfasst/.test(html) || !html.includes('Vielen Dank! Ihre Buchung ist eingegangen.')) liste.push('Meldung nach dem Buchen: „Vielen Dank! Ihre Buchung ist eingegangen.“ fehlt (Inhaber 01.12.).');
   if (/id="form-start"[^>]*type="date"|type="date"[^>]*id="form-start"/.test(html)) liste.push('Anreise ist noch das Browser-Datumsfeld (ohne graue Tage).');
+}
+
+// -----------------------------------------------------------------
+// 7c. ALLTAGSFALL „WUNSCHTERMIN BELEGT“ (Inhaber 23.12.): Bauleiter will KF6 im Dezember, dort ist 01.–17.12. belegt.
+//     Statt Sackgasse zeigt die Seite die andere Pforzheimer Wohnung (CS3, frei ab 30.11.) mit Foto, Preis und Link.
+//     Durchgehend freie Wohnung (HN1) zeigt nichts; nichts raten: keine Wohnung aus fremder Stadt, keine dauerhaft belegte.
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
+  const seite = name => fs.readFileSync(path.join(ziel, 'a', name, 'index.html'), 'utf8');
+  const kasten = html => (html.match(/<section class="l8-alt"[\s\S]*?<\/section>/) || [''])[0];
+  const kf6 = kasten(seite('kf6')), cs3 = kasten(seite('cs3'));
+  if (!kf6) return liste.push('Wohnungsseite KF6 (01.–17.12. belegt): Kasten „Wunschtermin hier belegt?“ mit freien Wohnungen fehlt.');
+  if (!kf6.includes('Wunschtermin hier belegt?')) liste.push('KF6: Überschrift „Wunschtermin hier belegt?“ fehlt.');
+  if (!/href="\/a\/cs3\/"/.test(kf6)) liste.push('KF6: andere Pforzheimer Wohnung (CS3) wird nicht vorgeschlagen.');
+  if (!kf6.includes('Frei ab 30.11.2026')) liste.push('KF6: beim Vorschlag CS3 fehlt „Frei ab 30.11.2026“.');
+  if (!kf6.includes('ab 14 € pro Person/Nacht')) liste.push('KF6: beim Vorschlag CS3 fehlt der Preis „ab 14 € pro Person/Nacht“.');
+  if (!kf6.includes('6 Betten · 3 Zimmer')) liste.push('KF6: beim Vorschlag CS3 fehlt „6 Betten · 3 Zimmer“.');
+  if (!/<img[^>]*alt="[^"]+"/.test(kf6)) liste.push('KF6: Vorschlag ohne Foto mit Bildbeschreibung.');
+  if (/href="\/a\/kf6\/"/.test(kf6)) liste.push('KF6: die Seite schlägt sich selbst vor.');
+  if (/href="\/a\/(gera|hn|st|mu)/.test(kf6)) liste.push('KF6: Vorschlag aus einer fremden Stadt.');
+  if (!/href="\/pforzheim\/"[^>]*>Alle Wohnungen in Pforzheim/.test(kf6)) liste.push('KF6: Link „Alle Wohnungen in Pforzheim“ fehlt.');
+  if (!/href="\/a\/kf6\/"/.test(cs3) || !cs3.includes('Sofort frei')) liste.push('CS3 (frei erst ab 30.11.): Vorschlag KF6 mit „Sofort frei“ fehlt.');
+  if (kasten(seite('hn1'))) liste.push('HN1 ist durchgehend frei und zeigt trotzdem „Wunschtermin hier belegt?“.');
+  if (kasten(seite('mu1'))) liste.push('MU1 (einzige Wohnung im Ort): leerer Kasten ohne Vorschläge.');
+  const html = seite('kf6');
+  if (html.indexOf('class="l8-alt"') > html.indexOf('Apartment buchen') || html.indexOf('class="l8-alt"') < html.indexOf('id="l8-preis"')) liste.push('KF6: Kasten steht nicht zwischen Preis-Kasten und Buchungsformular.');
 }
 
 // -----------------------------------------------------------------

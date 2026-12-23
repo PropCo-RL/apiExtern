@@ -164,6 +164,7 @@ function kalenderSkript(belegt) {
       document.getElementById('form-start-anzeige').value = l8Deutsch(l8Auswahl.start);
       document.getElementById('form-end-anzeige').value = l8Deutsch(l8Auswahl.ende);
       l8ZeigeMonat();
+      if (typeof l8ZeigeSumme === 'function') l8ZeigeSumme(); // Gesamtpreis unter dem Kalender (buchung_summe.js)
     }
     function l8TagKnopf(iso, heute) {
       var status = l8TagStatus(iso, l8Auswahl, L8_BELEGT, heute);

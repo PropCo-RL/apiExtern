@@ -2,7 +2,7 @@
 // „WUNSCHTERMIN HIER BELEGT?“ (Inhaber 23.12.): Ist eine Wohnung nicht durchgehend frei, zeigt ihre Seite zwischen Preis-Kasten und
 // Buchungsformular bis zu zwei andere Wohnungen im selben Ort – mit Foto, Betten/Zimmer, Preis und „Sofort frei“ / „Frei ab <Datum>“.
 // Keine Sackgasse: der Kunde bleibt auf der Seite, statt zurück zur Suche zu gehen (Baymard/NN-g: Alternativen bei „nicht verfügbar“).
-// Nichts raten: nur derselbe Ort, nur Wohnungen mit bekannter Verfügbarkeit (keine dauerhaft belegten, keine ohne Angabe);
+// Nichts raten: nur derselbe Ort (Schreibweisen zusammengeführt), Preis nur mit Nachtpreis aus dem Sheet, nur Wohnungen mit bekannter Verfügbarkeit (keine dauerhaft belegten, keine ohne Angabe);
 // ohne Vorschlag kein Kasten. Wird beim Bau erzeugt (kein Browser-Skript); Reihenfolge: früheste Verfügbarkeit, dann Preis.
 // Getestet in pruefungen/web_alltag.mjs (Fall 7c).
 // =================================================================
@@ -26,6 +26,9 @@ function altSicher(text) {
 
 function altDeutsch(iso) { return iso.split('-').reverse().join('.'); }
 
+// Zahl aus dem Sheet, auch mit deutschem Komma („90,50“); keine Zahl -> 0
+function altZahl(wert) { return Number(String(wert == null ? '' : wert).replace(',', '.')) || 0; }
+
 // Braucht die Seite den Kasten? Ja, wenn die Wohnung nicht ab heute durchgehend frei ist (oder die Verfügbarkeit fehlt).
 function alternativenNoetig(zeitraeume, heute) {
   if (!zeitraeume || !zeitraeume.length) return true;
@@ -37,16 +40,20 @@ function alternativenWaehle(eintraege, pfad, heute) {
   const selbst = eintraege.find(e => e.pfad === pfad);
   if (!selbst || !selbst.stadt || !alternativenNoetig(selbst.zeitraeume, heute)) return [];
   const ab = e => (e.zeitraeume[0][0] > heute ? e.zeitraeume[0][0] : heute);
+  const ort = e => e.ortKey || e.stadt; // ortKey führt Schreibweisen zusammen („Mühlacker“ / „Muehlacker“)
+  const preis = e => altZahl(e.preis) || Infinity; // ohne Preis ans Ende
   return eintraege
-    .filter(e => e.pfad !== pfad && e.stadt === selbst.stadt && e.zeitraeume && e.zeitraeume.length)
-    .sort((a, b) => (ab(a) < ab(b) ? -1 : ab(a) > ab(b) ? 1 : Number(a.preis) - Number(b.preis)))
+    .filter(e => e.pfad !== pfad && ort(e) === ort(selbst) && e.zeitraeume && e.zeitraeume.length)
+    .sort((a, b) => (ab(a) < ab(b) ? -1 : ab(a) > ab(b) ? 1 : preis(a) === preis(b) ? 0 : preis(a) < preis(b) ? -1 : 1))
     .slice(0, ALTERNATIVEN_HOECHSTENS)
     .map(e => ({ ...e, freiAb: ab(e) > heute ? ab(e) : '' }));
 }
 
 function alternativeKarteHtml(e) {
-  const fakten = [e.betten ? `${e.betten} Betten` : '', e.zimmer ? `${e.zimmer} Zimmer` : ''].filter(Boolean).join(' · ');
-  const preis = e.proPerson ? `ab ${e.proPerson} € pro Person/Nacht` : e.preis ? `ab ${e.preis} € pro Nacht` : '';
+  const betten = altZahl(e.betten), zimmer = altZahl(e.zimmer);
+  const fakten = [betten ? `${betten} ${betten === 1 ? 'Bett' : 'Betten'}` : '', zimmer ? `${String(zimmer).replace('.', ',')} Zimmer` : ''].filter(Boolean).join(' · ');
+  // Preis nur mit echtem Nachtpreis aus dem Sheet (proPerson kann sonst aus einem Ersatzwert stammen)
+  const preis = !altZahl(e.preis) ? '' : e.proPerson ? `ab ${e.proPerson} € pro Person/Nacht` : `ab ${e.preis} € pro Nacht`;
   const frei = e.freiAb ? `Frei ab ${altDeutsch(e.freiAb)}` : 'Sofort frei';
   const bild = e.bild ? `<img src="${altSicher(e.bild)}" alt="${altSicher(e.titel)}" loading="lazy" width="92" height="70">` : '';
   return `

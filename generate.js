@@ -311,7 +311,7 @@ async function buildSite() {
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
       belegt, pfad: cleanPath, preisBekannt: !!(apt.pricePerNight || apt.Preis), freiText: freiAb, anfragePfad: kiAnfragePfad(stadtKey)
     });
-    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume, bild: images[0] ? optimizeImageUrl(images[0], 400) : '' }); // ohne Ersatzwerte – nicht raten
+    if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume, ortKey: stadtSchluessel(stadt), bild: images[0] ? optimizeImageUrl(images[0], 400) : '' }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
       price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText: freiAb });

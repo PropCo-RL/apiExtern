@@ -12,7 +12,7 @@ Neue Entscheidung des Inhabers → hier eintragen, im selben PR.
 - Kachel-Titel bleibt „Monteurwohnung <Ort>“ (Suchmaschinen), darunter Adresse und zwei Felder „6 Betten / 3 Zimmer“.
 - Wohnungsseite: Felder mit Zahlen (Einzelbetten, Schlafzimmer, Küche, Bäder), Ausstattung als kurze Häkchen-Liste, wenig Fließtext.
 - Preis: zuerst „ab X € pro Person/Nacht“, darunter „Ganze Wohnung ab Y € pro Nacht“. Immer „pro Nacht“, nie „/ Nacht“, nie „Festpreis“.
-- Buchungsformular: nach der Datumswahl steht der Gesamtpreis unter dem Kalender (Nächte × Preis + einmalige Endreinigung = ein Tagespreis, als „Gesamt netto, zzgl. MwSt.“), vor „Jetzt verbindlich buchen“ dieselbe Rechnung als „Bitte prüfen“. „Kostenfrei stornierbar bis <Datum>“ nur, wenn es stimmt.
+- Buchungsformular: nach der Datumswahl steht der Gesamtpreis unter dem Kalender (Nächte × Preis + einmalige Endreinigung = ein Tagespreis, als „Gesamt netto, zzgl. MwSt.“), vor „Jetzt verbindlich buchen“ dieselbe Rechnung als „Bitte prüfen“. Der Preis pro Person steht dort nur klein in Klammern unter dem Gesamtpreis, nicht als Rechenzeile. „Kostenfrei stornierbar bis <Datum>“ nur, wenn es stimmt.
 - Verfügbarkeit: „Frei ab <Datum>“, nie „von–bis“. Belegte Tage zeigt der Kalender.
 - Handy, Wohnungsseite: feste Leiste unten mit Preis, „Frei ab“ und Knopf „Zeitraum wählen“ – nicht über Preis-Kasten, Formular, Tastatur oder Cookie-Hinweis.
 - Nichts raten: ein Feld oder Preis erscheint nur mit Angabe aus dem Sheet.

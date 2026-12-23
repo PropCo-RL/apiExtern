@@ -13,6 +13,7 @@ const SUMME_CSS = `
     .l8-summe-titel { font-weight: 700; font-size: 1.05rem; margin: 0 0 .4rem; color: #1e293b; }
     .l8-summe-zeile { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; margin: 0; font-size: .95rem; color: #1e293b; }
     .l8-summe-zeile span:first-child { color: var(--pico-muted-color); }
+    .l8-summe-zeile span:last-child { text-align: right; }
     .l8-summe-gesamt { border-top: 1px solid #e2e8f0; margin-top: .4rem; padding-top: .6rem; font-weight: 700; font-size: 1.1rem; }
     .l8-summe-gesamt span:first-child { color: #1e293b; }
     .l8-summe-storno { color: #15803d; font-weight: 600; font-size: .9rem; margin: .5rem 0 0; }
@@ -53,8 +54,8 @@ const SUMME_BROWSER = `
     function l8SummeRechnung(kasten, r, personen) {
       l8SummeZeile(kasten, r.naechte + (r.naechte === 1 ? ' Nacht' : ' Nächte') + ' × ' + l8Euro(r.reinigung), l8Euro(r.miete));
       l8SummeZeile(kasten, 'Einmalige Endreinigung', l8Euro(r.reinigung));
-      if (r.proPerson) l8SummeZeile(kasten, 'Bei ' + personen + ' Personen', 'ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht');
       l8SummeZeile(kasten, 'Gesamt netto', l8Euro(r.gesamt), 'l8-summe-gesamt');
+      if (r.proPerson) l8SummeText(kasten, 'l8-summe-klein', '(ab ' + l8Euro(r.proPerson) + ' pro Person/Nacht bei ' + personen + ' Personen)');
       l8SummeText(kasten, 'l8-summe-klein', 'Netto-Preise, zzgl. MwSt.');
       if (r.stornoBis) l8SummeText(kasten, 'l8-summe-storno', '✓ Kostenfrei stornierbar bis ' + l8Deutsch(r.stornoBis));
     }
@@ -76,7 +77,7 @@ const SUMME_BROWSER = `
       l8SummeZeile(unten, 'Wohnung', document.getElementById('form-apt-title').value);
       l8SummeZeile(unten, 'Zeitraum', zeitraum);
       if (Number(personen) > 0) l8SummeZeile(unten, 'Personen', personen);
-      l8SummeZeile(unten, 'Abrechnung', zyklus.options[zyklus.selectedIndex].text + ', auf Rechnung');
+      l8SummeZeile(unten, 'Abrechnung', zyklus.options[zyklus.selectedIndex].text);
       l8SummeRechnung(unten, r, personen);
     }
     document.addEventListener('DOMContentLoaded', function () {

@@ -52,6 +52,13 @@ function kiFreiText(zeitraeume) {
   return 'Frei: ' + zeitraeume.map(([von, bis]) => (bis ? `${kiDeutsch(von)}–${kiDeutsch(bis)}` : `ab ${kiDeutsch(von)}`)).join(', ');
 }
 
+// Für die Wohnungsseite (Inhaber 23.12.): nur der erste freie Tag – "Frei ab 20.11.2026"; ein „bis“ klingt, als wäre danach nichts mehr frei.
+// Belegte Tage zeigt der Kalender im Buchungsformular; alle Zeiträume stehen weiter in /llms.txt (kiFreiText).
+function kiFreiAbText(zeitraeume) {
+  if (!zeitraeume || zeitraeume.length === 0) return kiFreiText(zeitraeume);
+  return `Frei ab ${kiDeutsch(zeitraeume[0][0])}`;
+}
+
 // Anfrage-Link (Formular „Angebot anfordern“ auf der Stadtseite, Stadt vorausgewählt)
 function kiAnfragePfad(stadtKey) {
   return stadtKey ? `/${stadtKey}/#angebot` : '/#angebot';
@@ -83,7 +90,7 @@ function kiSchreibeLlmsTxt(ordner, eintraege, stand) {
     const liste = nachStadt[stadt];
     teile.push(`## ${stadt}`, '', `Anfrage: ${KI_BASIS}${kiAnfragePfad(liste[0].stadtKey)}`, '');
     liste.forEach(e => {
-      const preis = !e.preis ? 'Preis auf Anfrage' : e.proPerson ? `ab ${e.preis} € pro Nacht (ab ${e.proPerson} € pro Person bei ${e.betten} Personen)` : `ab ${e.preis} € pro Nacht`;
+      const preis = !e.preis ? 'Preis auf Anfrage' : e.proPerson ? `ab ${e.proPerson} € pro Person/Nacht bei ${e.betten} Personen (ganze Wohnung ab ${e.preis} € pro Nacht)` : `ab ${e.preis} € pro Nacht`;
       const groesse = [e.zimmer ? `${e.zimmer} Zimmer` : '', e.betten ? `${e.betten} Betten` : ''].filter(Boolean).map(t => `, ${t}`).join('');
       teile.push(`- [${e.titel}](${KI_BASIS}/${e.pfad}/): ${stadt}${groesse}, ${preis}. ${e.freiText}.`);
     });
@@ -100,4 +107,4 @@ function kiIso(datum) {
 function kiDeutsch(iso) { return iso ? iso.split('-').reverse().join('.') : ''; }
 function kiPlusTage(iso, tage) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + tage); return d.toISOString().slice(0, 10); }
 
-module.exports = { AUSSTATTUNG, kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt };
+module.exports = { AUSSTATTUNG, kiFreieZeitraeume, kiFreiText, kiFreiAbText, kiAnfragePfad, kiSchreibeLlmsTxt };

@@ -76,9 +76,9 @@ function renderApartmentHtml({
             ${proPerson
               ? `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">ab ${proPerson} € pro Person/Nacht</h3>
             <p style="font-size: 0.9rem; color: var(--pico-muted-color); margin-bottom: 0.4rem;">bei ${beds} Personen</p>
-            <p style="font-weight: 600; margin-bottom: 1rem;">Ganze Wohnung ${price} € pro Nacht<br><small style="font-weight: 400; color: var(--pico-muted-color);">Festpreis, egal wie viele Personen</small></p>`
-              : `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">${price} € pro Nacht</h3>
-            <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">Festpreis für die ganze Wohnung, egal wie viele Personen</p>`}
+            <p style="font-weight: 600; margin-bottom: 1rem;">Ganze Wohnung ab ${price} € pro Nacht<br><small style="font-weight: 400; color: var(--pico-muted-color);">Preis für die ganze Wohnung, egal wie viele Personen</small></p>`
+              : `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">ab ${price} € pro Nacht</h3>
+            <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">Preis für die ganze Wohnung, egal wie viele Personen</p>`}
             ${freiText ? `<p style="font-weight: 600; margin-bottom: 0.3rem;">📅 ${freiText}</p>` : ''}
             ${anfragePfad ? `<p style="font-size: 0.9rem; margin-bottom: 0;"><a href="${anfragePfad}">Unverbindlich anfragen</a> <small style="color: var(--pico-muted-color);">(ohne Buchung)</small></p>` : ''}
             <hr style="margin: 1rem 0;">

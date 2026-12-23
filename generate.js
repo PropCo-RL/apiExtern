@@ -8,7 +8,7 @@ const { titelfotoWaehle } = require('./titelfotos');
 const { belegungLies, baederLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
-const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
+const { kiFreieZeitraeume, kiFreiText, kiFreiAbText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
 const { kartenFaktenHtml } = require('./wohnung_ansicht');
@@ -146,8 +146,8 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson
     ? `<p class="l8-karte-preis">ab ${proPerson} € <small>pro Person/Nacht</small></p>
-            <p class="l8-karte-preis-klein">Ganze Wohnung ab ${price} € / Nacht</p>`
-    : `<p class="l8-karte-preis">ab ${price} € <small>/ Nacht</small></p>`;
+            <p class="l8-karte-preis-klein">Ganze Wohnung ab ${price} € pro Nacht</p>`
+    : `<p class="l8-karte-preis">ab ${price} € <small>pro Nacht</small></p>`;
   const cleanPath = (apt.Apartment || apt.apartmentPath || apt.apartment || '').toString().replace(/^\/+|\/+$/g, '').trim();
   const addressDisplay = apt.isAnonymous
     ? `${apt.city || ortName} <br><small style="color:var(--pico-muted-color);">🔒 Genaue Adresse nach Buchung</small>`
@@ -299,19 +299,20 @@ async function buildSite() {
 
     const belegt = belegung[String(apt.internalTitle || '').trim().toLowerCase()] || [];
     const zeitraeume = kiFreieZeitraeume(belegt, availMap[apt.internalTitle], heute);
-    const freiText = kiFreiText(zeitraeume);
+    const freiText = kiFreiText(zeitraeume); // alle Zeiträume -> /llms.txt
+    const freiAb = kiFreiAbText(zeitraeume); // Seite + Suchmaschinen-Beschreibung: nur „Frei ab …“
     const stadt = city ? standortName(city) : '';
     const stadtKey = stadt && stadtSeiten.has(stadtSchluessel(stadt)) ? stadtSchluessel(stadt) : '';
     const proPerson = preisProPerson(apt, price);
     const htmlContent = renderApartmentHtml({
       title, fullAddress, bedrooms, beds, bathrooms: baeder[String(apt.internalTitle || '').trim().toLowerCase()] || '', price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
-      belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
+      belegt, pfad: cleanPath, freiText: freiAb, anfragePfad: kiAnfragePfad(stadtKey)
     });
     if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
-      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText });
+      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText: freiAb });
     fs.writeFileSync(path.join(dir, 'index.html'), seoFuegeEin(htmlContent, jsonLd));
   });
 

@@ -42,6 +42,10 @@ const SUMME_BROWSER = `
         proPerson: passt ? Math.floor(je / anzahl) : 0, stornoBis: frist >= heute ? frist : ''
       };
     }
+    // Stornofrist gilt nach deutschem Datum, nicht nach der Uhr des Geräts (Kunde im Ausland)
+    function l8HeuteBerlin() {
+      try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }); } catch (e) { return new Date().toISOString().slice(0, 10); }
+    }
     function l8Euro(zahl) { return zahl.toLocaleString('de-DE', { maximumFractionDigits: 2 }) + ' €'; }
     function l8SummeZeile(kasten, links, rechts, klasse) {
       var p = document.createElement('p'), a = document.createElement('span'), b = document.createElement('span');
@@ -68,7 +72,7 @@ const SUMME_BROWSER = `
       if (!oben || !unten) return;
       var start = document.getElementById('form-start').value, ende = document.getElementById('form-end').value;
       var personen = document.getElementById('form-guests').value, zyklus = document.getElementById('form-billing-cycle');
-      var r = l8Rechne(start, ende, L8_PREIS, personen, l8Heute(), L8_BETTEN);
+      var r = l8Rechne(start, ende, L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN);
       oben.replaceChildren(); unten.replaceChildren();
       oben.hidden = unten.hidden = !r;
       if (!r) return;

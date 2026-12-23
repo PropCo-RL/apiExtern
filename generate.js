@@ -5,7 +5,7 @@ const { renderApartmentHtml } = require('./apartment_template');
 const { startseiteOrteHtml, startseiteFussHtml } = require('./startseite_orte');
 const { INFO_SEITEN, infoSeiteHtml } = require('./infoseiten');
 const { titelfotoWaehle } = require('./titelfotos');
-const { belegungLies } = require('./belegung_kalender');
+const { belegungLies, baederLies } = require('./belegung_kalender');
 const { seoWohnungJsonLd, seoFuegeEin, seoSchreibeSitemap } = require('./seo');
 const { anfrageFormularHtml } = require('./anfrage_formular');
 const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
@@ -251,6 +251,7 @@ async function buildSite() {
   }
 
   const belegung = await belegungLies(); // 08.1 'cal' -> graue Tage im Buchungskalender
+  const baeder = await baederLies(); // 08.1 'M' -> Feld „Bäder“ auf der Wohnungsseite
   const heute = process.env.L8_HEUTE || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const kiEintraege = []; // -> /llms.txt
   // Nur auf eine Stadtseite verlinken, die es auch gibt (Stadtseiten entstehen aus regions bzw. city)
@@ -303,7 +304,7 @@ async function buildSite() {
     const stadtKey = stadt && stadtSeiten.has(stadtSchluessel(stadt)) ? stadtSchluessel(stadt) : '';
     const proPerson = preisProPerson(apt, price);
     const htmlContent = renderApartmentHtml({
-      title, fullAddress, bedrooms, beds, bathrooms: apt.bathrooms || apt.Badezimmer || '', price, proPerson, description, aptCode,
+      title, fullAddress, bedrooms, beds, bathrooms: baeder[String(apt.internalTitle || '').trim().toLowerCase()] || '', price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
       belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
     });

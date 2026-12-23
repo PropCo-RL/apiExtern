@@ -105,7 +105,7 @@ export const WEB_ALLTAG_WOHNUNGEN = [
 ];
 // Zeilen wie im Tab 'cal' (A Wohnung, B Anreise, C Abreise); vergangene und kaputte Zeilen fallen weg
 // Bäder kommen beim Bau aus 08.1 Tab 'M' (Kopf „Title“ … „Badezimmer“, z. B. AX Hösbach 1.5); CS3 ohne Angabe -> kein Feld „Bäder“
-export const WEB_ALLTAG_BAEDER = [['Title', 'ID', 'Badezimmer'], ['Pforzheim KF F6 ', 'x', '1.5'], ['CS3', 'y', '']];
+export const WEB_ALLTAG_BAEDER = [['Title', 'ID', 'Badezimmer'], ['Pforzheim KF F6 ', 'x', '1.5'], ['CS3', 'y', ''], ['MU1', 'z', '2']];
 export const WEB_ALLTAG_CAL = [['Pforzheim KF F6', '01.12.2026', '17.12.2026'], ['pforzheim kf f6 ', '01.01.2026', '05.01.2026'], ['CS3', 'kaputt', ''], ['CS3', '2026-12-20', '2027-01-03']];
 export const WEB_ALLTAG_VERFUEGBAR = { 'Pforzheim KF F6': { isDirectlyAvailable: true }, CS3: { availableFromDate: '30.11.2026' }, ST1: { isDirectlyAvailable: true },
   ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`GE${i + 1}`, { isDirectlyAvailable: true }])),
@@ -533,7 +533,9 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (/class="catalog-grid l8-gekuerzt"/.test(lies('pforzheim'))) liste.push('Stadtseite Pforzheim (unter 13 Wohnungen) darf nicht gekürzt sein.');
   if (/1 Betten/.test(gera) || !/1 Bett 1 Zimmer/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
   if (!/<b>1<\/b> Einzelbett</.test(einBett)) liste.push('Wohnungsseite gera1: Bettenzahl „1 Einzelbett“ fehlt.');
-  if (/class="l8-fakten"|Schlafzimmer:|Einzelbetten:|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  const faktenOhne = ((ohne.match(/<div class="l8-fakten">[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/Einzelbett|Schlafzimmer/.test(faktenOhne) || /4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  if (faktenOhne !== '1 Küche 2 Bäder') liste.push(`Wohnungsseite MU1 (nur Bäder im Sheet): Felder „1 Küche · 2 Bäder“ erwartet, ist „${faktenOhne}“.`);
   const karteOhne = lies('muehlacker').split('<article class="apt-card">').find(k => k.includes('Teststraße 1')) || '';
   if (!karteOhne || /l8-karte-fakten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
   const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];

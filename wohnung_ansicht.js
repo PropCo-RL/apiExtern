@@ -26,9 +26,10 @@ function kartenFaktenHtml(beds, bedrooms) {
 
 // Wohnungsseite: Einzelbetten · Schlafzimmer · 1 Küche · Bäder (Bäder nur, wenn das Sheet sie liefert)
 function wohnungFaktenHtml({ beds, bedrooms, bathrooms }) {
-  const felder = ansichtFeld(beds, 'Einzelbett', 'Einzelbetten') + ansichtFeld(bedrooms, 'Schlafzimmer', 'Schlafzimmer');
-  if (!felder) return '';
-  return `<div class="l8-fakten">${felder}<div><b>1</b> Küche</div>${ansichtFeld(bathrooms, 'Bad', 'Bäder')}</div>`;
+  const zimmer = ansichtFeld(beds, 'Einzelbett', 'Einzelbetten') + ansichtFeld(bedrooms, 'Schlafzimmer', 'Schlafzimmer');
+  const bad = ansichtFeld(bathrooms, 'Bad', 'Bäder');
+  if (!zimmer && !bad) return '';
+  return `<div class="l8-fakten">${zimmer}<div><b>1</b> Küche</div>${bad}</div>`;
 }
 
 function wohnungAusstattungHtml() {
@@ -83,7 +84,7 @@ const WOHNUNG_CSS = `
     .l8-ausstattung svg { width: 1.1rem; height: 1.1rem; color: #16a34a; flex-shrink: 0; }
     #booking-form { scroll-margin-top: 9rem; }
     .l8-leiste { display: none; }
-    @media (max-width: 767px) {
+    @media (max-width: 768px) {
       main.container { padding-top: 0 !important; }
       main.container > article { background: none; box-shadow: none; padding: 0; }
       .l8-galerie { margin: 0 -15px; }

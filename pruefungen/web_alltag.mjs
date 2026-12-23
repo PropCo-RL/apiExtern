@@ -323,9 +323,9 @@ export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
 // 7b. ALLTAGSFALL GESAMTPREIS (Inhaber 23.12.): Bauleiter wählt 18.01.–01.02. für 6 Mann und sieht sofort, was es kostet:
 //     14 Nächte × 89 € + einmalige Endreinigung (ein Tagespreis) = 1.335 € netto; dasselbe steht vor „Jetzt verbindlich buchen“. Pro Person abgerundet wie auf der Kachel (89 / 6 = 14 €).
 // -----------------------------------------------------------------
-export function web_alltag_summe(html) {
+export function web_alltag_summe(html, Uhr = Date) {
   const skript = (html.match(/<script>\s*\/\/ L8-SUMME([\s\S]*?)<\/script>/) || [])[1] || '';
-  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date, JSON, Math, String, Number };
+  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date: Uhr, JSON, Math, String, Number };
   vm.runInNewContext(skript, kontext, { timeout: 2000 });
   return kontext;
 }
@@ -359,6 +359,13 @@ export function web_alltag_pruefe_summe(html, liste = fehler) {
   const sieben = k.l8Rechne('2026-11-30', '2026-12-07', '89', '', '2026-11-20') || {};
   if (sieben.stornoBis !== '') liste.push('Storno 7 Nächte ab 30.11.: gilt die 14-Tage-Frist, also nicht mehr kostenfrei.');
   if (typeof k.l8HeuteBerlin !== 'function' || !/^\d{4}-\d\d-\d\d$/.test(k.l8HeuteBerlin()) || !html.includes('L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN')) liste.push('Stornofrist rechnet mit der Uhr des Geräts statt mit dem Datum in Deutschland (Europe/Berlin).');
+  // 23.11. 23:30 Uhr UTC ist in Berlin schon der 24.11. – eine falsche Zeitzone fällt hier auf
+  class Nachts extends Date { constructor(...a) { if (a.length) super(...a); else super('2026-11-23T23:30:00Z'); } }
+  if (web_alltag_summe(html, Nachts).l8HeuteBerlin() !== '2026-11-24') liste.push('Stornofrist: 23:30 Uhr UTC gilt nicht als nächster Tag in Deutschland.');
+  const ohneDatum = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '') || {};
+  if (ohneDatum.stornoBis !== null) liste.push('Stornofrist: ohne bekanntes Datum wird trotzdem eine Aussage zur Frist gemacht (soll neutral auf die AGB verweisen).');
+  if (!html.includes('Stornierung: es gelten die AGB')) liste.push('Stornofrist: neutraler Hinweis „Stornierung: es gelten die AGB“ fehlt.');
+  if (!/currentStep = stepNum;\s*if \(typeof l8ZeigeSumme === 'function'\) l8ZeigeSumme\(\);/.test(html)) liste.push('„Bitte prüfen“ wird beim Öffnen von Schritt 3 nicht neu berechnet (Frist kann über Mitternacht veralten).');
   if (!html.includes('Nicht kostenfrei stornierbar')) liste.push('Gesamtpreis: Hinweis „Nicht kostenfrei stornierbar“ fehlt, wenn die Frist vorbei ist.');
   if (!/bei Aufenthalten unter 7 Nächten bis 7 Tage/.test(html)) liste.push('Storno-Hinweis im Formular nennt die 7-Tage-Regel der AGB nicht.');
   if (!html.includes("l8SummeZeile(unten, 'Abrechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ fehlt.');

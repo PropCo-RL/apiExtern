@@ -492,7 +492,7 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   ['https://a.l8street.com/api/wohnungen.json', 'https://a.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
     if (!llms.includes(t)) liste.push(`llms.txt: „${t}“ fehlt (Schnittstelle für Assistenten).`);
   });
-  if (!/ab 11 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
+  if (!/ab 11 € pro Person\/Nacht bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
 
   // Copilot-Review #55: fehlt der Nachtpreis im Sheet, darf kein abgeleiteter Preis pro Person erscheinen (Ersatzpreis 49 € wäre geraten)
   const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-ki-'));

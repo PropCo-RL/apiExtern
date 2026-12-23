@@ -16,12 +16,12 @@ import { zugang_lies_konto } from './Portal_Google_Zugang.mjs';
 import { meldung_pruefe, meldung_erlaubt, meldung_schreibe_bigquery, meldung_fuer_gast } from './Portal_Meldung_Speichern.mjs';
 import { meldung_uebertrage, meldung_lies_bigquery } from './Portal_Meldung_Threads.mjs';
 
-export const DIENST_KONFIG = { herkunft: 'https://a.l8street.com', maxBytes: 4096, threadsTaktMs: 90000, meldungenTage: 60, meldungenMerkerMs: 60000, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
+export const DIENST_KONFIG = { herkunft: ['https://a.l8street.com', 'https://www.l8street.com'], maxBytes: 4096, threadsTaktMs: 90000, meldungenTage: 60, meldungenMerkerMs: 60000, mailsJeAdresse: 3, mailFensterMs: 15 * 60000, mailsJeStunde: 60 };
 
 // ---------- Orchestrator ----------
 export async function dienst_bearbeite(anfrage, u) {
   if (anfrage.methode === 'OPTIONS') return { status: 204 };
-  if (anfrage.kopf.origin !== DIENST_KONFIG.herkunft) return { status: 403 };
+  if (!DIENST_KONFIG.herkunft.includes(anfrage.kopf.origin)) return { status: 403 };
   const route = String(anfrage.pfad || '').split('?')[0];
   if (anfrage.methode === 'GET' && route === '/stand') return dienst_stand(anfrage.kopf, u);
   if (anfrage.methode !== 'POST') return { status: 404 };
@@ -150,8 +150,13 @@ function dienst_lies_json(text) {
 }
 
 // ---------- HTTP ----------
-function dienst_antworte(antwort, ergebnis) {
-  antwort.writeHead(ergebnis.status, { 'Access-Control-Allow-Origin': DIENST_KONFIG.herkunft, 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+// Browser verlangen genau eine Adresse: die anfragende, wenn sie erlaubt ist (Umzug auf www.l8street.com, Inhaber 23.12.)
+export function dienst_erlaubte_herkunft(origin) {
+  return DIENST_KONFIG.herkunft.includes(origin) ? origin : DIENST_KONFIG.herkunft[0];
+}
+
+function dienst_antworte(antwort, ergebnis, origin) {
+  antwort.writeHead(ergebnis.status, { 'Access-Control-Allow-Origin': dienst_erlaubte_herkunft(origin), Vary: 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
   antwort.end(ergebnis.daten ? JSON.stringify(ergebnis.daten) : '');
 }
@@ -165,8 +170,8 @@ export function dienst_starte(port = Number(process.env.PORT || 8080)) {
     let text = '';
     anfrage.on('data', teil => { text += teil; if (text.length > DIENST_KONFIG.maxBytes) anfrage.destroy(); });
     anfrage.on('end', () => dienst_bearbeite({ methode: anfrage.method, pfad: anfrage.url, kopf: anfrage.headers, text }, u)
-      .then(ergebnis => dienst_antworte(antwort, ergebnis))
-      .catch(fehler => { console.error(`Portal: ${String(fehler.message || fehler).slice(0, 200)}`); dienst_antworte(antwort, { status: 503, daten: { fehler: 'Gerade nicht erreichbar. Bitte in einer Minute neu laden oder per WhatsApp melden.' } }); }));
+      .then(ergebnis => dienst_antworte(antwort, ergebnis, anfrage.headers.origin))
+      .catch(fehler => { console.error(`Portal: ${String(fehler.message || fehler).slice(0, 200)}`); dienst_antworte(antwort, { status: 503, daten: { fehler: 'Gerade nicht erreichbar. Bitte in einer Minute neu laden oder per WhatsApp melden.' } }, anfrage.headers.origin); }));
   }).listen(port, () => console.log(`Portal-Dienst läuft auf Port ${port}`));
 }
 

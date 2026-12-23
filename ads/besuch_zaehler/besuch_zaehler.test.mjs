@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { KONFIG, besuch_bearbeite_anfrage, besuch_baue_zeile, besuch_pruefe_seite, besuch_stadt_aus_seite,
-  besuch_pruefe_herkunft, besuch_pruefe_aktion, besuch_geraet, besuch_lies_json, besuch_baue_jwt } from './besuch_zaehler.mjs';
+  besuch_pruefe_herkunft, besuch_pruefe_aktion, besuch_geraet, besuch_lies_json, besuch_baue_jwt, besuch_erlaubte_herkunft } from './besuch_zaehler.mjs';
 
 const ANDROID_01_12 = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36';
 const IPHONE_01_12 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.8127.35 Mobile/15E148 Safari/604.1';
@@ -36,7 +36,9 @@ test('Weiterklick auf Wohnungsseite: kein Einstieg, keine Stadt, Gerät aus echt
 test('Nur echte Seiten der eigenen Website; fremde Herkunft, falsche Methode, Müll -> nichts schreiben', async () => {
   const nie = async () => assert.fail('darf nicht schreiben');
   const gut = JSON.stringify({ seite: '/pforzheim/' });
-  assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: 'https://www.l8street.com' }), gut, JETZT, nie), 403);
+  for (const fremd of ['https://evil.example', 'http://www.l8street.com', 'https://www.l8street.com.evil.example', 'https://l8street.com', 'null']) {
+    assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: fremd }), gut, JETZT, nie), 403, fremd);
+  }
   assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: undefined }), gut, JETZT, nie), 403);
   assert.equal(await besuch_bearbeite_anfrage('GET', kopf(), gut, JETZT, nie), 403);
   assert.equal(await besuch_bearbeite_anfrage('OPTIONS', kopf({ origin: undefined }), '', JETZT, nie), 204);
@@ -45,6 +47,21 @@ test('Nur echte Seiten der eigenen Website; fremde Herkunft, falsche Methode, M�
   assert.equal(besuch_lies_json('x'.repeat(KONFIG.maxBytes + 1)), null);
   assert.equal(besuch_lies_json(''), null);
   assert.equal(besuch_lies_json('{"seite":"/"}').seite, '/');
+});
+
+// Umzug a.l8street.com -> www.l8street.com (Inhaber 23.12.): in der Übergangszeit zählen beide Adressen, sonst fehlen Besuche und Anfragen
+test('Umzug: Aufruf und Formular von a. und www. werden angenommen, Antwort nennt genau die anfragende Adresse', async () => {
+  const formular = JSON.stringify({ stadt: 'Heilbronn', seite: '/heilbronn/', von: '2026-12-15', bis: '2026-12-22', personen: 4, kontakt: 'support@l8street.com' });
+  for (const adresse of ['https://a.l8street.com', 'https://www.l8street.com']) {
+    const zeilen = [];
+    const schreibe = async (z) => zeilen.push(z);
+    assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: adresse }), JSON.stringify({ seite: '/heilbronn/' }), JETZT, schreibe), 204);
+    assert.equal(await besuch_bearbeite_anfrage('POST', kopf({ origin: adresse }), formular, JETZT, schreibe, '/anfrage', null), 201);
+    assert.deepEqual(zeilen.map(z => z.stadt), ['heilbronn', 'Heilbronn']);
+    assert.equal(besuch_erlaubte_herkunft(adresse), adresse);
+  }
+  assert.equal(besuch_erlaubte_herkunft('https://evil.example'), 'https://a.l8street.com');
+  assert.equal(besuch_erlaubte_herkunft(undefined), 'https://a.l8street.com');
 });
 
 test('Seite: nur Pfad, Länge begrenzt; Stadt nur bei Stadtseiten', () => {

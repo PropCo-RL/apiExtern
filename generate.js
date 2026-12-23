@@ -11,6 +11,7 @@ const { anfrageFormularHtml } = require('./anfrage_formular');
 const { kiFreieZeitraeume, kiFreiText, kiAnfragePfad, kiSchreibeLlmsTxt } = require('./ki_lesbar');
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
+const { kartenFaktenHtml } = require('./wohnung_ansicht');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 
@@ -141,8 +142,6 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
   const title = apt.title || apt.Title || 'Monteurwohnung';
   const bedrooms = apt.bedrooms || apt.Schlafzimmer || '';
   const beds = apt.beds || apt.Betten || '';
-  // ohne Angabe im Sheet keine Zeile (nicht raten) – wie auf der Wohnungsseite
-  const daten = [beds && `${beds} ${Number(beds) === 1 ? 'Bett' : 'Betten'}`, bedrooms && `${String(bedrooms).replace('.', ',')} Zimmer`].filter(Boolean).join(' | ');
   const price = apt.pricePerNight || apt.Preis || '49';
   const proPerson = preisProPerson(apt, price);
   const preisHtml = proPerson
@@ -164,11 +163,11 @@ function wohnungsKarteHtml(apt, info, ortName, index) {
           <img src="${firstImg}" alt="${title}" ${loadingAttr} onerror="this.onerror=null;this.src='https://via.placeholder.com/600x400?text=Bild+nicht+verf%C3%BCgbar';">
           ${badgeHtml}
           <div class="apt-card-content">
-            <h4>${title}</h4>
+            <h4><a href="/${cleanPath}/" class="l8-karte-link">${title}</a></h4>
             <p class="l8-karte-adresse">${addressDisplay}</p>
-            ${daten ? `<p class="l8-karte-daten">${daten}</p>` : ''}
+            ${kartenFaktenHtml(beds, bedrooms)}
             ${preisHtml}
-            <a href="/${cleanPath}/" role="button">Details & Buchen</a>
+            <span class="l8-karte-details" aria-hidden="true">Details ansehen ›</span>
           </div>
         </article>
       `;
@@ -304,7 +303,7 @@ async function buildSite() {
     const stadtKey = stadt && stadtSeiten.has(stadtSchluessel(stadt)) ? stadtSchluessel(stadt) : '';
     const proPerson = preisProPerson(apt, price);
     const htmlContent = renderApartmentHtml({
-      title, fullAddress, bedrooms, beds, price, proPerson, description, aptCode,
+      title, fullAddress, bedrooms, beds, bathrooms: apt.bathrooms || apt.Badezimmer || '', price, proPerson, description, aptCode,
       galleryItemsHtml, images, SHARED_CSS, HEADER_HTML, FOOTER_HTML, API_URL, FAVICON_HTML, BEWERTUNG_KLEIN_HTML,
       belegt, pfad: cleanPath, freiText, anfragePfad: kiAnfragePfad(stadtKey)
     });

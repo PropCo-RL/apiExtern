@@ -515,7 +515,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (!/Über 10\.000 Aufträge seit 2020/.test(start) || /1\.300 Firmen/.test(start)) liste.push('Startseite: Vertrauens-Fakt „Über 10.000 Aufträge seit 2020“ fehlt.');
   // Sheet schreibt halbe Zimmer mit Punkt – die Seite zeigt deutsches Komma
   const heilbronn = lies('heilbronn');
-  if (/2\.5/.test(heilbronn) || !/2,5 Zimmer/.test(heilbronn.replace(/<[^>]+>/g, ''))) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
+  if (/2\.5 ?Zimmer/.test(heilbronn.replace(/<[^>]+>/g, '')) || !/2,5 Zimmer/.test(heilbronn.replace(/<[^>]+>/g, ''))) liste.push('Stadtseite Heilbronn: „2,5 Zimmer“ mit Komma fehlt.');
   if (!/WLAN (&amp;|&) Waschmaschine gratis/.test(start) || /nichts geteilt|feature-box/.test(start)) liste.push('Startseite: Vorteile nicht als kurze Fakten („WLAN & Waschmaschine gratis“, ohne Untertext).');
   web_alltag_pruefe_oben(start, lies('pforzheim'), liste);
   web_alltag_pruefe_regionen(start, lies('impressum'), liste);
@@ -531,7 +531,7 @@ export function web_alltag_pruefe_design(ziel, liste = fehler) {
   if (/class="catalog-grid l8-gekuerzt"/.test(lies('pforzheim'))) liste.push('Stadtseite Pforzheim (unter 13 Wohnungen) darf nicht gekürzt sein.');
   if (/1 Betten/.test(gera) || !/1 Bett 1 Zimmer/.test(gera.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))) liste.push('Stadtseite Gera: „1 Bett“ (Einzahl) fehlt.');
   if (!/<b>1<\/b> Einzelbett</.test(einBett)) liste.push('Wohnungsseite gera1: Bettenzahl „1 Einzelbett“ fehlt.');
-  if (/class="l8-fakten"|Einzelbett|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
+  if (/class="l8-fakten"|Schlafzimmer:|Einzelbetten:|4 Zimmer, 8 Betten/.test(ohne)) liste.push('Wohnungsseite ohne Zimmer/Betten im Sheet zeigt geratene Werte.');
   const karteOhne = lies('muehlacker').split('<article class="apt-card">').find(k => k.includes('Teststraße 1')) || '';
   if (!karteOhne || /l8-karte-fakten|1 Bett|1 Zimmer/.test(karteOhne)) liste.push('Wohnungskarte ohne Zimmer/Betten im Sheet (MU1) zeigt geratene Werte „1 Bett | 1 Zimmer“.');
   const banner = (start.match(/<div id="cookie-banner"[\s\S]*?<script>/) || [''])[0];

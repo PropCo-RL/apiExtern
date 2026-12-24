@@ -14,6 +14,7 @@ on:
       - 'home_s_*'
       - 'pruefungen/web_alltag.mjs'
       - 'pruefungen/55_screenshots.mjs'
+      - 'DESIGN.md'
       - '.github/workflows/screenshots.yml'
   workflow_dispatch:
 

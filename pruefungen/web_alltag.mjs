@@ -3,7 +3,8 @@
 // Baut alle Seiten probeweise und prüft den Alltagsfall:
 //  1. Gleicher Ort in zwei Schreibweisen (Mühlacker / Muehlacker) ergibt EINEN Standort-Knopf, angezeigt mit Umlaut.
 //  2. Wohnungskarte zeigt den Preis pro Person (Nachtpreis ÷ echte Bettenzahl, auf volle Euro abgerundet, Inhaber 18.12.) und den Wohnungspreis.
-//  3. Ohne Bettenzahl im Sheet bleibt die alte Anzeige („ab X € / Nacht“) – nichts geraten.
+//  3. Ohne Bettenzahl im Sheet nur der Wohnungspreis („ab X € pro Nacht“) – nichts geraten.
+//     Schreibweise überall gleich (Inhaber 23.12.): „ab X € pro Nacht“, kein „/ Nacht“, kein „Festpreis“.
 //  4. Kurz-/Tippfehler-Namen (Niefern, Teubingen) laufen unter dem richtigen Ort (Niefern-Öschelbronn, Tübingen).
 //  5. Startseite: je Standort Überschrift „Pforzheim“, darunter die freien Wohnungen als Kacheln
 //     (Reihenfolge wie Stadtseite, belegte nicht) und „Alle Wohnungen in Pforzheim anzeigen“.
@@ -126,6 +127,8 @@ async function web_alltag_starte() {
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   web_alltag_pruefe_belegung(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_summe(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
+  web_alltag_pruefe_alternativen(ziel);
   web_alltag_pruefe_eindeutig(ziel);
   web_alltag_pruefe_zaehler(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
   await web_alltag_pruefe_formular(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'), fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
@@ -192,8 +195,9 @@ export function web_alltag_pruefe_preise(stadtseite, liste = fehler) {
   if (!text.includes('ab 11 € pro Person/Nacht')) liste.push('KF6 (89 €, 8 Betten): „ab 11 € pro Person/Nacht“ (abgerundet) fehlt.');
   if (!text.includes('ab 14 € pro Person/Nacht')) liste.push('CS3 (89 €, 6 Betten): „ab 14 € pro Person/Nacht“ (abgerundet) fehlt.');
   if (/\d,\d\d € pro Person/.test(text)) liste.push('Preis pro Person mit Cent statt volle Euro (Inhaber 18.12.: abrunden).');
-  if (!text.includes('Ganze Wohnung ab 89 € / Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € / Nacht“ fehlt.');
-  if (!text.includes('ab 70 € / Nacht')) liste.push('Wohnung ohne Bettenzahl: alte Anzeige „ab 70 € / Nacht“ fehlt.');
+  if (!text.includes('Ganze Wohnung ab 89 € pro Nacht')) liste.push('Wohnungspreis „Ganze Wohnung ab 89 € pro Nacht“ fehlt.');
+  if (!text.includes('ab 70 € pro Nacht')) liste.push('Wohnung ohne Bettenzahl: „ab 70 € pro Nacht“ fehlt.');
+  if (/€ ?\/ Nacht/.test(text)) liste.push('Alte Schreibweise „€ / Nacht“ steht noch auf der Seite.');
   if (/ab 70 € pro Person/.test(text)) liste.push('Wohnung ohne Bettenzahl zeigt geratenen Preis pro Person.');
 }
 
@@ -300,6 +304,116 @@ export function web_alltag_pruefe_belegung(html, liste = fehler) {
   if (!/pricePerNight: "89"/.test(html)) liste.push('Buchung schickt den Preis (89 € je Nacht, ganze Wohnung) nicht mit.');
   if (/rechtssicher erfasst/.test(html) || !html.includes('Vielen Dank! Ihre Buchung ist eingegangen.')) liste.push('Meldung nach dem Buchen: „Vielen Dank! Ihre Buchung ist eingegangen.“ fehlt (Inhaber 01.12.).');
   if (/id="form-start"[^>]*type="date"|type="date"[^>]*id="form-start"/.test(html)) liste.push('Anreise ist noch das Browser-Datumsfeld (ohne graue Tage).');
+}
+
+// -----------------------------------------------------------------
+// 7c. ALLTAGSFALL „WUNSCHTERMIN BELEGT“ (Inhaber 23.12.): Bauleiter will KF6 im Dezember, dort ist 01.–17.12. belegt.
+//     Statt Sackgasse zeigt die Seite die andere Pforzheimer Wohnung (CS3, frei ab 30.11.) mit Foto, Preis und Link.
+//     Durchgehend freie Wohnung (HN1) zeigt nichts; nichts raten: keine Wohnung aus fremder Stadt, keine dauerhaft belegte.
+// -----------------------------------------------------------------
+// Regeln der Auswahl ohne Bau (Prüfer #101): gleiche Stadt trotz Schreibweise, Preis mit Komma, kein Preis ohne Sheet-Preis, „1 Bett“
+function web_alltag_pruefe_alternativen_regeln(liste) {
+  const { alternativenWaehle, alternativenHtml } = createRequire(import.meta.url)(path.join(WURZEL, 'wohnung_alternativen.js'));
+  const frei = [['2026-11-20', '']], w = (pfad, mehr) => ({ pfad, titel: 'Monteurwohnung', stadt: 'Mühlacker', ortKey: 'muehlacker', stadtKey: '', zeitraeume: frei, preis: '80', ...mehr });
+  const liste1 = [w('a/x', { zeitraeume: [] }), w('a/teuer', { preis: '100' }), w('a/komma', { preis: '90,50', stadt: 'Muehlacker' }), w('a/billig', {}), w('a/fremd', { ortKey: 'gera', stadt: 'Gera', preis: '10' })];
+  const wahl = alternativenWaehle(liste1, 'a/x', '2026-11-20').map(e => e.pfad).join(',');
+  if (wahl !== 'a/billig,a/komma') liste.push(`Vorschläge: erwartet a/billig,a/komma (gleicher Ort trotz Schreibweise, günstigste zuerst, Preis mit Komma), ist ${wahl}.`);
+  const html = alternativenHtml([w('a/x', { zeitraeume: [] }), w('a/ohnepreis', { preis: '', proPerson: '6', betten: 1, zimmer: '2.5' })], 'a/x', '2026-11-20');
+  if (/€/.test(html)) liste.push('Vorschlag ohne Preis im Sheet zeigt trotzdem einen Preis (Ersatzwert).');
+  if (!html.includes('1 Bett · 2,5 Zimmer')) liste.push('Vorschlag: „1 Bett · 2,5 Zimmer“ falsch geschrieben.');
+  if (/Alle Wohnungen in/.test(html)) liste.push('Vorschlag: Link zur Stadtseite ohne vorhandene Stadtseite.');
+}
+
+export function web_alltag_pruefe_alternativen(ziel, liste = fehler) {
+  const seite = name => fs.readFileSync(path.join(ziel, 'a', name, 'index.html'), 'utf8');
+  const kasten = html => (html.match(/<section class="l8-alt"[\s\S]*?<\/section>/) || [''])[0];
+  const kf6 = kasten(seite('kf6')), cs3 = kasten(seite('cs3'));
+  if (!kf6) return liste.push('Wohnungsseite KF6 (01.–17.12. belegt): Kasten „Wunschtermin hier belegt?“ mit freien Wohnungen fehlt.');
+  if (!kf6.includes('Wunschtermin hier belegt?')) liste.push('KF6: Überschrift „Wunschtermin hier belegt?“ fehlt.');
+  if (!/href="\/a\/cs3\/"/.test(kf6)) liste.push('KF6: andere Pforzheimer Wohnung (CS3) wird nicht vorgeschlagen.');
+  if (!kf6.includes('Frei ab 30.11.2026')) liste.push('KF6: beim Vorschlag CS3 fehlt „Frei ab 30.11.2026“.');
+  if (!kf6.includes('ab 14 € pro Person/Nacht')) liste.push('KF6: beim Vorschlag CS3 fehlt der Preis „ab 14 € pro Person/Nacht“.');
+  if (!kf6.includes('Ganze Wohnung ab 89 € pro Nacht')) liste.push('KF6: beim Vorschlag CS3 fehlt „Ganze Wohnung ab 89 € pro Nacht“ (Design-Standard: zweite Preiszeile).');
+  if (!kf6.includes('6 Betten · 3 Zimmer')) liste.push('KF6: beim Vorschlag CS3 fehlt „6 Betten · 3 Zimmer“.');
+  if (!/<img[^>]*alt="[^"]+"/.test(kf6)) liste.push('KF6: Vorschlag ohne Foto mit Bildbeschreibung.');
+  if (/href="\/a\/kf6\/"/.test(kf6)) liste.push('KF6: die Seite schlägt sich selbst vor.');
+  if (/href="\/a\/(gera|hn|st|mu)/.test(kf6)) liste.push('KF6: Vorschlag aus einer fremden Stadt.');
+  if (!/href="\/pforzheim\/"[^>]*>Alle Wohnungen in Pforzheim/.test(kf6)) liste.push('KF6: Link „Alle Wohnungen in Pforzheim“ fehlt.');
+  if (!/href="\/a\/kf6\/"/.test(cs3) || !cs3.includes('Sofort frei')) liste.push('CS3 (frei erst ab 30.11.): Vorschlag KF6 mit „Sofort frei“ fehlt.');
+  if (kasten(seite('hn1'))) liste.push('HN1 ist durchgehend frei und zeigt trotzdem „Wunschtermin hier belegt?“.');
+  if (kasten(seite('mu1'))) liste.push('MU1 (einzige Wohnung im Ort): leerer Kasten ohne Vorschläge.');
+  web_alltag_pruefe_alternativen_regeln(liste);
+  const html = seite('kf6');
+  if (html.indexOf('class="l8-alt"') > html.indexOf('Apartment buchen') || html.indexOf('class="l8-alt"') < html.indexOf('id="l8-preis"')) liste.push('KF6: Kasten steht nicht zwischen Preis-Kasten und Buchungsformular.');
+}
+
+// -----------------------------------------------------------------
+// 7b. ALLTAGSFALL GESAMTPREIS (Inhaber 23.12.): Bauleiter wählt 18.01.–01.02. für 6 Mann und sieht sofort, was es kostet:
+//     14 Nächte × 89 € + einmalige Endreinigung (ein Tagespreis) = 1.335 € netto; dasselbe steht vor „Jetzt verbindlich buchen“. Pro Person abgerundet wie auf der Kachel (89 / 6 = 14 €).
+// -----------------------------------------------------------------
+export function web_alltag_summe(html, Uhr = Date) {
+  const skript = (html.match(/<script>\s*\/\/ L8-SUMME([\s\S]*?)<\/script>/) || [])[1] || '';
+  const kontext = { document: { getElementById: () => null, addEventListener: () => {} }, Date: Uhr, JSON, Math, String, Number };
+  vm.runInNewContext(skript, kontext, { timeout: 2000 });
+  return kontext;
+}
+
+// Fehlt der Preis im Sheet, baut generate.js mit dem Ersatzwert 49 € – damit darf keine Rechnung erscheinen
+function web_alltag_pruefe_summe_ohne_preis(liste) {
+  const quelle = fs.readFileSync(path.join(WURZEL, 'generate.js'), 'utf8') + fs.readFileSync(path.join(WURZEL, 'apartment_template.js'), 'utf8');
+  if (!/preisBekannt: !!\(apt\.pricePerNight \|\| apt\.Preis\)/.test(quelle) || !/summeSkript\(preisBekannt === false \? '' : price, beds\)/.test(quelle)) {
+    liste.push('Gesamtpreis: Wohnung ohne Preis im Sheet würde mit dem Ersatzwert 49 € gerechnet (erfundene Summe).');
+  }
+}
+
+export function web_alltag_pruefe_summe(html, liste = fehler) {
+  let k;
+  try { k = web_alltag_summe(html); } catch (e) { return liste.push(`Wohnungsseite KF6: Gesamtpreis-Skript kaputt (${e.message}).`); }
+  if (typeof k.l8Rechne !== 'function') return liste.push('Wohnungsseite KF6: Gesamtpreis nach der Datumswahl fehlt.');
+  const r = k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', k.L8_BETTEN) || {};
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '1', '2026-11-20', 8) || {}).proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person bei nur 1 Person (Kachel zeigt ihn erst ab 2).');
+  if (k.L8_BETTEN !== 8) liste.push(`Gesamtpreis KF6: Bettenzahl ${k.L8_BETTEN}, erwartet 8 (Sheet).`);
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '20', '2026-11-20', 8) || {}).proPerson !== 0) liste.push('Gesamtpreis: 20 Personen in 8 Betten zeigt einen Preis pro Person (zu niedrig, irreführend).');
+  if ((k.l8Rechne('2027-01-18', '2027-02-01', '89', '6', '2026-11-20', 0) || {}).proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person ohne Bettenzahl im Sheet.');
+  const soll = { naechte: 14, miete: 1246, reinigung: 89, gesamt: 1335, proPerson: 14, stornoBis: '2027-01-04' };
+  Object.keys(soll).forEach(f => { if (r[f] !== soll[f]) liste.push(`Gesamtpreis 18.01.–01.02., 6 Personen: ${f} ist ${r[f]}, erwartet ${soll[f]}.`); });
+  const kurz = k.l8Rechne('2026-11-25', '2026-11-27', '89', '', '2026-11-20') || {};
+  if (kurz.gesamt !== 267) liste.push(`Gesamtpreis 2 Nächte: ${kurz.gesamt}, erwartet 267 (2 × 89 + Endreinigung 89).`);
+  if (kurz.stornoBis !== '') liste.push('Gesamtpreis: Anreise in 5 Tagen zeigt trotzdem „kostenfrei stornierbar“.');
+  if (kurz.proPerson !== 0) liste.push('Gesamtpreis: Preis pro Person wird ohne Personenzahl geraten.');
+  // Inhaber 23.12., AGB: Storno bis 14 Tage vor Start, bei Aufenthalt unter 7 Nächten bis 7 Tage; sonst „Nicht kostenfrei stornierbar“
+  const drei = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '2026-11-20') || {};
+  if (drei.stornoBis !== '2026-11-23') liste.push(`Storno 3 Nächte ab 30.11.: kostenfrei bis ${drei.stornoBis}, erwartet 23.11. (7 Tage laut AGB).`);
+  const sieben = k.l8Rechne('2026-11-30', '2026-12-07', '89', '', '2026-11-20') || {};
+  if (sieben.stornoBis !== '') liste.push('Storno 7 Nächte ab 30.11.: gilt die 14-Tage-Frist, also nicht mehr kostenfrei.');
+  if (typeof k.l8HeuteBerlin !== 'function' || !/^\d{4}-\d\d-\d\d$/.test(k.l8HeuteBerlin()) || !html.includes('L8_PREIS, personen, l8HeuteBerlin(), L8_BETTEN')) liste.push('Stornofrist rechnet mit der Uhr des Geräts statt mit dem Datum in Deutschland (Europe/Berlin).');
+  // 23.11. 23:30 Uhr UTC ist in Berlin schon der 24.11. – eine falsche Zeitzone fällt hier auf
+  class Nachts extends Date { constructor(...a) { if (a.length) super(...a); else super('2026-11-23T23:30:00Z'); } }
+  if (web_alltag_summe(html, Nachts).l8HeuteBerlin() !== '2026-11-24') liste.push('Stornofrist: 23:30 Uhr UTC gilt nicht als nächster Tag in Deutschland.');
+  const ohneDatum = k.l8Rechne('2026-11-30', '2026-12-03', '89', '', '') || {};
+  if (ohneDatum.stornoBis !== null) liste.push('Stornofrist: ohne bekanntes Datum wird trotzdem eine Aussage zur Frist gemacht (soll neutral auf die AGB verweisen).');
+  if (!html.includes('Stornierung: es gelten die AGB')) liste.push('Stornofrist: neutraler Hinweis „Stornierung: es gelten die AGB“ fehlt.');
+  if (!/currentStep = stepNum;\s*if \(typeof l8ZeigeSumme === 'function'\) l8ZeigeSumme\(\);/.test(html)) liste.push('„Bitte prüfen“ wird beim Öffnen von Schritt 3 nicht neu berechnet (Frist kann über Mitternacht veralten).');
+  if (!html.includes('Nicht kostenfrei stornierbar')) liste.push('Gesamtpreis: Hinweis „Nicht kostenfrei stornierbar“ fehlt, wenn die Frist vorbei ist.');
+  if (!/bei Aufenthalten unter 7 Nächten bis 7 Tage/.test(html)) liste.push('Storno-Hinweis im Formular nennt die 7-Tage-Regel der AGB nicht.');
+  if (!html.includes("l8SummeZeile(unten, 'Abrechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ fehlt.');
+  if (k.l8Rechne('2027-01-18', '', '89', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Abreise gezeigt.');
+  if (k.l8Rechne('2027-01-18', '2027-02-01', 'auf Anfrage', '6', '2026-11-20')) liste.push('Gesamtpreis: Summe ohne Zahl als Preis gezeigt.');
+  if (!/id="l8-summe"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Ihr Zeitraum“ unter dem Kalender fehlt oder ist ohne Auswahl sichtbar.');
+  if (!/id="l8-pruefen"[^>]*hidden/.test(html)) liste.push('Wohnungsseite KF6: Kasten „Bitte prüfen“ vor dem Buchen-Knopf fehlt.');
+  if (html.indexOf('id="l8-pruefen"') > html.indexOf('Jetzt verbindlich bu')) liste.push('„Bitte prüfen“ steht nicht vor dem Buchen-Knopf.');
+  if (!html.includes('Einmalige Endreinigung')) liste.push('Gesamtpreis: Zeile „Einmalige Endreinigung“ fehlt.');
+  // Inhaber 23.12.: Preis pro Person irritiert zwischen den Rechenzeilen -> nur klein in Klammern unter dem Gesamtpreis; kein Umbruch bei „Abrechnung“
+  if (/l8SummeZeile\(kasten, 'Bei '/.test(html)) liste.push('Gesamtpreis: Preis pro Person steht noch als Zeile in der Rechnung (soll klein in Klammern unter „Gesamt“).');
+  if (!html.includes("' pro Person/Nacht bei ' + personen + ' Personen)'")) liste.push('Gesamtpreis: Hinweis „(ab X € pro Person/Nacht bei N Personen)“ unter dem Gesamtpreis fehlt.');
+  if (html.indexOf("'Gesamt netto'") > html.indexOf("' pro Person/Nacht bei '")) liste.push('Gesamtpreis: Preis pro Person steht nicht unter dem Gesamtpreis.');
+  if (html.includes("+ ', auf Rechnung'")) liste.push('„Bitte prüfen“: Zeile „Abrechnung“ ist zu lang und bricht am Handy um.');
+  if (!html.includes('Gesamt netto') || !html.includes('zzgl. MwSt.')) liste.push('Gesamtpreis: Betrag ist nicht als „Gesamt netto, zzgl. MwSt.“ gekennzeichnet (AGB: Netto-Preise).');
+  if (!/var L8_PREIS = "89"/.test(html)) liste.push('Gesamtpreis KF6 rechnet nicht mit dem Sheet-Preis 89 €.');
+  web_alltag_pruefe_summe_ohne_preis(liste);
+  [['form-company', 'organization'], ['form-email', 'email'], ['form-phone', 'tel'], ['form-street', 'address-line1'], ['form-zip', 'postal-code'], ['form-city', 'address-level2']].forEach(([id, wert]) => {
+    if (!new RegExp(`id="${id}"[^>]*autocomplete="${wert}"`).test(html)) liste.push(`Formular: Feld ${id} ohne autocomplete="${wert}" (Handy füllt nicht selbst aus).`);
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) web_alltag_starte();
@@ -460,16 +574,18 @@ export function web_alltag_pruefe_ki(ziel, liste = fehler) {
   const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
   const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const kf6 = lies('a/kf6/index.html');
-  if (!text(kf6).includes('Frei: 20.11.2026–01.12.2026, ab 17.12.2026')) liste.push('Wohnungsseite KF6: freie Zeiten „Frei: 20.11.2026–01.12.2026, ab 17.12.2026“ fehlen als Text.');
+  // Inhaber 23.12.: auf der Seite nur „Frei ab <erster freier Tag>“ – ein „bis“ klingt, als wäre danach nichts mehr frei; belegte Tage zeigt der Kalender
+  if (!text(kf6).includes('Frei ab 20.11.2026')) liste.push('Wohnungsseite KF6: „Frei ab 20.11.2026“ fehlt als Text.');
+  if (/Frei: |20\.11\.2026–01\.12\.2026/.test(text(kf6))) liste.push('Wohnungsseite KF6: freie Zeit noch als „von–bis“ statt „Frei ab“.');
   if (!/href="\/pforzheim\/#angebot"[^>]*>Unverbindlich anfragen/.test(kf6)) liste.push('Wohnungsseite KF6: Link „Unverbindlich anfragen“ zum Formular /pforzheim/#angebot fehlt.');
-  if (!text(lies('a/cs3/index.html')).includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('Wohnungsseite CS3: freie Zeiten ab 30.11. (getAvailability) mit Belegung 20.12.–03.01. falsch.');
+  if (!text(lies('a/cs3/index.html')).includes('Frei ab 30.11.2026')) liste.push('Wohnungsseite CS3: freie Zeiten ab 30.11. (getAvailability) mit Belegung 20.12.–03.01. falsch.');
   if (!kf6.includes('Jetzt verbindlich buchen')) liste.push('Wohnungsseite KF6: Buchungsformular fehlt.');
 
   const llms = lies('llms.txt');
   if (!llms) return liste.push('/llms.txt fehlt.');
   const zeile = (pfad) => llms.split('\n').find(z => z.includes(`https://a.l8street.com/${pfad}/`)) || '';
   const kf6Zeile = zeile('a/kf6');
-  ['Pforzheim', '89 €', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
+  ['Pforzheim', 'ab 11 € pro Person/Nacht bei 8 Personen (ganze Wohnung ab 89 € pro Nacht)', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
     if (!kf6Zeile.includes(t)) liste.push(`llms.txt KF6: „${t}“ fehlt (Zeile: ${kf6Zeile || 'keine'}).`);
   });
   if (!zeile('a/cs3').includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('llms.txt CS3: freie Zeiten fehlen oder falsch.');
@@ -516,7 +632,7 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   ['https://a.l8street.com/api/wohnungen.json', 'https://a.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
     if (!llms.includes(t)) liste.push(`llms.txt: „${t}“ fehlt (Schnittstelle für Assistenten).`);
   });
-  if (!/ab 11 € pro Person bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
+  if (!/ab 11 € pro Person\/Nacht bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
 
   // Copilot-Review #55: fehlt der Nachtpreis im Sheet, darf kein abgeleiteter Preis pro Person erscheinen (Ersatzpreis 49 € wäre geraten)
   const probe = fs.mkdtempSync(path.join(os.tmpdir(), 'l8-ki-'));
@@ -599,7 +715,7 @@ export function web_alltag_pruefe_leiste(kf6, ohne, text, liste = fehler) {
   if (!/<div id="l8-leiste" class="l8-leiste" hidden>/.test(leiste)) liste.push('Wohnungsseite KF6: feste Leiste fehlt oder ist nicht zuerst verborgen.');
   if (!text(leiste).includes('ab 11 € pro Person/Nacht') || !/Frei/.test(leiste)) liste.push(`Leiste KF6: „ab 11 € pro Person/Nacht“ oder „Frei …“ fehlt: ${text(leiste)}.`);
   if (!/<a href="#booking-form" role="button">Zeitraum wählen<\/a>/.test(leiste)) liste.push('Leiste KF6: Knopf „Zeitraum wählen“ zum Buchungsformular fehlt.');
-  if (!text((ohne.match(/<div id="l8-leiste"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]).includes('70 € pro Nacht')) liste.push('Leiste MU1 (ohne Bettenzahl): „70 € pro Nacht“ fehlt (kein geratener Preis pro Person).');
+  if (!text((ohne.match(/<div id="l8-leiste"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0]).includes('ab 70 € pro Nacht')) liste.push('Leiste MU1 (ohne Bettenzahl): „ab 70 € pro Nacht“ fehlt (kein geratener Preis pro Person).');
   if (!/<form id="booking-form" onsubmit="handleBookingSubmit\(event\)">/.test(kf6) || !/Jetzt verbindlich buchen/.test(kf6)) liste.push('Wohnungsseite KF6: Buchungsformular verändert.');
   if (!/l8LeistePruefe/.test(kf6) || !/cookie-banner/.test((kf6.match(/function l8LeistePruefe[\s\S]*?\n    \}/) || [''])[0])) liste.push('Leiste: Skript blendet sie nicht aus, solange Formular/Preis im Bild oder der Cookie-Hinweis offen ist.');
 }
@@ -744,9 +860,10 @@ export function web_alltag_pruefe_titelfoto(liste = fehler) {
 // Wohnungsseite KF6 (89 €, 8 Betten): zuerst groß „ab 11 € pro Person/Nacht“, darunter der Wohnungspreis (Inhaber 18.12.)
 export function web_alltag_pruefe_wohnung_preis(wohnung, liste = fehler) {
   const text = wohnung.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const pp = text.indexOf('ab 11 € pro Person/Nacht'), ganz = text.indexOf('Ganze Wohnung 89 € pro Nacht');
+  const pp = text.indexOf('ab 11 € pro Person/Nacht'), ganz = text.indexOf('Ganze Wohnung ab 89 € pro Nacht');
+  if (/Festpreis/.test(text)) liste.push('Wohnungsseite KF6: „Festpreis“ steht noch da, obwohl der Preis „ab“ heißt (Inhaber 23.12.).');
   if (!/<h3[^>]*>ab 11 € pro Person\/Nacht<\/h3>/.test(wohnung)) liste.push('Wohnungsseite KF6: „ab 11 € pro Person/Nacht“ nicht als große Zeile oben.');
-  if (ganz < 0 || pp < 0 || ganz < pp) liste.push('Wohnungsseite KF6: „Ganze Wohnung 89 € pro Nacht“ fehlt oder steht nicht unter dem Preis pro Person.');
+  if (ganz < 0 || pp < 0 || ganz < pp) liste.push('Wohnungsseite KF6: „Ganze Wohnung ab 89 € pro Nacht“ fehlt oder steht nicht unter dem Preis pro Person.');
   // Inhaber 18.12.: Text logisch – „bei 8 Personen“ gehört zum Preis pro Person, kein doppeltes „gesamt für alle Personen“
   if (!text.includes('ab 11 € pro Person/Nacht bei 8 Personen')) liste.push('Wohnungsseite KF6: „bei 8 Personen“ steht nicht beim Preis pro Person.');
   if (/gesamt für alle Personen|unabhängig von Anzahl/.test(text)) liste.push('Wohnungsseite KF6: doppelter Hinweis „gesamt für alle Personen“ noch da.');

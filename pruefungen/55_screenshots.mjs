@@ -32,6 +32,19 @@ Format (Markdown, Deutsch, knapp): ## Ergebnis (1–3 Sätze) · ## Funde (je Sc
 Letzte Zeile exakt eine davon:
 URTEIL: KRITISCH   (Seite sichtbar kaputt: Inhalt unlesbar, Buchen/Preis nicht erreichbar, Layout zerfallen)
 URTEIL: OK         (sonst, auch bei kleinen Schönheitsfehlern)`;
+// Maßstab des Prüfers (Inhaber 23.12.): die Entscheidungen aus DESIGN.md; fehlt die Datei, bleibt es bei den Regeln oben
+export function screens_design_regeln(text) {
+  const teil = String(text || '').match(/## Entscheidungen des Inhabers\n([\s\S]*?)\n## /);
+  if (!teil) return '';
+  return `\nDesign-Standard der Seite (DESIGN.md). Weicht ein Screenshot sichtbar davon ab, nenne es unter „Funde“ mit dem Wort „Design-Standard“ (kein KRITISCH):\n${teil[1].trim()}`;
+}
+function screens_lies_design() {
+  try {
+    return screens_design_regeln(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'DESIGN.md'), 'utf8'));
+  } catch {
+    return '';
+  }
+}
 const LIVE_HINWEIS = `\nACHTUNG: Diese Screenshots sind die ECHTE Live-Seite nach der Veröffentlichung (echte Daten, keine Testdaten).
 Fehlende/kaputte Fotos, leere Wohnungs-Kacheln, fehlende Preise oder eine leere Seite sind hier echte Funde.`;
 
@@ -103,7 +116,7 @@ function screens_ende(text, code = 0) {
 // -----------------------------------------------------------------
 // 2. LOKALER SERVER FÜR DIE PROBE-SEITEN (Links sind absolut: /stadt/)
 // -----------------------------------------------------------------
-function screens_starte_server(ordner) {
+export function screens_starte_server(ordner) {
   const server = http.createServer((anfrage, antwort) => {
     const pfad = decodeURIComponent(anfrage.url.split('?')[0]);
     let datei = path.join(ordner, path.normalize(pfad).replace(/^(\.\.[/\\])+/, ''));
@@ -157,7 +170,7 @@ async function screens_bewerte(bilder) {
   ]);
   inhalt.push({ type: 'text', text: 'Bewerte die Screenshots nach den Regeln aus der Systemnachricht.' });
   try {
-    const antwort = await client.messages.create({ model: MODEL, max_tokens: 4000, system: SYSTEM_PROMPT + (LIVE_URL ? LIVE_HINWEIS : ''), messages: [{ role: 'user', content: inhalt }] });
+    const antwort = await client.messages.create({ model: MODEL, max_tokens: 4000, system: SYSTEM_PROMPT + screens_lies_design() + (LIVE_URL ? LIVE_HINWEIS : ''), messages: [{ role: 'user', content: inhalt }] });
     return antwort.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
   } catch (f) {
     return `KI-Bewertung fehlgeschlagen: ${f.message}`;

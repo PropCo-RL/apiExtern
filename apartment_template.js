@@ -1,5 +1,7 @@
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
-const { AUSSTATTUNG } = require('./ki_lesbar');
+const { ALTERNATIVEN_CSS, ALTERNATIVEN_PLATZ } = require('./wohnung_alternativen');
+const { SUMME_CSS, SUMME_HTML, PRUEFEN_HTML, summeSkript } = require('./buchung_summe');
+const { wohnungFaktenHtml, wohnungAusstattungHtml, wohnungLeisteHtml, WOHNUNG_CSS } = require('./wohnung_ansicht');
 
 // Eigener Titel je Wohnung (Search Console 03.12.: gleiche Titel im selben Ort = „Duplikat“): Straße nur, wenn die Adresse
 // öffentlich ist (anonyme Wohnungen zeigen nur den Ort), dazu Zimmer und Betten
@@ -14,7 +16,9 @@ function renderApartmentHtml({
   fullAddress,
   bedrooms,
   beds,
+  bathrooms,
   price,
+  preisBekannt,
   proPerson,
   description,
   aptCode,
@@ -44,7 +48,7 @@ function renderApartmentHtml({
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
-  <style>${SHARED_CSS}${KALENDER_CSS}</style>
+  <style>${SHARED_CSS}${KALENDER_CSS}${WOHNUNG_CSS}${SUMME_CSS}${ALTERNATIVEN_CSS}</style>
 </head>
 <body>
 
@@ -53,34 +57,31 @@ function renderApartmentHtml({
   <main class="container">
 
     <article>
-      <div id="detail-gallery-grid" class="gallery-grid">${galleryItemsHtml}</div>
+      <div class="l8-galerie">
+        <div id="detail-gallery-grid" class="gallery-grid">${galleryItemsHtml}</div>
+        <span id="l8-galerie-zahl" class="l8-galerie-zahl"${Math.min(images.length, 5) > 1 ? '' : ' hidden'}>1 / ${Math.min(images.length, 5)}</span>
+      </div>
 
       <h2 style="margin-bottom: 0.2rem; margin-top: 1rem;">${title}</h2>
       <p style="color: var(--pico-muted-color); font-size: 0.95rem; margin-bottom: 1.5rem;">${fullAddress}</p>
       ${BEWERTUNG_KLEIN_HTML || ''}
+      ${wohnungFaktenHtml({ beds, bedrooms, bathrooms })}
 
       <div class="detail-grid-container">
         <div>
-          <p><strong>Gesamte Monteurwohnung mit eigener Küche und eigenem Badezimmer (keine geteilten Bereiche).</strong></p>
-          <div style="margin: 1rem 0;">
-            ${bedrooms ? `<p style="margin-bottom: 0.2rem;"><strong>Schlafzimmer:</strong> <span>${String(bedrooms).replace('.', ',')}</span></p>` : ''}
-            ${beds ? `<p style="margin-bottom: 0.2rem;"><strong>Einzelbetten:</strong> <span>${beds}</span></p>` : ''}
-          </div>
-          <p style="margin-bottom: 0.5rem;"><strong>Ausstattung:</strong></p>
-          <ul style="padding-left: 1.2rem; margin-bottom: 1.5rem;">
-            ${AUSSTATTUNG.map(a => `<li>${a}</li>`).join('\n            ')}
-          </ul>
+          <p style="margin-bottom: 0.7rem;"><strong>Ausstattung:</strong></p>
+          ${wohnungAusstattungHtml()}
           <p style="color: var(--pico-muted-color); font-size: 0.95rem;">${description}</p>
         </div>
 
         <div>
-          <article style="background: var(--pico-card-background-color); border: 1px solid var(--pico-border-color); padding: 1.2rem; border-radius: 12px;">
+          <article id="l8-preis" style="background: var(--pico-card-background-color); border: 1px solid var(--pico-border-color); padding: 1.2rem; border-radius: 12px;">
             ${proPerson
               ? `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">ab ${proPerson} € pro Person/Nacht</h3>
             <p style="font-size: 0.9rem; color: var(--pico-muted-color); margin-bottom: 0.4rem;">bei ${beds} Personen</p>
-            <p style="font-weight: 600; margin-bottom: 1rem;">Ganze Wohnung ${price} € pro Nacht<br><small style="font-weight: 400; color: var(--pico-muted-color);">Festpreis, egal wie viele Personen</small></p>`
-              : `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">${price} € pro Nacht</h3>
-            <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">Festpreis für die ganze Wohnung, egal wie viele Personen</p>`}
+            <p style="font-weight: 600; margin-bottom: 1rem;">Ganze Wohnung ab ${price} € pro Nacht<br><small style="font-weight: 400; color: var(--pico-muted-color);">Preis für die ganze Wohnung, egal wie viele Personen</small></p>`
+              : `<h3 style="margin-bottom: 0.2rem; color: var(--pico-primary);">ab ${price} € pro Nacht</h3>
+            <p style="font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 1rem;">Preis für die ganze Wohnung, egal wie viele Personen</p>`}
             ${freiText ? `<p style="font-weight: 600; margin-bottom: 0.3rem;">📅 ${freiText}</p>` : ''}
             ${anfragePfad ? `<p style="font-size: 0.9rem; margin-bottom: 0;"><a href="${anfragePfad}">Unverbindlich anfragen</a> <small style="color: var(--pico-muted-color);">(ohne Buchung)</small></p>` : ''}
             <hr style="margin: 1rem 0;">
@@ -90,7 +91,7 @@ function renderApartmentHtml({
           </article>
         </div>
       </div>
-
+${ALTERNATIVEN_PLATZ}
       <hr style="margin: 2rem 0;">
 
       <h3>Apartment buchen</h3>
@@ -109,9 +110,9 @@ function renderApartmentHtml({
           <div class="grid">
             <div><label for="form-start-anzeige">Anreise</label><input type="text" id="form-start-anzeige" class="l8-datum" placeholder="Im Kalender wählen" readonly><input type="hidden" id="form-start"></div>
             <div><label for="form-end-anzeige">Abreise</label><input type="text" id="form-end-anzeige" class="l8-datum" placeholder="Im Kalender wählen" readonly><input type="hidden" id="form-end"></div>
-          </div>${KALENDER_HTML}
+          </div>${KALENDER_HTML}${SUMME_HTML}
           <div class="grid">
-            <div><label for="form-guests">Anzahl der Personen</label><input type="number" id="form-guests" placeholder="z. B. 4" min="1" required></div>
+            <div><label for="form-guests">Anzahl der Personen</label><input type="number" id="form-guests" placeholder="z. B. 4" min="1" inputmode="numeric" required></div>
             <div>
               <label for="form-billing-cycle">Abrechnungszyklus</label>
               <select id="form-billing-cycle" required>
@@ -127,14 +128,14 @@ function renderApartmentHtml({
 
         <div id="step-2" class="hidden">
           <label for="form-company">Firma / Unternehmensname</label>
-          <input type="text" id="form-company" placeholder="z. B. Muster Bau GmbH" required>
+          <input type="text" id="form-company" autocomplete="organization" placeholder="z. B. Muster Bau GmbH" required>
           <div class="grid">
             <div><label for="form-vatid">Umsatzsteuer-ID (USt-ID)</label><input type="text" id="form-vatid" placeholder="DE123456789"></div>
             <div><label for="form-ref">Referenznummer <small>(optional)</small></label><input type="text" id="form-ref" placeholder="z. B. Projekt 2026-B"></div>
           </div>
           <div class="grid">
-            <div><label for="form-email">E-Mail-Adresse (für Rechnungen)</label><input type="email" id="form-email" placeholder="name@firma.de" required></div>
-            <div><label for="form-phone">Telefon / WhatsApp</label><input type="text" id="form-phone" placeholder="+49 170 1234567" required></div>
+            <div><label for="form-email">E-Mail-Adresse (für Rechnungen)</label><input type="email" id="form-email" autocomplete="email" placeholder="name@firma.de" required></div>
+            <div><label for="form-phone">Telefon / WhatsApp</label><input type="tel" id="form-phone" autocomplete="tel" placeholder="+49 170 1234567" required></div>
           </div>
           <div class="step-buttons"><button type="button" class="secondary outline" onclick="goToStep(1)" style="width: auto;">← Zurück</button><button type="button" onclick="goToStep(3)" style="width: auto;">Weiter zu Rechnungsanschrift →</button></div>
         </div>
@@ -142,14 +143,14 @@ function renderApartmentHtml({
         <div id="step-3" class="hidden">
           <fieldset style="margin-bottom: 1rem;">
             <legend><strong>Rechnungsanschrift</strong></legend>
-            <div class="grid"><div style="grid-column: span 2;"><label for="form-street">Straße & Hausnummer</label><input type="text" id="form-street" placeholder="Musterstraße 12" required></div></div>
+            <div class="grid"><div style="grid-column: span 2;"><label for="form-street">Straße & Hausnummer</label><input type="text" id="form-street" autocomplete="address-line1" placeholder="Musterstraße 12" required></div></div>
             <div class="grid">
-              <div><label for="form-zip">PLZ</label><input type="text" id="form-zip" placeholder="75175" required></div>
-              <div><label for="form-city">Ort</label><input type="text" id="form-city" placeholder="Pforzheim" required></div>
+              <div><label for="form-zip">PLZ</label><input type="text" id="form-zip" autocomplete="postal-code" inputmode="numeric" placeholder="75175" required></div>
+              <div><label for="form-city">Ort</label><input type="text" id="form-city" autocomplete="address-level2" placeholder="Pforzheim" required></div>
             </div>
-            <label for="form-country">Land</label><input type="text" id="form-country" value="Deutschland" required>
-          </fieldset>
-          <blockquote style="margin: 1.5rem 0; font-size: 0.85rem;"><strong>Wichtiger Hinweis zu Stornierungen:</strong> Kostenfreie Stornierung per E-Mail bis 14 Tage vor Anreise. Bei späterer Stornierung oder Nichtanreise (No-Show) fallen 100% Stornogebühren an.</blockquote>
+            <label for="form-country">Land</label><input type="text" id="form-country" autocomplete="country-name" value="Deutschland" required>
+          </fieldset>${PRUEFEN_HTML}
+          <blockquote style="margin: 1.5rem 0; font-size: 0.85rem;"><strong>Wichtiger Hinweis zu Stornierungen:</strong> Kostenfreie Stornierung per E-Mail bis 14 Tage vor Anreise (bei Aufenthalten unter 7 Nächten bis 7 Tage). Bei späterer Stornierung oder Nichtanreise (No-Show) fallen 100% Stornogebühren an.</blockquote>
           <fieldset>
             <label for="form-agb"><input type="checkbox" id="form-agb" required> Ich akzeptiere die <a href="/agb/" target="_blank">AGB</a> sowie die <a href="/datenschutz/" target="_blank">Datenschutzerklärung</a>.</label>
           </fieldset>
@@ -161,6 +162,7 @@ function renderApartmentHtml({
   </main>
 
   ${FOOTER_HTML}
+  ${wohnungLeisteHtml({ proPerson, price, freiText })}
 
   <div id="lightboxModal" class="lightbox-modal">
     <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
@@ -205,6 +207,7 @@ function renderApartmentHtml({
         if (i === stepNum) tab.classList.add('active');
       }
       currentStep = stepNum;
+      if (typeof l8ZeigeSumme === 'function') l8ZeigeSumme(); // Frist und Summe beim Schrittwechsel neu rechnen
     }
 
     function openLightbox(index) { 
@@ -316,6 +319,7 @@ function renderApartmentHtml({
     }
   </script>
   ${kalenderSkript(belegt)}
+  ${summeSkript(preisBekannt === false ? '' : price, beds)}
 </body>
 </html>`;
 }

@@ -9,6 +9,7 @@
 const BELEGUNG_KONFIG = {
   sheetId: '1Aq9doxAkEw435bRCpXafayRwdNeaP9LVMU1YwWG7z70', // 08.1 (gleiches Sheet wie getAllApartments)
   bereich: 'cal!A2:C',
+  bereichBaeder: 'M!A1:Q', // Kopf „Title“ … „Badezimmer“ (Wohnungsseite: Feld „Bäder“)
   nutzer: 'support@l8street.com',
   scopeLesen: 'https://www.googleapis.com/auth/spreadsheets.readonly',
   scopeDelegation: 'https://www.googleapis.com/auth/spreadsheets' // wie Cloud-Run-Jobs; nur wenn direkter Lesezugriff scheitert
@@ -21,7 +22,7 @@ const BELEGUNG_KONFIG = {
 async function belegungLies() {
   let zeilen;
   try {
-    zeilen = process.env.L8_BELEGUNG_JSON ? JSON.parse(process.env.L8_BELEGUNG_JSON) : await belegungLiesSheet();
+    zeilen = process.env.L8_BELEGUNG_JSON ? JSON.parse(process.env.L8_BELEGUNG_JSON) : await belegungLiesSheet(BELEGUNG_KONFIG.bereich);
   } catch (fehler) {
     throw new Error(`Belegung aus 'cal' nicht lesbar – Bau abgebrochen, alter Stand bleibt live: ${fehler.message}`);
   }
@@ -35,20 +36,37 @@ async function belegungLies() {
 }
 
 // Erst direkt als Dienstkonto (nur lesen), sonst über die Delegation wie die Cloud-Run-Jobs
-async function belegungLiesSheet() {
+async function belegungLiesSheet(bereich) {
   if (!process.env.GCP_SA_KEY) throw new Error('GCP_SA_KEY fehlt');
   const zugang = JSON.parse(process.env.GCP_SA_KEY);
   try {
-    return await belegungLiesMit(zugang, BELEGUNG_KONFIG.scopeLesen, undefined);
+    return await belegungLiesMit(zugang, BELEGUNG_KONFIG.scopeLesen, undefined, bereich);
   } catch (fehler) {
-    console.log(`Direkter Lesezugriff auf 'cal' nicht möglich (${fehler.message}) – versuche Delegation.`);
-    return belegungLiesMit(zugang, BELEGUNG_KONFIG.scopeDelegation, BELEGUNG_KONFIG.nutzer);
+    console.log(`Direkter Lesezugriff auf '${bereich}' nicht möglich (${fehler.message}) – versuche Delegation.`);
+    return belegungLiesMit(zugang, BELEGUNG_KONFIG.scopeDelegation, BELEGUNG_KONFIG.nutzer, bereich);
   }
 }
 
-async function belegungLiesMit(zugang, scope, subject) {
+// Bäder je Wohnung aus 08.1 Tab 'M' (Spalten nach Kopf gesucht) -> { wohnungKlein: '1.5' }.
+// Nicht lesbar -> {} mit Warnung: die Seite zeigt dann kein Feld „Bäder“ (nichts raten), der Bau läuft weiter.
+async function baederLies() {
+  try {
+    const zeilen = process.env.L8_BAEDER_JSON ? JSON.parse(process.env.L8_BAEDER_JSON) : await belegungLiesSheet(BELEGUNG_KONFIG.bereichBaeder);
+    const kopf = (zeilen[0] || []).map(k => String(k).trim());
+    const titel = kopf.indexOf('Title'), bad = kopf.indexOf('Badezimmer');
+    if (titel < 0 || bad < 0) throw new Error('Kopf „Title“/„Badezimmer“ fehlt');
+    const karte = {};
+    zeilen.slice(1).forEach(z => { if (String(z[titel] || '').trim()) karte[String(z[titel]).trim().toLowerCase()] = String(z[bad] || '').trim(); });
+    return karte;
+  } catch (fehler) {
+    console.log(`::warning::Bäder aus 'M' nicht lesbar – Wohnungsseiten ohne Feld „Bäder“: ${fehler.message}`);
+    return {};
+  }
+}
+
+async function belegungLiesMit(zugang, scope, subject, bereich) {
   const { JWT } = require('google-auth-library'); // im Bau außerhalb des Seiten-Ordners installiert (NODE_PATH)
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${BELEGUNG_KONFIG.sheetId}/values/${encodeURIComponent(BELEGUNG_KONFIG.bereich)}`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${BELEGUNG_KONFIG.sheetId}/values/${encodeURIComponent(bereich)}`;
   const client = new JWT({ email: zugang.client_email, key: zugang.private_key, scopes: [scope], subject });
   const antwort = await client.request({ url });
   return antwort.data.values || [];
@@ -146,6 +164,7 @@ function kalenderSkript(belegt) {
       document.getElementById('form-start-anzeige').value = l8Deutsch(l8Auswahl.start);
       document.getElementById('form-end-anzeige').value = l8Deutsch(l8Auswahl.ende);
       l8ZeigeMonat();
+      if (typeof l8ZeigeSumme === 'function') l8ZeigeSumme(); // Gesamtpreis unter dem Kalender (buchung_summe.js)
     }
     function l8TagKnopf(iso, heute) {
       var status = l8TagStatus(iso, l8Auswahl, L8_BELEGT, heute);
@@ -186,4 +205,4 @@ function kalenderSkript(belegt) {
   </script>`;
 }
 
-module.exports = { belegungLies, belegungBaue, belegungIso, KALENDER_CSS, KALENDER_HTML, kalenderSkript };
+module.exports = { belegungLies, baederLies, belegungBaue, belegungIso, KALENDER_CSS, KALENDER_HTML, kalenderSkript };

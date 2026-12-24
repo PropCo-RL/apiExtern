@@ -63,24 +63,31 @@ const SHARED_CSS = `
     .section-padding { padding: 1.5rem 0; }
 
     /* WOHNUNGSKARTEN */
-    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.75rem 1.25rem; margin-top: 1.5rem; }
     .catalog-grid.l8-gekuerzt .apt-card:nth-child(n+13) { display: none; }
     .l8-mehr { display: block; margin: 1.25rem auto 0; width: auto; }
 
-    .apt-card { position: relative; padding: 0; overflow: hidden; margin: 0; display: flex; flex-direction: column;
-      border: 1px solid var(--pico-border-color); border-radius: var(--pico-border-radius); background: var(--pico-card-background-color);
-      box-shadow: var(--pico-card-box-shadow); transition: transform 0.15s ease, box-shadow 0.15s ease; }
-    .apt-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(30, 41, 59, 0.12); }
-    .apt-card img { width: 100%; aspect-ratio: 3 / 2; height: auto; max-height: 210px; object-fit: cover; background-color: #e2e8f0; }
-    .apt-card-content { padding: 0.9rem 1rem 1rem; display: flex; flex-direction: column; flex-grow: 1; }
-    .apt-card h4 { font-size: 1.05rem; line-height: 1.25; margin-bottom: 0.2rem; }
-    .apt-card .badge { position: absolute; top: 0.6rem; left: 0.6rem; margin: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
-    .l8-karte-adresse { font-size: 0.8rem; color: var(--pico-muted-color); margin-bottom: 0.4rem; }
-    .l8-karte-daten { font-size: 0.85rem; margin: 0 0 0.6rem; }
-    .l8-karte-preis { font-size: 1.2rem; font-weight: 700; margin: auto 0 0; line-height: 1.2; }
-    .l8-karte-preis small { font-size: 0.75rem; font-weight: 500; color: var(--pico-muted-color); }
-    .l8-karte-preis-klein { font-size: 0.8rem; color: var(--pico-muted-color); margin: 0.1rem 0 0; }
-    .apt-card [role=button] { margin-top: 0.8rem; padding: 0.5rem; font-size: 0.9rem; text-align: center; }
+    /* Inhaber 23.12. (Entwurf 3): Kachel ohne Rahmen und ohne Knopf – großes Foto, die ganze Kachel ist der Link des Titels */
+    .apt-card { position: relative; padding: 0; margin: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; background: none; box-shadow: none; }
+    .apt-card img { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; border-radius: 16px; background-color: #e2e8f0; }
+    .apt-card-content { padding: 0.7rem 0 0; display: flex; flex-direction: column; flex-grow: 1; }
+    .apt-card h4 { font-size: 1.05rem; line-height: 1.25; margin-bottom: 0.1rem; }
+    .l8-karte-link { color: inherit; text-decoration: none; }
+    .l8-karte-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 16px; }
+    .l8-karte-link:focus-visible { outline: none; }
+    .l8-karte-link:focus-visible::after { outline: 2px solid var(--pico-primary); outline-offset: 2px; }
+    .apt-card .badge { position: absolute; top: 0.75rem; left: 0.75rem; margin: 0; background-color: #fff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+    .l8-karte-adresse { font-size: 0.85rem; color: var(--pico-muted-color); margin-bottom: 0; }
+    .l8-karte-fakten { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0.45rem 0 0.55rem; text-align: center; font-size: 0.8rem; color: var(--pico-muted-color);
+      border: 1px solid #e2e8f0; border-radius: 10px; background: var(--pico-card-background-color); }
+    .l8-karte-fakten div { padding: 0.35rem 0.2rem; }
+    .l8-karte-fakten div + div { border-left: 1px solid #e2e8f0; }
+    .l8-karte-fakten b { font-size: 1rem; color: var(--pico-h3-color, #1e293b); }
+    .l8-karte-preis { font-size: 1.1rem; font-weight: 700; margin: auto 0 0; line-height: 1.2; }
+    .l8-karte-preis small { font-size: 0.85rem; font-weight: 500; color: var(--pico-muted-color); }
+    .l8-karte-preis-klein { font-size: 0.82rem; color: var(--pico-muted-color); margin: 0.1rem 0 0; }
+    .l8-karte-details { margin-top: 0.45rem; font-size: 0.9rem; font-weight: 600; color: var(--pico-primary); }
+    .apt-card:hover .l8-karte-details { text-decoration: underline; }
 
     /* STARTSEITE: je Standort höchstens 4 freie Wohnungen – Handy waagerecht wischbar, Desktop eine Zeile */
     .cluster-card { margin-bottom: 2.25rem; }
@@ -89,7 +96,7 @@ const SHARED_CSS = `
     .l8-ort-naehe { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.8rem; }
     .l8-ort-naehe > span { font-size: 0.8rem; color: var(--pico-muted-color); font-weight: 600; }
     .kachel-reihe { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 78%); gap: 1rem; overflow-x: auto;
-      scroll-snap-type: x mandatory; padding: 0.25rem 0.25rem 0.75rem; margin: 0 -0.25rem; }
+      scroll-snap-type: x mandatory; padding: 0 0 0.5rem; }
     .kachel-reihe .apt-card { scroll-snap-align: start; }
     @media (min-width: 768px) { .kachel-reihe { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); overflow-x: visible; } }
     @media (min-width: 992px) { .kachel-reihe { grid-template-columns: repeat(4, 1fr); } }

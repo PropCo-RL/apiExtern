@@ -30,9 +30,9 @@ async function vorschau_lies_stand(token) {
   const link = (r) => ({ asset: r.asset?.resourceName, text: r.asset?.sitelinkAsset?.linkText || '', url: (r.asset?.finalUrls || [])[0] || '',
     beschreibung: [r.asset?.sitelinkAsset?.description1, r.asset?.sitelinkAsset?.description2].filter(Boolean).join(' ') });
   const felder = 'asset.resource_name, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2, asset.final_urls';
-  const anzeigen = await frage(`SELECT campaign.resource_name, campaign.name, campaign.status, ad_group.resource_name, ad_group.name, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id,
+  const anzeigen = vorschau_waehle_anzeigen(await frage(`SELECT campaign.resource_name, campaign.name, campaign.status, ad_group.resource_name, ad_group.name, ad_group.status, ad_group_ad.status, ad_group_ad.ad.id,
     ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions FROM ad_group_ad
-    WHERE ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status = 'ENABLED'`);
+    WHERE ad_group_ad.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND campaign.status IN ('ENABLED', 'PAUSED')`));
   const gruppe = await frage(`SELECT ad_group_asset.ad_group, ad_group_asset.resource_name, ${felder} FROM ad_group_asset WHERE ad_group_asset.field_type = 'SITELINK' AND ad_group_asset.status = 'ENABLED'`);
   const kampagne = await frage(`SELECT campaign_asset.campaign, campaign_asset.resource_name, ${felder} FROM campaign_asset WHERE campaign_asset.field_type = 'SITELINK' AND campaign_asset.status = 'ENABLED'`);
   const konto = await frage(`SELECT customer_asset.resource_name, ${felder} FROM customer_asset WHERE customer_asset.field_type = 'SITELINK' AND customer_asset.status = 'ENABLED'`);
@@ -48,6 +48,12 @@ async function vorschau_lies_stand(token) {
 }
 
 // ---------- Reine Logik (getestet) ----------
+// Aktive Kampagnen zählen. Sind alle pausiert (Umschalten der Website 25.12.), zählen die pausierten – sonst fiele die Prüfung aus.
+export function vorschau_waehle_anzeigen(zeilen) {
+  const aktiv = (zeilen || []).filter(r => r.campaign?.status === 'ENABLED');
+  return aktiv.length ? aktiv : (zeilen || []).filter(r => r.campaign?.status === 'PAUSED');
+}
+
 // Umzug auf www (25.12.): gads_ziel_www.mjs stellt im selben Lauf alle Adressen von a.l8street.com um -> Vorschau zeigt den Stand danach
 export function vorschau_wende_umzug_an(stand) {
   const neu = (l) => ({ ...l, url: ziel_wandle_url(l.url) || l.url });

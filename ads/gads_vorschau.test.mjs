@@ -3,7 +3,7 @@
 // „Monteurwohnung Pforzheim“ (www.l8street.com). Gruppe „Pforzheim“ (Search) hatte keine eigenen Links -> Kampagnen-Links inkl. Karlsruhe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_alte_adresse, vorschau_ist_eigene_seite, vorschau_enthaelt, vorschau_wende_umzug_an } from './gads_vorschau.mjs';
+import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_alte_adresse, vorschau_ist_eigene_seite, vorschau_enthaelt, vorschau_wende_umzug_an, vorschau_waehle_anzeigen } from './gads_vorschau.mjs';
 
 const K = 'customers/4086957872';
 const SEARCH = `${K}/campaigns/23468824534`, NAEHE_PF = `${K}/campaigns/24594270856`, NAEHE_HN = `${K}/campaigns/24598428132`;
@@ -167,4 +167,14 @@ test('Umzug auf www: Anzeigen-Ziel und Zusatzlinks aller Ebenen erscheinen mit w
   assert.ok(nachher.gruppenLinks.some(l => l.url === 'https://www.l8street.com/pforzheim/#angebot'));
   assert.ok([...nachher.gruppenLinks, ...nachher.kampagnenLinks].every(l => l.url.startsWith('https://www.l8street.com/')));
   assert.ok(!vorschau_pruefe(vorschau_baue_karten(nachher)).some(f => f.includes('alte Adresse') || f.includes('Abweichendes Ziel')));
+});
+
+// 25.12. Umschalten der Website: alle 11 Kampagnen für die Dauer pausiert (Anzeigengruppen und Anzeigen bleiben aktiv).
+// Dann zeigt die Vorschau die pausierten Kampagnen, sonst fiele die Pflicht-Prüfung genau beim Umstellen der Adressen aus.
+test('Kampagnen: aktive zählen; sind ALLE pausiert (Umschalten 25.12.), zählen die pausierten – entfernte nie', () => {
+  const z = (name, status) => ({ campaign: { name, status }, adGroupAd: { ad: { id: name } } });
+  const namen = (zeilen) => vorschau_waehle_anzeigen(zeilen).map(r => r.campaign.name);
+  assert.deepEqual(namen([z('Search', 'ENABLED'), z('Nähe Gera', 'PAUSED'), z('Alt', 'REMOVED')]), ['Search']);
+  assert.deepEqual(namen([z('Search', 'PAUSED'), z('Search Heilbronn', 'PAUSED'), z('Alt', 'REMOVED')]), ['Search', 'Search Heilbronn']);
+  assert.deepEqual(namen([]), []);
 });

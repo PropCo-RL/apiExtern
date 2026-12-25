@@ -16,7 +16,7 @@ const ABGELEHNT = 'DISAPPROVED', EINGESCHRAENKT = ['APPROVED_LIMITED', 'AREA_OF_
 const THEMEN = { DESTINATION_MISMATCH: 'Abweichendes Ziel', PHONE_NUMBER_IN_AD_TEXT: 'Telefonnummer im Text', IMAGE_EXTENSIONS_TEXT_OR_GRAPHIC_OVERLAY: 'Text oder Grafik im Bild' };
 
 // Dateien, bei denen gads.yml nach dem Merge schreibend läuft (dort: on.push.paths) – nur dann führt der Merge den Plan auch aus
-const PLAN_PFADE = ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/gads_ziel_a_seite.mjs', 'ads/gads_naehe_ausschluesse.mjs', 'ads/gads_conversions_einmal.mjs'];
+const PLAN_PFADE = ['ads/gads_standorte.mjs', 'ads/gads_extras.mjs', 'ads/gads_stadt_anzeige.mjs', 'ads/gads_ziel_www.mjs', 'ads/gads_naehe_ausschluesse.mjs', 'ads/gads_conversions_einmal.mjs'];
 
 // ---------- Orchestrator ----------
 // dateien: im PR geänderte Dateien. Der Plan zählt nur, wenn der Merge ihn auch ausführt (Copilot-Review #51) – sonst gilt der Stand, wie er ist.

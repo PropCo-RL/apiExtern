@@ -89,7 +89,7 @@ function umzugFehlerseiteHtml(teile) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>try { var p = location.pathname, k = encodeURI(decodeURI(p).toLowerCase()).replace(/\\/{2,}/g, '/'); if (k !== p) location.replace(location.origin + k + location.search + location.hash); } catch (e) {}</script>
+  <script>try { var p = location.pathname, t = p.split('/').map(decodeURIComponent), k = t.map(function (s) { return encodeURIComponent(s.toLowerCase()); }).join('/').replace(/\\/{2,}/g, '/'); if (t.join('/').toLowerCase() !== t.join('/') || /\\/{2,}/.test(p)) location.replace(location.origin + k + location.search + location.hash); } catch (e) {}</script>
   <meta name="robots" content="noindex">
   <title>Seite nicht gefunden | L8 Street</title>
   ${teile.FAVICON_HTML}

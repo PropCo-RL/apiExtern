@@ -10,7 +10,7 @@ const path = require('path');
 const { ANFRAGE_URL } = require('./anfrage_formular');
 
 const KI_API = {
-  BASIS: 'https://a.l8street.com',
+  BASIS: require('./adresse').HAUPTADRESSE,
   DIENST: ANFRAGE_URL.replace(/\/anfrage$/, ''), // gleicher Dienst wie das Formular
   HINWEIS: 'Unverbindliche Anfrage, keine Buchung – L8 Street meldet sich beim Kunden mit einem Angebot. Freie Zeiten sind der Stand des letzten Seitenbaus.'
 };

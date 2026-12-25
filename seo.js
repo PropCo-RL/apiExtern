@@ -7,9 +7,10 @@
 const fs = require('fs');
 const path = require('path');
 const { AUSSTATTUNG } = require('./ki_lesbar');
+const { HAUPTADRESSE } = require('./adresse');
 
 const SEO = {
-  BASIS: 'https://a.l8street.com',
+  BASIS: HAUPTADRESSE,
   TELEFON: '+4917684801295',
   ANBIETER: 'L8 Street GmbH'
 };

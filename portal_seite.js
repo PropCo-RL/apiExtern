@@ -6,6 +6,7 @@
 // dann Handlung, Code, Adresse; Farbe immer mit Zeichen und Text; Melden in 3 Schritten; Meldungen bleiben an der Buchung sichtbar.
 // Anzeige-Logik (portalBuchungTeile) läuft im Browser und im Test (pruefungen/web_alltag.mjs Fall 19). Browser-Teil: portal_skript.js.
 // =================================================================
+const { HAUPTADRESSE } = require('./adresse');
 const { portalStarte, portalZeichne, portalMeldenStarte } = require('./portal_skript');
 
 const PORTAL_DIENST = 'https://portal-dienst-478994595357.europe-west3.run.app';
@@ -153,7 +154,7 @@ function portalSeiteHtml({ HEADER_HTML, FOOTER_HTML, FAVICON_HTML, SHARED_CSS })
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <title>Kundenportal | L8 Street</title>
-  <link rel="canonical" href="https://a.l8street.com/portal/">
+  <link rel="canonical" href="${HAUPTADRESSE}/portal/">
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>${SHARED_CSS}</style>

@@ -1,7 +1,7 @@
 name: Live-Prüfung nach Veröffentlichung (Website)
 
 # Inhaber 30.11.: Nach jedem Merge mit Website-Änderung die Seite neu veröffentlichen, warten bis sie live ist,
-# dann Screenshots Desktop + Handy der ECHTEN Seite (a.l8street.com) und Claude-Bewertung.
+# dann Screenshots Desktop + Handy der ECHTEN Seite (www.l8street.com) und Claude-Bewertung.
 # Ergebnis als Kommentar am gemergten PR; bei KRITISCH roter Check auf dem main-Commit + Issue mit Bericht.
 # Kein automatisches Zurückrollen. Die Prüfung vor dem Merge (screenshots.yml) bleibt.
 on:
@@ -34,7 +34,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      LIVE_URL: https://a.l8street.com
+      LIVE_URL: https://www.l8street.com
     steps:
       - uses: actions/checkout@v4
 

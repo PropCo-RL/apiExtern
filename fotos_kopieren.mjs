@@ -27,8 +27,9 @@ async function fotos_kopieren_starte() {
   const offen = fotosFehlende(await fotos_kopieren_lies_wohnungen(process.argv[2]), fotosVorhanden(ordner));
   const zahl = { OK: 0, FEHLER: 0 };
   // Grenze zählt geholte Fotos, nicht Versuche: dauerhaft kaputte Links (gelöschtes Bild) versperren neuen Fotos nicht den Platz
-  for (let i = 0; i < offen.length && zahl.OK < KONFIG.HOECHSTENS && Date.now() < ende; i += KONFIG.GLEICHZEITIG) {
-    const block = await Promise.all(offen.slice(i, i + KONFIG.GLEICHZEITIG).map(foto => fotos_kopieren_hole(foto, ordner)));
+  for (let i = 0, breite = 0; i < offen.length && zahl.OK < KONFIG.HOECHSTENS && Date.now() < ende; i += breite) {
+    breite = Math.min(KONFIG.GLEICHZEITIG, KONFIG.HOECHSTENS - zahl.OK); // nie mehr holen, als die Grenze noch erlaubt
+    const block = await Promise.all(offen.slice(i, i + breite).map(foto => fotos_kopieren_hole(foto, ordner)));
     block.forEach(status => { zahl[status]++; });
   }
   if (zahl.OK) fotos_kopieren_merk_ordner(ordner, KONFIG.MERKEN, offen.map(foto => foto.name));

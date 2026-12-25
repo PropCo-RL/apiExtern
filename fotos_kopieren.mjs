@@ -2,7 +2,7 @@
 // FOTOS KOPIEREN (Inhaber 25.12.2026: Fotos weg von Wix)
 // Holt von jedem Wix-Foto der Wohnungen, das noch keine Kopie in fotos/ hat, die verkleinerte Fassung (1000 px, JPEG).
 // Aufruf: node fotos_kopieren.mjs [datei-mit-adressen.txt]  – ohne Datei: Fotoliste aus dem Inventar (getAllApartments).
-// Läuft vor jedem Bau (build-pages.yml): neue Fotos sind so beim nächsten Bau als eigene Kopie dabei.
+// Läuft vor jedem Bau (build-pages.yml, höchstens 80 Fotos × 20 s in 8er-Blöcken = unter 4 Min.): neue Fotos sind beim nächsten Bau dabei.
 // Scheitert ein Foto, bleibt auf der Seite der Wix-Link (fotos_eigen.js) – der Bau läuft weiter.
 // Merk-Ordner (FOTOS_MERKEN, im Bau per Cache aufgehoben): Kopien, die noch nicht im Repo liegen, bleiben so zwischen den
 // Bauten erhalten und werden nicht bei jedem Bau neu geholt.
@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { FOTOS_ORDNER, fotosVorhanden, fotoQuelle, fotosFehlende, fotoIstJpeg } = require('./fotos_eigen.js');
 const KONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec',
-  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 30000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000), MERKEN: process.env.FOTOS_MERKEN || '' };
+  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 20000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000), MERKEN: process.env.FOTOS_MERKEN || '' };
 
 // 1. Orchestrator
 async function fotos_kopieren_starte() {

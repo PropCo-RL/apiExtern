@@ -4,6 +4,7 @@
 // Senden an den Dienst besuch-zaehler (/anfrage) -> BigQuery kommunikation.website_anfragen. Keine Buchung.
 // Klappt das Senden nicht, öffnet sich WhatsApp mit denselben Angaben – keine Anfrage geht verloren.
 // =================================================================
+const { HAUPTADRESSE } = require('./adresse');
 const ANFRAGE_URL = 'https://besuch-zaehler-478994595357.europe-west3.run.app/anfrage';
 const WHATSAPP_NR = '4917684801295';
 
@@ -66,7 +67,7 @@ function anfrageFelderHtml(staedte, vorauswahl) {
       <div class="l8-f-pers"><label for="anfrage-personen">Personen</label><input type="number" id="anfrage-personen" min="1" max="50" value="2" required></div>
       <div class="l8-f-kontakt"><label for="anfrage-kontakt">E-Mail oder Handy</label><input type="text" id="anfrage-kontakt" placeholder="z. B. info@firma.de" autocomplete="email" required></div>
       <div class="l8-f-knopf"><button type="submit" id="anfrage-knopf">Angebot anfordern</button></div>
-      <div class="l8-f-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="https://a.l8street.com/agb" target="_blank" rel="noopener">AGB</a>. Ihre Angaben nutzen wir nur für Ihr Angebot (<a href="/datenschutz/">Datenschutz</a>).</label></div>
+      <div class="l8-f-agb"><label><input type="checkbox" id="anfrage-agb" required> Ich akzeptiere die <a href="${HAUPTADRESSE}/agb" target="_blank" rel="noopener">AGB</a>. Ihre Angaben nutzen wir nur für Ihr Angebot (<a href="/datenschutz/">Datenschutz</a>).</label></div>
       <div class="l8-f-hinweis">Unverbindlich &amp; kostenlos</div>
     </div>
     <input type="text" id="anfrage-webseite" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px;">`;

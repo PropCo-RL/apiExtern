@@ -1,3 +1,4 @@
+const { HAUPTADRESSE } = require('./adresse');
 const { KALENDER_CSS, KALENDER_HTML, kalenderSkript } = require('./belegung_kalender');
 const { ALTERNATIVEN_CSS, ALTERNATIVEN_PLATZ } = require('./wohnung_alternativen');
 const { SUMME_CSS, SUMME_HTML, PRUEFEN_HTML, summeSkript } = require('./buchung_summe');
@@ -44,7 +45,7 @@ function renderApartmentHtml({
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${seitenTitel} | L8 Street</title>
-  ${pfad ? `<link rel="canonical" href="https://a.l8street.com/${pfad}/">` : ''}
+  ${pfad ? `<link rel="canonical" href="${HAUPTADRESSE}/${pfad}/">` : ''}
   ${FAVICON_HTML || ''}
   <meta name="description" content="${title} in ${cleanAddressText}. Voll ausgestattete Monteurwohnung mit eigenen Zimmern, Küche, Bad, WLAN & Waschmaschine. Jetzt direkt online buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">

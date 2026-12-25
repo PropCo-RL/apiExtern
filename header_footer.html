@@ -139,7 +139,7 @@
   // Herkunft (nur Domain). Keine Kennung, keine Klick-ID, nichts auf dem Gerät gespeichert. Nur auf der echten Seite.
   function l8ZaehleBesuch(aktion) {
     try {
-      if (location.hostname !== 'a.l8street.com' || !navigator.sendBeacon) return;
+      if (['a.l8street.com', 'www.l8street.com'].indexOf(location.hostname) < 0 || !navigator.sendBeacon) return; // Umzug 25.12.: beide echten Adressen
       var q = new URLSearchParams(location.search), herkunft = '';
       try { herkunft = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
       navigator.sendBeacon('https://besuch-zaehler-478994595357.europe-west3.run.app/', JSON.stringify({ seite: location.pathname, aktion: aktion,

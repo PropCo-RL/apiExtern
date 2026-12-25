@@ -287,9 +287,11 @@ export function web_alltag_pruefe_umzug_rest(ziel, liste = fehler) {
   });
   const fehlerseite = fs.existsSync(path.join(ziel, '404.html')) ? fs.readFileSync(path.join(ziel, '404.html'), 'utf8') : '';
   const skript = (fehlerseite.match(/<script>([^<]*toLowerCase[^<]*)<\/script>/) || [])[1] || '';
-  const lande = (pathname) => { let u = ''; if (skript) vm.runInNewContext(skript, { location: { pathname, search: '?gclid=Cj0KCQiAx', hash: '', replace: (z) => { u = z; } } }); return u; };
-  if (lande('/a/BEL1') !== '/a/bel1?gclid=Cj0KCQiAx') liste.push(`Fehlerseite: Link mit Großbuchstaben /a/BEL1 landet nicht auf /a/bel1 (gelandet: „${lande('/a/BEL1')}“).`);
-  if (lande('/a/gibtesnicht') !== '') liste.push('Fehlerseite: klein geschriebene Adresse darf nicht noch einmal weiterleiten (Endlosschleife).');
+  const lande = (pathname) => { let u = ''; if (skript) vm.runInNewContext(skript, { location: { origin: 'https://www.l8street.com', pathname, search: '?gclid=Cj0KCQiAx', hash: '', replace: (z) => { u = z; } } }); return u; };
+  const faelle = { '/a/BEL1': 'https://www.l8street.com/a/bel1?gclid=Cj0KCQiAx', '/a/gibtesnicht': '', // klein geschrieben: nicht noch einmal weiterleiten (Endlosschleife)
+    '/a/PX-M%C3%96NSHEIM-BS7/': 'https://www.l8street.com/a/px-m%C3%B6nsheim-bs7/?gclid=Cj0KCQiAx', // Umlaut im alten Wix-Link (Copilot #102)
+    '//OUTSIDE.invalid/': 'https://www.l8street.com/outside.invalid/?gclid=Cj0KCQiAx', '/a/%E0%A4%A': '' }; // nie auf eine fremde Website; kaputte Adresse bleibt auf der Fehlerseite
+  Object.entries(faelle).filter(([pfad, soll]) => lande(pfad) !== soll).forEach(([pfad, soll]) => liste.push(`Fehlerseite: ${pfad} muss auf „${soll}“ führen, gelandet: „${lande(pfad)}“.`));
   if (!/href="\/"/.test(fehlerseite)) liste.push('Fehlerseite: Link zur Startseite fehlt.');
 }
 

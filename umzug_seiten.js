@@ -2,7 +2,8 @@
 // UMZUG VON WIX, TEIL 2 (Inhaber 25.12.): Seiten, die es nur auf www.l8street.com (Wix) gab – Text unverändert übernommen (Stand Wix 25.12.2026).
 // /faq (Hinweise für Gäste), /datenloeschen (Anleitung Datenlöschung, deutsch + englisch), /inventar (Inventarliste je Wohnung).
 // Auf Wix waren alle drei nicht für Google freigegeben (noindex) – bleibt so. Dazu die Fehlerseite /404.html:
-// Links mit Großbuchstaben (L8Street.com/a/BEL1 aus Angebotstexten) gehen auf die klein geschriebene Adresse.
+// Links mit Großbuchstaben (L8Street.com/a/BEL1 aus Angebotstexten) gehen auf die klein geschriebene Adresse – immer auf der eigenen Website
+// (location.origin, doppelte Schrägstriche entfernt), Umlaute werden vor dem Kleinschreiben entschlüsselt (Copilot #102).
 // Aufruf aus generate.js: UMZUG_SEITEN_WIX -> generateLegalPage, umzugFehlerseiteHtml -> /404.html.
 // =================================================================
 const fs = require('fs');
@@ -88,7 +89,7 @@ function umzugFehlerseiteHtml(teile) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script>var p = location.pathname, k = p.toLowerCase(); if (p !== k) location.replace(k + location.search + location.hash);</script>
+  <script>try { var p = location.pathname, k = encodeURI(decodeURI(p).toLowerCase()).replace(/\\/{2,}/g, '/'); if (k !== p) location.replace(location.origin + k + location.search + location.hash); } catch (e) {}</script>
   <meta name="robots" content="noindex">
   <title>Seite nicht gefunden | L8 Street</title>
   ${teile.FAVICON_HTML}

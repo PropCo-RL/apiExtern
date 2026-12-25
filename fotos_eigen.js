@@ -68,9 +68,12 @@ function fotosFehlende(wohnungen, vorhanden) {
   return [...offen.values()];
 }
 
-// Nur echte JPEG-Dateien speichern (Wix liefert bei Fehlern Text oder eine leere Antwort)
+// Nur vollständige JPEG-Dateien speichern: Anfangs- und Endmarke müssen da sein
+// (Wix liefert bei Fehlern Text oder eine leere Antwort; bei abgebrochener Verbindung fehlt das Ende)
 function fotoIstJpeg(daten) {
-  return Buffer.isBuffer(daten) && daten.length > 2000 && daten[0] === 0xff && daten[1] === 0xd8 && daten[2] === 0xff;
+  if (!Buffer.isBuffer(daten) || daten.length <= 2000) return false;
+  const anfang = daten[0] === 0xff && daten[1] === 0xd8 && daten[2] === 0xff;
+  return anfang && daten[daten.length - 2] === 0xff && daten[daten.length - 1] === 0xd9;
 }
 
 module.exports = { FOTOS_ORDNER, fotoDateiname, fotosVorhanden, fotoEigen, fotoQuelle, fotoAbsolut, fotosFehlende, fotoIstJpeg };

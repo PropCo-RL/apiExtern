@@ -4,6 +4,8 @@
 // Aufruf: node fotos_kopieren.mjs [datei-mit-adressen.txt]  – ohne Datei: Fotoliste aus dem Inventar (getAllApartments).
 // Läuft vor jedem Bau (build-pages.yml): neue Fotos sind so beim nächsten Bau als eigene Kopie dabei.
 // Scheitert ein Foto, bleibt auf der Seite der Wix-Link (fotos_eigen.js) – der Bau läuft weiter.
+// Merk-Ordner (FOTOS_MERKEN, im Bau per Cache aufgehoben): Kopien, die noch nicht im Repo liegen, bleiben so zwischen den
+// Bauten erhalten und werden nicht bei jedem Bau neu geholt.
 // =================================================================
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,18 +14,21 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { FOTOS_ORDNER, fotosVorhanden, fotoQuelle, fotosFehlende, fotoIstJpeg } = require('./fotos_eigen.js');
 const KONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec',
-  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 30000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000) };
+  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 30000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000), MERKEN: process.env.FOTOS_MERKEN || '' };
 
 // 1. Orchestrator
 async function fotos_kopieren_starte() {
   const ordner = path.join(path.dirname(new URL(import.meta.url).pathname), FOTOS_ORDNER);
   fs.mkdirSync(ordner, { recursive: true });
+  fotos_kopieren_merk_ordner(KONFIG.MERKEN, ordner);
   const offen = fotosFehlende(await fotos_kopieren_lies_wohnungen(process.argv[2]), fotosVorhanden(ordner)).slice(0, KONFIG.HOECHSTENS);
   const zahl = { OK: 0, FEHLER: 0 };
   for (let i = 0; i < offen.length; i += KONFIG.GLEICHZEITIG) {
     const block = await Promise.all(offen.slice(i, i + KONFIG.GLEICHZEITIG).map(foto => fotos_kopieren_hole(foto, ordner)));
     block.forEach(status => { zahl[status]++; });
   }
+  if (zahl.OK) fotos_kopieren_merk_ordner(ordner, KONFIG.MERKEN, offen.map(foto => foto.name));
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `neu=${zahl.OK}\n`);
   console.log(`Fotos kopieren: ${offen.length} ohne Kopie, ${zahl.OK} geholt, ${zahl.FEHLER} FEHLER (bleiben beim Wix-Link, nächster Lauf versucht es erneut).`);
 }
 
@@ -53,6 +58,19 @@ async function fotos_kopieren_hole(foto, ordner) {
   } catch (fehler) {
     console.log(`Fotos kopieren: ${foto.name} FEHLER – ${fehler.message}`);
     return 'FEHLER';
+  }
+}
+
+// 4. Merk-Ordner: fehlende Dateien von „von“ nach „nach“ kopieren (ohne Namen: alle .jpg); ohne Merk-Ordner passiert nichts
+function fotos_kopieren_merk_ordner(von, nach, namen) {
+  if (!von || !nach) return;
+  try {
+    fs.mkdirSync(nach, { recursive: true });
+    const liste = (namen || (fs.existsSync(von) ? fs.readdirSync(von) : [])).filter(name => name.endsWith('.jpg'));
+    liste.filter(name => fs.existsSync(path.join(von, name)) && !fs.existsSync(path.join(nach, name)))
+      .forEach(name => fs.copyFileSync(path.join(von, name), path.join(nach, name)));
+  } catch (fehler) {
+    console.log(`Fotos kopieren: Merk-Ordner nicht nutzbar (FEHLER, Fotos werden neu geholt): ${fehler.message}`);
   }
 }
 

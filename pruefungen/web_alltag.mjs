@@ -908,7 +908,9 @@ export function web_alltag_pruefe_fotos(ziel, liste = fehler) {
   // Kopieren: nur Wix-Fotos ohne Kopie, jedes einmal; gespeichert wird nur ein echtes JPEG (keine Fehlerseite von Wix)
   const offen = fotosFehlende([{ images: [...FOTOS_WIX, FOTOS[0]] }, { images: JSON.stringify([FOTOS_WIX[1]]) }, { images: '' }], da);
   if (offen.length !== 1 || offen[0].url !== FOTOS_WIX[1] || offen[0].name !== 'b4d81a_e0d3d99ceba44c659da3f07a65217050~mv2.jpg') liste.push(`Fotos: fehlende Kopien falsch ermittelt: ${JSON.stringify(offen)}`);
-  if (!fotoIstJpeg(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(3000)])) || fotoIstJpeg(Buffer.from('<html>Fehler</html>'.repeat(200)))) liste.push('Fotos: JPEG-Prüfung falsch.');
+  const ganz = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(3000), Buffer.from([0xff, 0xd9])]);
+  if (!fotoIstJpeg(ganz) || fotoIstJpeg(Buffer.from('<html>Fehler</html>'.repeat(200)))) liste.push('Fotos: JPEG-Prüfung falsch.');
+  if (fotoIstJpeg(ganz.subarray(0, 2500))) liste.push('Fotos: abgeschnittenes Foto (Verbindung abgebrochen, Endmarke fehlt) gilt als fertig.');
   if (fotoIstJpeg(Buffer.from([0xff, 0xd8, 0xff]))) liste.push('Fotos: winzige Datei gilt als Foto.');
   if (fotoAbsolut('/fotos/a.jpg') !== 'https://www.l8street.com/fotos/a.jpg' || fotoAbsolut(FOTOS[0]) !== FOTOS[0]) liste.push('Fotos: Adresse für Suchmaschinen nicht vollständig.');
 }

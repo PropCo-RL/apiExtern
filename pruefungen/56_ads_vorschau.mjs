@@ -17,7 +17,7 @@ import { richtlinien_lies_befund } from '../ads/gads_richtlinien.mjs';
 const MODEL = 'claude-sonnet-5-5';
 const AUSGABE = path.resolve(process.env.AUSGABE || 'ads-vorschau');
 const OUT_FILE = process.env.OUT_FILE || 'ads-vorschau.md';
-const SYSTEM_PROMPT = `Du prüfst Vorschaubilder von Google-Suchanzeigen für Monteurwohnungen (L8 Street, a.l8street.com).
+const SYSTEM_PROMPT = `Du prüfst Vorschaubilder von Google-Suchanzeigen für Monteurwohnungen (L8 Street, www.l8street.com).
 Je Bild: eine Anzeigengruppe mit Kampagne, Titel, Text und Zusatzlinks, so wie sie in der Google-Suche erscheint.
 Prüfe aus Sicht eines Handwerkers, der nach „monteurzimmer <Stadt>“ sucht: passen Titel, Text und Zusatzlinks zur Stadt der Gruppe?
 Funde: Links oder Texte zu anderen Städten, unsinnige oder doppelte Zusatzlinks, abgeschnittene Texte, falsche Preise, Werbung ohne Bezug.

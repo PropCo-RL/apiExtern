@@ -3,22 +3,22 @@
 // „Monteurwohnung Pforzheim“ (www.l8street.com). Gruppe „Pforzheim“ (Search) hatte keine eigenen Links -> Kampagnen-Links inkl. Karlsruhe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_wix, vorschau_ist_eigene_seite, vorschau_enthaelt } from './gads_vorschau.mjs';
+import { vorschau_baue_karten, vorschau_pruefe, vorschau_wende_plan_an, vorschau_stadt, vorschau_ist_alte_adresse, vorschau_ist_eigene_seite, vorschau_enthaelt, vorschau_wende_umzug_an } from './gads_vorschau.mjs';
 
 const K = 'customers/4086957872';
 const SEARCH = `${K}/campaigns/23468824534`, NAEHE_PF = `${K}/campaigns/24594270856`, NAEHE_HN = `${K}/campaigns/24598428132`;
 const G_PF = `${K}/adGroups/192140250216`, G_NPF = `${K}/adGroups/206189829081`, G_NHN = `${K}/adGroups/202168760306`;
-const anzeige = (kampagne, kampagneRes, gruppe, gruppeRes, id, stadt) => ({ kampagne, kampagneRes, gruppe, gruppeRes, id, ziel: `https://a.l8street.com/${stadt.toLowerCase()}/`,
+const anzeige = (kampagne, kampagneRes, gruppe, gruppeRes, id, stadt) => ({ kampagne, kampagneRes, gruppe, gruppeRes, id, ziel: `https://www.l8street.com/${stadt.toLowerCase()}/`,
   titel: [{ text: `Monteurzimmer ${stadt}` }, { text: 'Ganze Wohnungen ab 2 Pers.' }], texte: [`Komplette Monteurwohnungen in ${stadt} für Firmen & Bautrupps. Jetzt Angebot anfordern!`] });
 const L = (ebene, text, url, beschreibung = '', verknuepfung = `${ebene}~${text}`) => ({ ebene, verknuepfung, asset: `${K}/assets/${text}`, text, url, beschreibung });
 const STAND_07_12 = {
   anzeigen: [anzeige('Search', SEARCH, 'Pforzheim', G_PF, '792916672225', 'Pforzheim'), anzeige('Nähe Pforzheim', NAEHE_PF, 'Nähe Pforzheim', G_NPF, '1', 'Pforzheim'),
     anzeige('Nähe Heilbronn', NAEHE_HN, 'Nähe Heilbronn', G_NHN, '833849339451', 'Heilbronn')],
-  gruppenLinks: [L(G_NHN, 'Freie Wohnungen Heilbronn', 'https://a.l8street.com/heilbronn/'), L(G_NHN, 'Keilstraße 15', 'https://a.l8street.com/a/ks15f1/')],
-  kampagnenLinks: [L(SEARCH, 'Wohnungen in Pforzheim', 'https://a.l8street.com/pforzheim/', '', `${K}/campaignAssets/23468824534~443668737352~SITELINK`),
-    L(SEARCH, 'Wohnungen in Karlsruhe', 'https://a.l8street.com/karlsruhe/', '', `${K}/campaignAssets/23468824534~443668737370~SITELINK`),
-    L(SEARCH, 'Angebot anfordern', 'https://a.l8street.com/', 'Für Firmen und Bautrupps', `${K}/campaignAssets/23468824534~446731478296~SITELINK`),
-    L(SEARCH, '4-Zimmer Monteurwohnung', 'https://a.l8street.com/a/kf6/', '8 Betten, eigene Küche und Bad', `${K}/campaignAssets/23468824534~446802788787~SITELINK`)],
+  gruppenLinks: [L(G_NHN, 'Freie Wohnungen Heilbronn', 'https://www.l8street.com/heilbronn/'), L(G_NHN, 'Keilstraße 15', 'https://www.l8street.com/a/ks15f1/')],
+  kampagnenLinks: [L(SEARCH, 'Wohnungen in Pforzheim', 'https://www.l8street.com/pforzheim/', '', `${K}/campaignAssets/23468824534~443668737352~SITELINK`),
+    L(SEARCH, 'Wohnungen in Karlsruhe', 'https://www.l8street.com/karlsruhe/', '', `${K}/campaignAssets/23468824534~443668737370~SITELINK`),
+    L(SEARCH, 'Angebot anfordern', 'https://www.l8street.com/', 'Für Firmen und Bautrupps', `${K}/campaignAssets/23468824534~446731478296~SITELINK`),
+    L(SEARCH, '4-Zimmer Monteurwohnung', 'https://www.l8street.com/a/kf6/', '8 Betten, eigene Küche und Bad', `${K}/campaignAssets/23468824534~446802788787~SITELINK`)],
   kontoLinks: [L('Konto', 'Monteurwohnung Pforzheim', 'https://www.l8street.com/a/kf6', 'Kaiser-Friedrich-Str. 131', `${K}/customerAssets/329532802151~SITELINK`),
     L('Konto', 'L8 Q2 Nr. 16', 'https://www.l8street.com/#:~:text=L8%20Q2', '68161 Mannheim', `${K}/customerAssets/329532802154~SITELINK`),
     L('Konto', 'L8 Eisenbahnstr. 51', 'https://www.l8street.com/#:~:text=Eisenbahnstr', '67655, Kaiserslautern', `${K}/customerAssets/329532802157~SITELINK`)]
@@ -34,24 +34,23 @@ test('Alltagsfall 07.12. inkognito: Heilbronn-Gruppe mit eigenen Links zeigt tro
   assert.ok(fehler.some(f => f.startsWith('Nähe Heilbronn') && f.includes('„L8 Q2 Nr. 16“ (Konto) gehört zu Mannheim')), fehler.join('\n'));
   assert.ok(fehler.some(f => f.startsWith('Nähe Heilbronn') && f.includes('L8 Eisenbahnstr. 51') && f.includes('Kaiserslautern')));
   assert.ok(fehler.some(f => f.startsWith('Nähe Heilbronn') && f.includes('„Monteurwohnung Pforzheim“ (Konto) gehört zu Pforzheim')));
-  assert.ok(fehler.some(f => f.startsWith('Nähe Heilbronn') && f.includes('Monteurwohnung Pforzheim') && f.includes('Wix')));
   assert.ok(fehler.some(f => f.startsWith('Search › Pforzheim') && f.includes('„Wohnungen in Karlsruhe“ (Kampagne) gehört zu Karlsruhe')));
   assert.ok(!fehler.some(f => f.includes('Keilstraße 15') || f.includes('Freie Wohnungen Heilbronn') || f.includes('„Angebot anfordern“')), fehler.join('\n'));
   assert.ok(!fehler.some(f => f.startsWith('Search › Pforzheim') && f.includes('„Wohnungen in Pforzheim“')));
 });
 
 test('Gleicher Linktext auf zwei Ebenen zählt einmal (Anzeigengruppe gewinnt)', () => {
-  const stand = { ...STAND_07_12, gruppenLinks: [L(G_PF, 'Angebot anfordern', 'https://a.l8street.com/pforzheim/#angebot')] };
+  const stand = { ...STAND_07_12, gruppenLinks: [L(G_PF, 'Angebot anfordern', 'https://www.l8street.com/pforzheim/#angebot')] };
   const pf = vorschau_baue_karten(stand)[0];
-  assert.deepEqual(pf.links.filter(l => l.text === 'Angebot anfordern').map(l => [l.herkunft, l.url]), [['Anzeigengruppe', 'https://a.l8street.com/pforzheim/#angebot']]);
+  assert.deepEqual(pf.links.filter(l => l.text === 'Angebot anfordern').map(l => [l.herkunft, l.url]), [['Anzeigengruppe', 'https://www.l8street.com/pforzheim/#angebot']]);
 });
 
 test('Alltagsfall nach PR #46: Gruppen-Links dazu, Konto- und Stadt-Links der Kampagne „Search“ gelöst -> grün', () => {
   const plan = [
-    { assetOperation: { create: { resourceName: `${K}/assets/-1`, finalUrls: ['https://a.l8street.com/pforzheim/'], sitelinkAsset: { linkText: 'Wohnungen in Pforzheim' } } } },
+    { assetOperation: { create: { resourceName: `${K}/assets/-1`, finalUrls: ['https://www.l8street.com/pforzheim/'], sitelinkAsset: { linkText: 'Wohnungen in Pforzheim' } } } },
     { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
     { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-1`, fieldType: 'SITELINK' } } },
-    { assetOperation: { create: { resourceName: `${K}/assets/-2`, finalUrls: ['https://a.l8street.com/'], sitelinkAsset: { linkText: 'Alle Standorte' } } } },
+    { assetOperation: { create: { resourceName: `${K}/assets/-2`, finalUrls: ['https://www.l8street.com/'], sitelinkAsset: { linkText: 'Alle Standorte' } } } },
     { adGroupAssetOperation: { create: { adGroup: G_PF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
     { adGroupAssetOperation: { create: { adGroup: G_NPF, asset: `${K}/assets/-2`, fieldType: 'SITELINK' } } },
     ...STAND_07_12.kontoLinks.map(l => ({ customerAssetOperation: { remove: l.verknuepfung } })),
@@ -74,31 +73,32 @@ test('Neue Anzeigentexte aus dem Plan erscheinen in der Vorschau; zu lange Texte
   assert.deepEqual(karte.titel[0], { text: 'Ab 14 € pro Person/Nacht', pin: 'HEADLINE_1' });
   assert.deepEqual(vorschau_pruefe([karte]), []);
   const schlecht = { ...karte, titel: [{ text: 'Ganze Wohnungen für Monteure und Bautrupps' }], texte: ['x'.repeat(91)],
-    links: [{ text: 'Freie Wohnungen in Heilbronn jetzt', url: 'https://a.l8street.com/heilbronn/', beschreibung: '', herkunft: 'Anzeigengruppe' }] };
+    links: [{ text: 'Freie Wohnungen in Heilbronn jetzt', url: 'https://www.l8street.com/heilbronn/', beschreibung: '', herkunft: 'Anzeigengruppe' }] };
   const f = vorschau_pruefe([schlecht]);
   assert.equal(f.length, 5, f.join('\n')); // + nur 1 Zusatzlink
   assert.ok(f.some(x => x.includes('länger als 30')) && f.some(x => x.includes('länger als 90')) && f.some(x => x.includes('länger als 25')) && f.some(x => x.includes('kein Titel mit „Heilbronn“')));
   assert.deepEqual(vorschau_pruefe([{ ...karte, titel: [{ text: 'x'.repeat(30) }, { text: 'Heilbronn' }], texte: ['y'.repeat(90)],
-    links: [{ text: 'z'.repeat(25), url: 'https://a.l8street.com/heilbronn/', beschreibung: '' }, { text: 'Zweiter Link', url: 'https://a.l8street.com/', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
+    links: [{ text: 'z'.repeat(25), url: 'https://www.l8street.com/heilbronn/', beschreibung: '' }, { text: 'Zweiter Link', url: 'https://www.l8street.com/', beschreibung: '' }] }]), []); // genau an der Grenze ist erlaubt
 });
 
-test('Ziel der Anzeige: Wix-Seite oder andere Stadt -> rot; Gruppe ohne bekannte Stadt prüft keine Fremd-Orte', () => {
+test('Ziel der Anzeige: alte Adresse a.l8street.com oder andere Stadt -> rot; Gruppe ohne bekannte Stadt prüft keine Fremd-Orte', () => {
   const karte = vorschau_baue_karten(STAND_07_12)[2];
-  assert.ok(vorschau_pruefe([{ ...karte, links: [], ziel: 'https://www.l8street.com/' }]).some(f => f.includes('Anzeige führt auf die alte Wix-Seite')));
-  assert.ok(vorschau_pruefe([{ ...karte, links: [], ziel: 'https://a.l8street.com/pforzheim/' }]).some(f => f.includes('andere Stadt')));
-  const allgemein = { kampagne: 'Search', gruppe: 'Monteurzimmer allgemein', stadt: vorschau_stadt('Monteurzimmer allgemein'), ziel: 'https://a.l8street.com/',
-    titel: [{ text: 'Monteurzimmer' }], texte: ['ok'], links: [{ text: 'Wohnungen in Karlsruhe', url: 'https://a.l8street.com/karlsruhe/', beschreibung: '' }], herkunft: 'Kampagne' };
+  assert.ok(vorschau_pruefe([{ ...karte, links: [], ziel: 'https://a.l8street.com/heilbronn/' }]).some(f => f.includes('Anzeige führt auf die alte Adresse')));
+  assert.ok(vorschau_pruefe([{ ...karte, links: [], ziel: 'https://www.l8street.com/pforzheim/' }]).some(f => f.includes('andere Stadt')));
+  const allgemein = { kampagne: 'Search', gruppe: 'Monteurzimmer allgemein', stadt: vorschau_stadt('Monteurzimmer allgemein'), ziel: 'https://www.l8street.com/',
+    titel: [{ text: 'Monteurzimmer' }], texte: ['ok'], links: [{ text: 'Wohnungen in Karlsruhe', url: 'https://www.l8street.com/karlsruhe/', beschreibung: '' }], herkunft: 'Kampagne' };
   assert.deepEqual(vorschau_pruefe([allgemein]), []);
 });
 
-test('Hilfen: Stadt aus Gruppennamen, Wix-Adressen erkennen, Göppingen auch als „goeppingen“ in der Adresse', () => {
+test('Hilfen: Stadt aus Gruppennamen, alte Adresse a.l8street.com erkennen, Göppingen auch als „goeppingen“ in der Adresse', () => {
   assert.equal(vorschau_stadt('Nähe Heilbronn'), 'Heilbronn');
   assert.equal(vorschau_stadt('Heidelberg'), 'Heidelberg');
   assert.equal(vorschau_stadt('Search'), '');
-  assert.ok(vorschau_ist_wix('https://www.l8street.com/a/kf6') && vorschau_ist_wix('http://l8street.com') && vorschau_ist_wix('https://www.l8street.com#x'));
-  assert.ok(!vorschau_ist_wix('https://a.l8street.com/') && !vorschau_ist_wix('https://wa.me/4917684801295') && !vorschau_ist_wix(''));
-  const karte = { kampagne: 'Search', gruppe: 'Heilbronn', stadt: 'Heilbronn', ziel: 'https://a.l8street.com/heilbronn/', titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: [],
-    links: [{ text: 'Weitere Wohnungen', url: 'https://a.l8street.com/goeppingen/', beschreibung: '' }], herkunft: 'Anzeigengruppe' };
+  assert.ok(vorschau_ist_alte_adresse('https://a.l8street.com/a/kf6/') && vorschau_ist_alte_adresse('http://a.l8street.com') && vorschau_ist_alte_adresse('https://a.l8street.com#x'));
+  assert.ok(!vorschau_ist_alte_adresse('https://www.l8street.com/') && !vorschau_ist_alte_adresse('https://wa.me/4917684801295') && !vorschau_ist_alte_adresse(''));
+  assert.ok(vorschau_ist_eigene_seite('https://www.l8street.com/pforzheim/#angebot') && !vorschau_ist_eigene_seite('https://a.l8street.com/') && !vorschau_ist_eigene_seite('https://www.l8street.com.example.org/'));
+  const karte = { kampagne: 'Search', gruppe: 'Heilbronn', stadt: 'Heilbronn', ziel: 'https://www.l8street.com/heilbronn/', titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: [],
+    links: [{ text: 'Weitere Wohnungen', url: 'https://www.l8street.com/goeppingen/', beschreibung: '' }], herkunft: 'Anzeigengruppe' };
   assert.ok(vorschau_pruefe([karte]).some(f => f.includes('Göppingen')));
 });
 
@@ -113,18 +113,18 @@ test('Stadt-Gruppe mit weniger als 2 Zusatzlinks -> rot; Gruppe ohne Stadt darf 
 
 test('Alltagsfall: „Geräumige Wohnung“ oder „gerade frei“ in Heilbronn ist kein Gera-Link; „Geraer Str.“ und /gera/ schon', () => {
   assert.equal(vorschau_enthaelt('Geräumige Wohnung, gerade frei', 'Gera'), false);
-  assert.equal(vorschau_enthaelt('Geräte inklusive https://a.l8street.com/heilbronn/', 'Gera'), false);
+  assert.equal(vorschau_enthaelt('Geräte inklusive https://www.l8street.com/heilbronn/', 'Gera'), false);
   assert.equal(vorschau_enthaelt('Geraer Str. 5', 'Gera'), true);
-  assert.equal(vorschau_enthaelt('https://a.l8street.com/gera/#angebot', 'Gera'), true);
-  assert.equal(vorschau_enthaelt('https://a.l8street.com/goeppingen/', 'Göppingen'), true);
+  assert.equal(vorschau_enthaelt('https://www.l8street.com/gera/#angebot', 'Gera'), true);
+  assert.equal(vorschau_enthaelt('https://www.l8street.com/goeppingen/', 'Göppingen'), true);
   assert.equal(vorschau_enthaelt('Wohnungen in Heilbronn', 'Heilbronn'), true);
 });
 
 test('Alltagsfall: zweite aktive Anzeige in der Heilbronn-Gruppe führt nach Pforzheim -> eigene Karte und rot', () => {
   const a = (id, ziel) => ({ id, kampagne: 'Search', kampagneRes: 'c/1', gruppe: 'Heilbronn', gruppeRes: 'g/1', ziel,
     titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: ['Ab 14 Tagen.'] });
-  const l = (text) => ({ text, beschreibung: '', url: 'https://a.l8street.com/heilbronn/', ebene: 'g/1' });
-  const karten = vorschau_baue_karten({ anzeigen: [a('1', 'https://a.l8street.com/heilbronn/'), a('2', 'https://a.l8street.com/pforzheim/')],
+  const l = (text) => ({ text, beschreibung: '', url: 'https://www.l8street.com/heilbronn/', ebene: 'g/1' });
+  const karten = vorschau_baue_karten({ anzeigen: [a('1', 'https://www.l8street.com/heilbronn/'), a('2', 'https://www.l8street.com/pforzheim/')],
     gruppenLinks: [l('Wohnungen in Heilbronn'), l('Angebot anfordern')], kampagnenLinks: [], kontoLinks: [] });
   assert.deepEqual(karten.map(k => k.gruppe), ['Heilbronn', 'Heilbronn (Anzeige 2)']);
   assert.equal(karten[1].stadt, 'Heilbronn');
@@ -138,8 +138,8 @@ test('Alltagsfall: zweite aktive Anzeige in der Heilbronn-Gruppe führt nach Pfo
 test('Alltagsfall 08.12.: WhatsApp-Zusatzlink zu wa.me -> rot; nach dem Lösen durch den Plan -> grün', () => {
   const wa = (g, id) => L(g, 'Anfrage per WhatsApp', 'https://wa.me/4917684801295', '', `${K}/adGroupAssets/${g.split('/').pop()}~${id}~SITELINK`);
   const stand = { ...STAND_07_12, kontoLinks: [], kampagnenLinks: [], anzeigen: STAND_07_12.anzeigen.slice(0, 2),
-    gruppenLinks: [wa(G_PF, '446756163553'), wa(G_NPF, '446756702281'), ...[G_PF, G_NPF].flatMap(g => [L(g, 'Wohnungen in Pforzheim', 'https://a.l8street.com/pforzheim/'),
-      L(g, 'Angebot anfordern', 'https://a.l8street.com/pforzheim/#angebot')])] };
+    gruppenLinks: [wa(G_PF, '446756163553'), wa(G_NPF, '446756702281'), ...[G_PF, G_NPF].flatMap(g => [L(g, 'Wohnungen in Pforzheim', 'https://www.l8street.com/pforzheim/'),
+      L(g, 'Angebot anfordern', 'https://www.l8street.com/pforzheim/#angebot')])] };
   const fehler = vorschau_pruefe(vorschau_baue_karten(stand));
   assert.equal(fehler.length, 2);
   assert.ok(fehler.every(f => f.includes('Anfrage per WhatsApp') && f.includes('wa.me') && f.includes('Abweichendes Ziel')));
@@ -147,11 +147,24 @@ test('Alltagsfall 08.12.: WhatsApp-Zusatzlink zu wa.me -> rot; nach dem Lösen d
   const nachher = vorschau_wende_plan_an(stand, plan);
   assert.deepEqual(nachher.gruppenLinks.map(l => l.text), ['Wohnungen in Pforzheim', 'Angebot anfordern', 'Wohnungen in Pforzheim', 'Angebot anfordern']);
   assert.deepEqual(vorschau_pruefe(vorschau_baue_karten(nachher)), []);
-  assert.ok(vorschau_ist_eigene_seite('https://a.l8street.com/gera/#angebot') && vorschau_ist_eigene_seite('https://a.l8street.com'));
-  for (const fremd of ['https://wa.me/4917684801295', 'http://a.l8street.com/', 'https://a.l8street.com.boese.de/', 'https://www.l8street.com/', '', undefined]) assert.ok(!vorschau_ist_eigene_seite(fremd), String(fremd));
-  // alte Wix-Adresse: nur der Wix-Fehler, nicht doppelt gemeldet
-  const wix = vorschau_pruefe([{ kampagne: 'Search', gruppe: 'Gera', stadt: 'Gera', ziel: 'https://a.l8street.com/gera/', titel: [{ text: 'Monteurzimmer Gera' }], texte: [],
-    links: [{ text: 'Alt', url: 'https://www.l8street.com/a/kf6', beschreibung: '', herkunft: 'Konto' }, { text: 'Neu', url: 'https://a.l8street.com/gera/', beschreibung: '', herkunft: 'Anzeigengruppe' }] }]);
-  assert.equal(wix.length, 1);
-  assert.ok(wix[0].includes('alte Wix-Seite'));
+  assert.ok(vorschau_ist_eigene_seite('https://www.l8street.com/gera/#angebot') && vorschau_ist_eigene_seite('https://www.l8street.com'));
+  for (const fremd of ['https://wa.me/4917684801295', 'http://www.l8street.com/', 'https://www.l8street.com.boese.de/', 'https://a.l8street.com/', '', undefined]) assert.ok(!vorschau_ist_eigene_seite(fremd), String(fremd));
+  // alte Adresse a.l8street.com: nur dieser eine Fehler, nicht doppelt gemeldet
+  const alt = vorschau_pruefe([{ kampagne: 'Search', gruppe: 'Gera', stadt: 'Gera', ziel: 'https://www.l8street.com/gera/', titel: [{ text: 'Monteurzimmer Gera' }], texte: [],
+    links: [{ text: 'Alt', url: 'https://a.l8street.com/a/kf6/', beschreibung: '', herkunft: 'Konto' }, { text: 'Neu', url: 'https://www.l8street.com/gera/', beschreibung: '', herkunft: 'Anzeigengruppe' }] }]);
+  assert.equal(alt.length, 1);
+  assert.ok(alt[0].includes('alte Adresse'));
+});
+
+// Umzug 25.12.: Stand im Konto zeigt noch auf a.l8street.com; gads_ziel_www.mjs stellt im selben Lauf um -> Vorschau zeigt den Stand danach
+test('Umzug auf www: Anzeigen-Ziel und Zusatzlinks aller Ebenen erscheinen mit www (Sprungmarke bleibt), danach keine „alte Adresse“ mehr', () => {
+  const alt = (l) => ({ ...l, url: l.url.replace('https://www.l8street.com', 'https://a.l8street.com') });
+  const vorher = { ...STAND_07_12, kontoLinks: [], anzeigen: STAND_07_12.anzeigen.map(a => ({ ...a, ziel: a.ziel.replace('https://www.', 'https://a.') })),
+    gruppenLinks: [...STAND_07_12.gruppenLinks, L(G_PF, 'Angebot anfordern', 'https://www.l8street.com/pforzheim/#angebot')].map(alt), kampagnenLinks: STAND_07_12.kampagnenLinks.map(alt) };
+  assert.ok(vorschau_pruefe(vorschau_baue_karten(vorher)).some(f => f.includes('alte Adresse')));
+  const nachher = vorschau_wende_umzug_an(vorher);
+  assert.deepEqual(nachher.anzeigen.map(a => a.ziel), STAND_07_12.anzeigen.map(a => a.ziel));
+  assert.ok(nachher.gruppenLinks.some(l => l.url === 'https://www.l8street.com/pforzheim/#angebot'));
+  assert.ok([...nachher.gruppenLinks, ...nachher.kampagnenLinks].every(l => l.url.startsWith('https://www.l8street.com/')));
+  assert.ok(!vorschau_pruefe(vorschau_baue_karten(nachher)).some(f => f.includes('alte Adresse') || f.includes('Abweichendes Ziel')));
 });

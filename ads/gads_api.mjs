@@ -19,15 +19,15 @@ export const GADS = {
   DATASET: 'google_ads',
   TABELLE: 'kosten_taeglich',
   SITELINKS: [
-    { linkText: 'Wohnungen in Pforzheim', url: 'https://a.l8street.com/pforzheim/' },
-    { linkText: 'Wohnungen in Karlsruhe', url: 'https://a.l8street.com/karlsruhe/' }
+    { linkText: 'Wohnungen in Pforzheim', url: 'https://www.l8street.com/pforzheim/' },
+    { linkText: 'Wohnungen in Karlsruhe', url: 'https://www.l8street.com/karlsruhe/' }
   ],
   SITELINK_TEXT1: 'Alle freien Monteurwohnungen',
   SITELINK_TEXT2: 'Verfügbarkeit live prüfen',
   // Bewertungs-Titel (Inhaber 29.11.): muss auf der Zielseite belegt sein (Elfsight 4,4 / 639), ohne Sternsymbol
   BEWERTUNG_TITEL: '4,4/5 aus über 600 Bewertungen',
   // Ziel-URL (Inhaber 30.11.): Pforzheim auf die Stadtseite (Bewertungen jetzt dort), Karlsruhe bleibt zum Vergleich auf Wix
-  ZIELSEITE: { '792916672225': 'https://a.l8street.com/pforzheim/' },
+  ZIELSEITE: { '792916672225': 'https://www.l8street.com/pforzheim/' },
   // Text-Nachbesserung (Inhaber 29.11.): nur belegbare Aussagen; je Anzeige zusätzliche Titel + ersetzte Texte
   TEXTE: {
     '792916672225': { // Pforzheim

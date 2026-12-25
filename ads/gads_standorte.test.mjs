@@ -33,7 +33,7 @@ test('Alltagsfall Anzeigengruppe Gera in „Search“: Gruppe, Stadt-Suchbegriff
   const keywords = ops.filter(o => o.adGroupCriterionOperation).map(o => o.adGroupCriterionOperation.create.keyword);
   assert.ok(keywords.some(k => k.text === 'monteurzimmer gera' && k.matchType === 'PHRASE'));
   const anzeige = ops.find(o => o.adGroupAdOperation).adGroupAdOperation.create;
-  assert.deepEqual(anzeige.ad.finalUrls, ['https://a.l8street.com/gera/']);
+  assert.deepEqual(anzeige.ad.finalUrls, ['https://www.l8street.com/gera/']);
   assert.equal(anzeige.adGroup, gruppe.resourceName);
 });
 
@@ -126,7 +126,7 @@ test('Alltagsfall 06.12.: Heilbronn neu (Search + Nähe) im vorhandenen gemeinsa
   assert.deepEqual(umkreis.proximity, { radius: 25, radiusUnits: 'KILOMETERS', geoPoint: { latitudeInMicroDegrees: 49142700, longitudeInMicroDegrees: 9210900 } });
   assert.equal(plan.filter(o => o.campaignBudgetOperation?.update).length, 0); // gemeinsamer Topf seit 13.12. wieder 30 €/Tag (06.12.: 30 -> 50)
   const anzeige = plan.filter(o => o.adGroupAdOperation).map(o => o.adGroupAdOperation.create.ad);
-  assert.ok(anzeige.every(a => a.finalUrls[0] === 'https://a.l8street.com/heilbronn/'));
+  assert.ok(anzeige.every(a => a.finalUrls[0] === 'https://www.l8street.com/heilbronn/'));
   assert.ok(anzeige.every(a => !a.responsiveSearchAd.headlines.some(h => /Karlsruhe|Gera|Pforzheim/.test(h.text))));
   const fertig = { ...stand, gruppen: [...stand.gruppen, 'Heilbronn'], kampagnen: [...stand.kampagnen, 'Nähe Heilbronn'],
     naehe: alt };
@@ -157,7 +157,7 @@ test('Alltagsfall 08.12.: Ludwigsburg neu (Search + „Nähe Ludwigsburg“) im 
   const anzeigen = plan.filter(o => o.adGroupAdOperation).map(o => o.adGroupAdOperation.create.ad);
   assert.equal(anzeigen.length, 2);
   for (const a of anzeigen) {
-    assert.deepEqual(a.finalUrls, ['https://a.l8street.com/ludwigsburg/']);
+    assert.deepEqual(a.finalUrls, ['https://www.l8street.com/ludwigsburg/']);
     const titel = a.responsiveSearchAd.headlines.map(h => h.text), texte = a.responsiveSearchAd.descriptions.map(d => d.text);
     assert.deepEqual(a.responsiveSearchAd.headlines[0], { text: 'Monteurzimmer Ludwigsburg', pinnedField: 'HEADLINE_2' });
     assert.ok(titel.includes('Monteurwohnung Ludwigsburg') && titel.length <= 15 && titel.every(t => t.length <= 30));
@@ -205,7 +205,7 @@ test('Alltagsfall 13.12.: Heilbronn eigenes Budget (Nähe 35 €, neue „Search
   const begriffe = plan.filter(o => o.adGroupCriterionOperation).map(o => o.adGroupCriterionOperation.create.keyword.text);
   assert.ok(begriffe.includes('monteurzimmer heilbronn') && begriffe.every(t => t.endsWith('heilbronn')));
   const anzeige = plan.find(o => o.adGroupAdOperation).adGroupAdOperation.create.ad;
-  assert.deepEqual(anzeige.finalUrls, ['https://a.l8street.com/heilbronn/']);
+  assert.deepEqual(anzeige.finalUrls, ['https://www.l8street.com/heilbronn/']);
   assert.ok(!anzeige.responsiveSearchAd.headlines.some(h => /Karlsruhe|Pforzheim/.test(h.text)));
   const kriterien = plan.filter(o => o.campaignCriterionOperation).map(o => o.campaignCriterionOperation.create);
   assert.ok(kriterien.every(k => k.campaign === neu[0].resourceName));
@@ -236,7 +236,7 @@ const AUSSCHLUESSE_13_12 = [['livingboxx', 'EXACT'], ...['1 Person', 'Airbnb', '
 const SEARCH_13_12 = { resourceName: 'customers/4086957872/campaigns/23468824534', cpcMax: '20000000', geoTyp: 'PRESENCE_OR_INTEREST',
   budget: 'customers/4086957872/campaignBudgets/15289327169', budgetBetrag: '80000000', kriterien: [...LAENDER_13_12, ...AUSSCHLUESSE_13_12],
   assets: [{ asset: 'customers/4086957872/assets/446802848070', fieldType: 'PRICE' }, { asset: 'customers/4086957872/assets/446731478296', fieldType: 'SITELINK' }] };
-const GERA_ANZEIGE = { finalUrls: ['https://a.l8street.com/gera/'],
+const GERA_ANZEIGE = { finalUrls: ['https://www.l8street.com/gera/'],
   headlines: [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1', assetPerformanceLabel: 'PENDING' }, { text: 'Monteurzimmer Gera', pinnedField: 'HEADLINE_2' },
     { text: 'Monteurwohnung Gera' }, { text: 'Rechnung mit MwSt.' }, { text: 'Eigene Küche & Bad' }],
   descriptions: [{ text: 'Komplette Monteurwohnungen in Gera für Firmen & Bautrupps. Jetzt Angebot anfordern!' },
@@ -271,7 +271,7 @@ test('Alltagsfall 13.12. (2): eigene „Search“ für Heidelberg, Gera, Ludwigs
   const begriffe = plan.filter(o => o.adGroupCriterionOperation?.create.adGroup === gruppe.resourceName).map(o => o.adGroupCriterionOperation.create);
   assert.deepEqual(begriffe.map(k => [k.keyword.text, k.keyword.matchType, k.status]), STAND_SEARCH_13_12().gruppen.Gera.begriffe.map(k => [k.text, k.matchType, k.status]));
   const anzeige = plan.find(o => o.adGroupAdOperation?.create.adGroup === gruppe.resourceName).adGroupAdOperation.create.ad;
-  assert.deepEqual(anzeige.finalUrls, ['https://a.l8street.com/gera/']);
+  assert.deepEqual(anzeige.finalUrls, ['https://www.l8street.com/gera/']);
   assert.deepEqual(anzeige.responsiveSearchAd.headlines, [{ text: 'Ab 14 € pro Person/Nacht', pinnedField: 'HEADLINE_1' }, { text: 'Monteurzimmer Gera', pinnedField: 'HEADLINE_2' },
     { text: 'Monteurwohnung Gera' }, { text: 'Eigene Küche & Bad' }]); // Anzeige 1:1, ohne „Rechnung mit MwSt.“
   assert.deepEqual(anzeige.responsiveSearchAd.descriptions, GERA_ANZEIGE.descriptions);

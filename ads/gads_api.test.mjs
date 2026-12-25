@@ -68,7 +68,7 @@ test('Text-Nachbesserung: Titel anhängen (max 15, keine Doppelten), Text ersetz
 test('Sitelinks: „ab 3“ in Beschreibung -> neuer Sitelink mit gleichem Link, alter entfernt; sonst nichts', () => {
   const ops = gads_baue_sitelink_personen_operationen([
     { link: 'S1', linkText: 'Angebot anfordern', description1: 'Ganze Wohnung ab 3 Personen', description2: 'Antwort in 24 h', urls: ['https://www.l8street.com/angebot'] },
-    { link: 'S2', linkText: 'Wohnungen in Pforzheim', description1: 'Alle freien Monteurwohnungen', urls: ['https://a.l8street.com/pforzheim/'] },
+    { link: 'S2', linkText: 'Wohnungen in Pforzheim', description1: 'Alle freien Monteurwohnungen', urls: ['https://www.l8street.com/pforzheim/'] },
     { link: 'S3', linkText: 'Ohne Link', description1: 'ab 3 Personen' }
   ]);
   assert.equal(ops.length, 3);
@@ -80,10 +80,10 @@ test('Sitelinks: „ab 3“ in Beschreibung -> neuer Sitelink mit gleichem Link,
 });
 
 test('Ziel-URL: abweichend -> Update, gleich oder ohne Vorgabe -> nichts', () => {
-  const op = gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://www.l8street.com/'] }, 'https://a.l8street.com/pforzheim/');
-  assert.deepEqual(op.adOperation.update.finalUrls, ['https://a.l8street.com/pforzheim/']);
+  const op = gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://www.l8street.com/'] }, 'https://www.l8street.com/pforzheim/');
+  assert.deepEqual(op.adOperation.update.finalUrls, ['https://www.l8street.com/pforzheim/']);
   assert.equal(op.adOperation.updateMask, 'final_urls');
-  assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://a.l8street.com/pforzheim/'] }, 'https://a.l8street.com/pforzheim/'), null);
+  assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['https://www.l8street.com/pforzheim/'] }, 'https://www.l8street.com/pforzheim/'), null);
   assert.equal(gads_baue_zielseite_operation({ id: '9', finalUrls: ['x'] }, undefined), null);
 });
 

@@ -3,13 +3,14 @@
 // Anlass: Vorschau „monteurzimmer heilbronn“ zeigte Zusatzlinks zu Mannheim, Kaiserslautern, Pforzheim.
 // Liest den echten Stand aus Google Ads (nur lesen), wendet den Plan von gads_stadt_anzeige.mjs an (Stand NACH dem Merge)
 // und baut je Anzeigengruppe eine Karte wie in der Google-Suche: Titel, Text, Zusatzlinks, Preise.
-// Regeln (rot): Zusatzlink zu fremder Website (z. B. wa.me – Google-Ablehnung 08.12.), Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Wix-Seite (www.l8street.com), Texte zu lang,
+// Regeln (rot): Zusatzlink zu fremder Website (z. B. wa.me – Google-Ablehnung 08.12.), Zusatzlink/Ziel zu fremder Stadt, Link auf die alte Adresse a.l8street.com (Umzug auf www, 25.12.), Texte zu lang,
 // Stadt-Anzeige ohne Stadtnamen im Titel. Bilder + KI-Bewertung: pruefungen/56_ads_vorschau.mjs (Workflow ads-vorschau.yml).
 // Zusatzlinks: Google mischt Anzeigengruppe, Kampagne und Konto (Vorschau Inhaber 07.12. inkognito: Heilbronn-Gruppe mit eigenen
 // Links zeigte trotzdem Konto-Links Mannheim/Kaiserslautern) – darum zählt jeder Link aller drei Ebenen.
 // =================================================================
 import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
 import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
+import { ziel_wandle_url } from './gads_ziel_www.mjs';
 
 // Orte, die in Zusatzlinks/Zielen einer anderen Stadt nichts zu suchen haben (eigene Städte + alte Wix-Orte)
 export const ORTE = ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Mannheim', 'Kaiserslautern', 'Göppingen', 'Stuttgart', 'Sindelfingen', 'Ludwigsburg'];
@@ -21,7 +22,7 @@ export async function vorschau_lies_karten() {
   const token = await gads_hole_token();
   const stand = await vorschau_lies_stand(token);
   const plan = stadt_baue_plan(await stadt_lies_stand(token));
-  return vorschau_baue_karten(vorschau_wende_plan_an(stand, plan));
+  return vorschau_baue_karten(vorschau_wende_umzug_an(vorschau_wende_plan_an(stand, plan)));
 }
 
 async function vorschau_lies_stand(token) {
@@ -47,6 +48,13 @@ async function vorschau_lies_stand(token) {
 }
 
 // ---------- Reine Logik (getestet) ----------
+// Umzug auf www (25.12.): gads_ziel_www.mjs stellt im selben Lauf alle Adressen von a.l8street.com um -> Vorschau zeigt den Stand danach
+export function vorschau_wende_umzug_an(stand) {
+  const neu = (l) => ({ ...l, url: ziel_wandle_url(l.url) || l.url });
+  return { ...stand, anzeigen: stand.anzeigen.map(a => ({ ...a, ziel: ziel_wandle_url(a.ziel) || a.ziel })),
+    gruppenLinks: stand.gruppenLinks.map(neu), kampagnenLinks: stand.kampagnenLinks.map(neu), kontoLinks: stand.kontoLinks.map(neu) };
+}
+
 // Plan von gads_stadt_anzeige anwenden: neue Zusatzlinks an Anzeigengruppen, gelöste Kampagnen-/Konto-Links, neue Anzeigentexte
 export function vorschau_wende_plan_an(stand, plan) {
   const neu = Object.fromEntries((plan || []).filter(o => o.assetOperation?.create?.sitelinkAsset)
@@ -92,11 +100,11 @@ export function vorschau_pruefe(karten) {
     const fremd = (s) => ORTE.filter(o => o !== k.stadt && vorschau_enthaelt(s, o));
     for (const l of k.links) {
       if (k.stadt && fremd(`${l.text} ${l.beschreibung} ${l.url}`).length) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) gehört zu ${fremd(`${l.text} ${l.beschreibung} ${l.url}`).join(', ')}`);
-      if (vorschau_ist_wix(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt auf die alte Wix-Seite ${l.url}`);
-      if (!vorschau_ist_wix(l.url) && !vorschau_ist_eigene_seite(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt nicht auf a.l8street.com (${l.url}) – Google lehnt das als „Abweichendes Ziel“ ab`);
+      if (vorschau_ist_alte_adresse(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt auf die alte Adresse ${l.url}`);
+      if (!vorschau_ist_alte_adresse(l.url) && !vorschau_ist_eigene_seite(l.url)) fehler.push(`${wo}: Zusatzlink „${l.text}“ (${l.herkunft}) führt nicht auf www.l8street.com (${l.url}) – Google lehnt das als „Abweichendes Ziel“ ab`);
       if (l.text.length > GRENZEN.link) fehler.push(`${wo}: Zusatzlink „${l.text}“ länger als ${GRENZEN.link} Zeichen`);
     }
-    if (vorschau_ist_wix(k.ziel)) fehler.push(`${wo}: Anzeige führt auf die alte Wix-Seite ${k.ziel}`);
+    if (vorschau_ist_alte_adresse(k.ziel)) fehler.push(`${wo}: Anzeige führt auf die alte Adresse ${k.ziel}`);
     if (k.stadt && fremd(k.ziel).length) fehler.push(`${wo}: Anzeige führt auf ${k.ziel} (andere Stadt)`);
     k.titel.filter(t => t.text.length > GRENZEN.titel).forEach(t => fehler.push(`${wo}: Titel „${t.text}“ länger als ${GRENZEN.titel} Zeichen`));
     k.texte.filter(t => t.length > GRENZEN.text).forEach(t => fehler.push(`${wo}: Text länger als ${GRENZEN.text} Zeichen`));
@@ -116,9 +124,10 @@ export function vorschau_enthaelt(text, ort) {
 
 // Zusatzlinks müssen auf die eigene Website führen (Google-Ablehnung „Abweichendes Ziel“ für wa.me-Links, 08.12.)
 export function vorschau_ist_eigene_seite(url) {
-  return /^https:\/\/a\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
+  return /^https:\/\/www\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
 }
 
-export function vorschau_ist_wix(url) {
-  return /^https?:\/\/(www\.)?l8street\.com(\/|$|#)/i.test(String(url || '').trim());
+// Alte Adresse der Website bis 25.12. (leitet nur noch weiter)
+export function vorschau_ist_alte_adresse(url) {
+  return /^https?:\/\/a\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
 }

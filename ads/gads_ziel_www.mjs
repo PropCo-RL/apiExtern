@@ -20,10 +20,11 @@ export const EBENEN = [
     wo: `AND campaign.status != 'REMOVED' AND ad_group.status != 'REMOVED'` },
   { tabelle: 'customer_asset', link: 'customerAsset', eltern: null, op: 'customerAssetOperation', wo: '' }
 ];
-const ELTERN_FELD = { campaign: 'campaign.resource_name, ', adGroup: 'ad_group.resource_name, ' };
+// Google verlangt jedes Feld aus WHERE auch in SELECT (Prüflauf 25.12.: EXPECTED_REFERENCED_FIELD_IN_SELECT_CLAUSE)
+const ELTERN_FELD = { campaign: 'campaign.resource_name, campaign.status, ', adGroup: 'ad_group.resource_name, ad_group.status, campaign.status, ' };
 const ASSET_FELDER = `asset.resource_name, asset.final_urls, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2,
   asset.price_asset.type, asset.price_asset.price_qualifier, asset.price_asset.language_code, asset.price_asset.price_offerings`;
-const ABFRAGE_ANZEIGEN = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls FROM ad_group_ad
+const ABFRAGE_ANZEIGEN = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls, ad_group_ad.status, ad_group.status, campaign.status FROM ad_group_ad
   WHERE ad_group_ad.status != 'REMOVED' AND ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`;
 
 // ---------- Orchestrator ----------
@@ -42,7 +43,7 @@ export async function ziel_starte_lauf() {
 }
 
 function ziel_abfrage(ebene) {
-  return `SELECT ${ELTERN_FELD[ebene.eltern] || ''}${ebene.tabelle}.resource_name, ${ebene.tabelle}.field_type, ${ASSET_FELDER}
+  return `SELECT ${ELTERN_FELD[ebene.eltern] || ''}${ebene.tabelle}.resource_name, ${ebene.tabelle}.field_type, ${ebene.tabelle}.status, ${ASSET_FELDER}
   FROM ${ebene.tabelle} WHERE ${ebene.tabelle}.field_type IN ('SITELINK', 'PRICE') AND ${ebene.tabelle}.status = 'ENABLED' ${ebene.wo}`;
 }
 

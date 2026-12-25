@@ -17,13 +17,13 @@
 import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url, gads_baue_zielseite_operation } from './gads_api.mjs';
 
 export const STANDORTE = [
-  { stadt: 'Gera', url: 'https://a.l8street.com/gera/', breite: 50.8805, laenge: 12.0822, neueGruppe: true },
-  { stadt: 'Heidelberg', url: 'https://a.l8street.com/heidelberg/', breite: 49.3988, laenge: 8.6724, neueGruppe: true },
-  { stadt: 'Heilbronn', url: 'https://a.l8street.com/heilbronn/', breite: 49.1427, laenge: 9.2109, neueGruppe: true }, // Inhaber 06.12. (Leerstand)
-  { stadt: 'Karlsruhe', url: 'https://a.l8street.com/karlsruhe/', breite: 49.0069, laenge: 8.4037, neueGruppe: false },
-  { stadt: 'Pforzheim', url: 'https://a.l8street.com/pforzheim/', breite: 48.8922, laenge: 8.6946, neueGruppe: false },
+  { stadt: 'Gera', url: 'https://www.l8street.com/gera/', breite: 50.8805, laenge: 12.0822, neueGruppe: true },
+  { stadt: 'Heidelberg', url: 'https://www.l8street.com/heidelberg/', breite: 49.3988, laenge: 8.6724, neueGruppe: true },
+  { stadt: 'Heilbronn', url: 'https://www.l8street.com/heilbronn/', breite: 49.1427, laenge: 9.2109, neueGruppe: true }, // Inhaber 06.12. (Leerstand)
+  { stadt: 'Karlsruhe', url: 'https://www.l8street.com/karlsruhe/', breite: 49.0069, laenge: 8.4037, neueGruppe: false },
+  { stadt: 'Pforzheim', url: 'https://www.l8street.com/pforzheim/', breite: 48.8922, laenge: 8.6946, neueGruppe: false },
   // Inhaber 08.12.: Besigheim (Friedrichstraße 9) „lieber als Ludwigsburg und dort Werbung starten“; Stadtseite /ludwigsburg/ zeigt Besigheim
-  { stadt: 'Ludwigsburg', url: 'https://a.l8street.com/ludwigsburg/', breite: 48.8975, laenge: 9.1916, neueGruppe: true }
+  { stadt: 'Ludwigsburg', url: 'https://www.l8street.com/ludwigsburg/', breite: 48.8975, laenge: 9.1916, neueGruppe: true }
 ];
 const KONFIG = {
   vorlageAnzeige: '833052975533', vorlageStadt: 'Karlsruhe',
@@ -40,7 +40,7 @@ const KONFIG = {
   eigeneBudgets: { 'Nähe Heilbronn': '35000000', 'Search Heilbronn': '30000000', 'Search Heidelberg': '10000000', 'Search Gera': '10000000', 'Search Ludwigsburg': '10000000' },
   searchStaedte: ['Heilbronn', 'Heidelberg', 'Gera', 'Ludwigsburg'], searchBudgetMicros: '40000000', // „Search“ danach nur Pforzheim + Karlsruhe
   ohneHinweise: ['MwSt'], // Inhaber 13.12.: „Search <Stadt>“ wie „Search“ (Gebiet, Ausschlüsse, Gebot, Assets, Gruppe), ohne „Rechnung mit MwSt.“
-  zielseiten: { '792916672225': 'https://a.l8street.com/pforzheim/', '833052975533': 'https://a.l8street.com/karlsruhe/' },
+  zielseiten: { '792916672225': 'https://www.l8street.com/pforzheim/', '833052975533': 'https://www.l8street.com/karlsruhe/' },
   stadtBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'unterkunft monteure'],
   naeheBegriffe: ['monteurzimmer', 'monteurwohnung', 'monteurunterkunft', 'monteurzimmer in der nähe', 'monteurwohnung in der nähe', 'unterkunft für monteure']
 };

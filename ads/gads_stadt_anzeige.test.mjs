@@ -53,7 +53,7 @@ test('Alltagsfall Plan 07.12.: beide Heilbronn-Gruppen bekommen 4 Zusatzlinks, P
     assert.equal(links.filter(l => l.adGroup === g && l.fieldType === 'PRICE').length, 1);
   }
   const sitelinks = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
-  assert.ok(sitelinks.every(s => s.sitelinkAsset.linkText.length <= 25 && s.finalUrls[0].startsWith('https://a.l8street.com/')));
+  assert.ok(sitelinks.every(s => s.sitelinkAsset.linkText.length <= 25 && s.finalUrls[0].startsWith('https://www.l8street.com/')));
   assert.ok(!sitelinks.some(s => /Pforzheim|Karlsruhe|Mannheim|Q2/.test(s.sitelinkAsset.linkText)));
   const preis = plan.find(o => o.assetOperation?.create?.priceAsset).assetOperation.create.priceAsset;
   assert.equal(preis.priceOfferings.length, 3);
@@ -220,9 +220,9 @@ test('Jede Stadt: immer „Ab 14 €“, eigener Stadt-Titel, 3 Stadt-Links (ohn
     assert.ok(Object.values(k.ersetze).every(t => t.length <= 90) && k.stadtTitel.length <= 30);
     assert.deepEqual(k.sitelinks.slice(0, 3), stadt_links_fuer(stadt, pfad));
     assert.equal(k.sitelinks[0].text, stadt === 'Ludwigsburg' ? 'Wohnungen bei Ludwigsburg' : `Wohnungen in ${stadt}`);
-    assert.ok(k.sitelinks.every(l => l.url.startsWith('https://a.l8street.com/')), stadt); // Google 08.12.: Ziel nur eigene Website
+    assert.ok(k.sitelinks.every(l => l.url.startsWith('https://www.l8street.com/')), stadt); // Google 08.12.: Ziel nur eigene Website
     assert.deepEqual(Object.fromEntries(k.sitelinks.slice(3).map(l => [l.text, l.url])),
-      Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://a.l8street.com/a/${kuerzel}/`])));
+      Object.fromEntries(Object.entries(ADRESSEN_07_12[stadt]).map(([text, kuerzel]) => [text, `https://www.l8street.com/a/${kuerzel}/`])));
     assert.ok(k.sitelinks.every(l => l.text.length <= 25), stadt);
     assert.deepEqual(k.maps, { Pforzheim: ['3152288481461488190', '-401911574759704045'], Ludwigsburg: ['3195210641965441869'] }[stadt] || []); // nur vom Inhaber genannte Einträge
     assert.equal(k.preisMicros, '14000000');
@@ -243,14 +243,14 @@ test('Alltagsfall Plan 07.12.: 4 Städte bekommen Adress-Links nur zur eigenen S
     const neu = plan.filter(o => o.adGroupAssetOperation?.create?.adGroup === g.gruppeRes).map(o => ({ art: o.adGroupAssetOperation.create.fieldType, ...assets[o.adGroupAssetOperation.create.asset] }));
     const links = neu.filter(n => n.art === 'SITELINK');
     assert.deepEqual(links.map(l => l.sitelinkAsset.linkText), Object.keys(ADRESSEN_07_12[stadt]), g.gruppe);
-    assert.deepEqual(links.map(l => l.finalUrls[0]), Object.values(ADRESSEN_07_12[stadt]).map(k => `https://a.l8street.com/a/${k}/`), g.gruppe);
+    assert.deepEqual(links.map(l => l.finalUrls[0]), Object.values(ADRESSEN_07_12[stadt]).map(k => `https://www.l8street.com/a/${k}/`), g.gruppe);
     const andere = Object.keys(STADT_PFADE).filter(s => s !== stadt).concat(['Heilbronn', 'Mannheim', 'Kaiserslautern']);
     assert.ok(!links.some(l => andere.some(s => l.sitelinkAsset.linkText.includes(s))), g.gruppe);
     const preise = neu.filter(n => n.art === 'PRICE');
     assert.equal(preise.length, stadt === 'Pforzheim' ? 1 : 0, g.gruppe);
     preise.forEach(p => {
       assert.deepEqual(p.priceAsset.priceOfferings.map(a => [a.header, a.finalUrl, a.price.amountMicros, a.description]),
-        Object.entries(ADRESSEN_07_12.Pforzheim).map(([h, k]) => [h, `https://a.l8street.com/a/${k}/`, '14000000', 'Pro Person, ab 2 Personen']));
+        Object.entries(ADRESSEN_07_12.Pforzheim).map(([h, k]) => [h, `https://www.l8street.com/a/${k}/`, '14000000', 'Pro Person, ab 2 Personen']));
     });
   }
   assert.deepEqual(plan.filter(o => o.adOperation).map(o => o.adOperation.update.resourceName.split('/').pop()).sort(), ['792916672225', '833052975533', '833849338314', '833849339451']);
@@ -343,13 +343,13 @@ test('Alltagsfall 08.12.: abgelehnte WhatsApp-Zusatzlinks werden von den Gruppen
   assert.deepEqual(stadt_baue_abgelehnte_links(andere), []);
   // Vorschau 08.12.: derselbe Link hängt mit anderer Asset-ID noch an 6 Gruppen (z. B. „Karlsruhe“ 199423026181) -> über das Ziel wa.me erkannt
   const ka = { gruppe: `${K}/adGroups/199423026181`, art: 'SITELINK', text: 'Anfrage per WhatsApp', id: '446756163999', url: 'https://wa.me/4917684801295', resourceName: `${K}/adGroupAssets/199423026181~446756163999~SITELINK` };
-  const eigene = { ...ka, text: 'Angebot anfordern', id: '446756164000', url: 'https://a.l8street.com/karlsruhe/#angebot', resourceName: `${K}/adGroupAssets/199423026181~446756164000~SITELINK` };
-  assert.deepEqual(stadt_baue_abgelehnte_links([ka, eigene, { ...ka, art: 'PRICE' }, { ...eigene, url: 'https://a.l8street.com/?von=https://wa.me/1' }]), [{ adGroupAssetOperation: { remove: ka.resourceName } }]);
+  const eigene = { ...ka, text: 'Angebot anfordern', id: '446756164000', url: 'https://www.l8street.com/karlsruhe/#angebot', resourceName: `${K}/adGroupAssets/199423026181~446756164000~SITELINK` };
+  assert.deepEqual(stadt_baue_abgelehnte_links([ka, eigene, { ...ka, art: 'PRICE' }, { ...eigene, url: 'https://www.l8street.com/?von=https://wa.me/1' }]), [{ adGroupAssetOperation: { remove: ka.resourceName } }]);
   assert.deepEqual(stadt_baue_abgelehnte_links(undefined), []);
   const plan = stadt_baue_plan({ ...STAND, anzeigen: GRUPPEN_07_12, links: WA_08_12, preisAssets: [] });
   assert.deepEqual(plan.filter(o => o.adGroupAssetOperation?.remove).map(o => o.adGroupAssetOperation.remove), WA_08_12.map(l => l.resourceName));
   const neu = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
-  assert.ok(neu.length > 0 && neu.every(a => a.finalUrls[0].startsWith('https://a.l8street.com/') && !/whatsapp/i.test(a.sitelinkAsset.linkText)));
+  assert.ok(neu.length > 0 && neu.every(a => a.finalUrls[0].startsWith('https://www.l8street.com/') && !/whatsapp/i.test(a.sitelinkAsset.linkText)));
   assert.equal(stadt_baue_plan({ ...STAND, anzeigen: [], links: [], preisAssets: [] }).filter(o => o.adGroupAssetOperation?.remove).length, 0); // zweiter Lauf: schon gelöst
 });
 
@@ -394,9 +394,9 @@ test('Alltagsfall Ludwigsburg 08.12.: neue Anzeige bekommt Preis an 1, Stadt an 
     assert.ok(!rsa.descriptions.some(t => / in Ludwigsburg/.test(t.text)) && rsa.descriptions.every(t => t.text.length <= 90)); // keine Wohnung liegt in Ludwigsburg selbst
   }
   const links = plan.filter(o => o.assetOperation?.create?.sitelinkAsset).map(o => o.assetOperation.create);
-  assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen bei Ludwigsburg -> https://a.l8street.com/ludwigsburg/', // „bei“: keine Wohnung liegt in Ludwigsburg selbst
-    'Angebot anfordern -> https://a.l8street.com/ludwigsburg/#angebot', 'Alle Standorte -> https://a.l8street.com/', 'Friedrichstr. 9 Besigheim -> https://a.l8street.com/a/besigheim0/',
-    'Stephanstr. 3, Vaihingen -> https://a.l8street.com/a/s3/']);
+  assert.deepEqual([...new Set(links.map(a => `${a.sitelinkAsset.linkText} -> ${a.finalUrls[0]}`))], ['Wohnungen bei Ludwigsburg -> https://www.l8street.com/ludwigsburg/', // „bei“: keine Wohnung liegt in Ludwigsburg selbst
+    'Angebot anfordern -> https://www.l8street.com/ludwigsburg/#angebot', 'Alle Standorte -> https://www.l8street.com/', 'Friedrichstr. 9 Besigheim -> https://www.l8street.com/a/besigheim0/',
+    'Stephanstr. 3, Vaihingen -> https://www.l8street.com/a/s3/']);
   assert.equal(plan.filter(o => o.assetOperation?.create?.priceAsset).length, 0); // nur 2 Adressen -> kein Preis-Block
   const set = plan.filter(o => o.assetSetOperation).map(o => o.assetSetOperation.create);
   assert.deepEqual(set.map(c => [c.name, c.businessProfileLocationGroup.dynamicBusinessProfileLocationGroupFilter.listingIdFilters]), [['L8 Ludwigsburg Standorte', ['3195210641965441869']]]);

@@ -17,7 +17,7 @@ import { richtlinien_lies_befund } from '../ads/gads_richtlinien.mjs';
 const MODEL = 'claude-sonnet-5-5';
 const AUSGABE = path.resolve(process.env.AUSGABE || 'ads-vorschau');
 const OUT_FILE = process.env.OUT_FILE || 'ads-vorschau.md';
-const SYSTEM_PROMPT = `Du prüfst Vorschaubilder von Google-Suchanzeigen für Monteurwohnungen (L8 Street, a.l8street.com).
+const SYSTEM_PROMPT = `Du prüfst Vorschaubilder von Google-Suchanzeigen für Monteurwohnungen (L8 Street, www.l8street.com).
 Je Bild: eine Anzeigengruppe mit Kampagne, Titel, Text und Zusatzlinks, so wie sie in der Google-Suche erscheint.
 Prüfe aus Sicht eines Handwerkers, der nach „monteurzimmer <Stadt>“ sucht: passen Titel, Text und Zusatzlinks zur Stadt der Gruppe?
 Funde: Links oder Texte zu anderen Städten, unsinnige oder doppelte Zusatzlinks, abgeschnittene Texte, falsche Preise, Werbung ohne Bezug.
@@ -29,8 +29,9 @@ URTEIL: OK         (sonst, auch bei kleinen Schönheitsfehlern)`;
 async function ads_vorschau_starte() {
   let karten, richtlinien;
   try {
-    karten = await vorschau_lies_karten();
-    richtlinien = await richtlinien_lies_befund((process.env.GEAENDERTE_DATEIEN || '').split('\n').map(d => d.trim()).filter(Boolean));
+    const dateien = (process.env.GEAENDERTE_DATEIEN || '').split('\n').map(d => d.trim()).filter(Boolean);
+    karten = await vorschau_lies_karten(dateien);
+    richtlinien = await richtlinien_lies_befund(dateien);
   } catch (f) {
     return ads_vorschau_ende(`::error::Google Ads nicht lesbar: ${f.message}`, 2);
   }

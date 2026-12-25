@@ -11,7 +11,7 @@
 // =================================================================
 import { GADS, gads_hole_token, gads_frage_ab, gads_rufe_auf, gads_url } from './gads_api.mjs';
 
-const HB = 'https://a.l8street.com';
+const HB = 'https://www.l8street.com';
 export const STAEDTE = {
   Heilbronn: {
     preisTitel: 'Ab 14 € pro Person/Nacht', stadtTitel: 'Monteurzimmer Heilbronn', // Preis: Inhaber 07.12. („a“)

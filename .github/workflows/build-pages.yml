@@ -50,3 +50,17 @@ jobs:
       - name: Auf GitHub Pages veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Umzug auf www.l8street.com (Inhaber 25.12.): dieselben Seiten zusätzlich nach Firebase Hosting.
+      # Läuft nur, wenn der Inhaber die Repo-Variable FIREBASE_PROJEKT gesetzt hat; ein Fehler hier hält GitHub Pages (a.l8street.com) nie auf.
+      # Rückweg: Variable FIREBASE_PROJEKT löschen.
+      - name: Zusätzlich nach Firebase Hosting veröffentlichen (nur wenn eingerichtet)
+        if: ${{ vars.FIREBASE_PROJEKT != '' }}
+        continue-on-error: true
+        env:
+          FIREBASE_PROJEKT: ${{ vars.FIREBASE_PROJEKT }}
+          FIREBASE_SCHLUESSEL: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.GCP_SA_KEY }}
+        run: |
+          printf '%s' "$FIREBASE_SCHLUESSEL" > "$RUNNER_TEMP/firebase-schluessel.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-schluessel.json" npx --yes firebase-tools@13 deploy --only hosting --project "$FIREBASE_PROJEKT" --non-interactive
+          rm -f "$RUNNER_TEMP/firebase-schluessel.json"

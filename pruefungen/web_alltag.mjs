@@ -123,6 +123,7 @@ async function web_alltag_starte() {
   web_alltag_pruefe_preise(fs.readFileSync(path.join(ziel, 'pforzheim', 'index.html'), 'utf8'));
   web_alltag_pruefe_seo(ziel);
   web_alltag_pruefe_umzug(ziel);
+  web_alltag_pruefe_umzug_rest(ziel);
   web_alltag_pruefe_kacheln(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_grosse_orte(fs.readFileSync(path.join(ziel, 'index.html'), 'utf8'));
   web_alltag_pruefe_ads_tag(fs.readFileSync(path.join(ziel, 'a', 'kf6', 'index.html'), 'utf8'));
@@ -259,6 +260,37 @@ export function web_alltag_pruefe_umzug(ziel, liste = fehler) {
   ['Matratzen (mattress): €292,50', 'Einbauküche (kitchen): €4500', 'Haustür €2.900', 'pro Apartment (bed bugs per apartment): €4.500', '75 €/Besuch', 'Nachtrennen Abfall: €24/ Tonne']
     .filter(s => !text.includes(s)).forEach(s => liste.push(`Pauschalen: „${s}“ fehlt (Stand Wix 23.12.).`));
   if (!lies('agb').includes('<a href="/pauschalen/">Pauschalen</a>')) liste.push('AGB: Link auf die Pauschalen fehlt (auf Wix vorhanden).');
+}
+
+// -----------------------------------------------------------------
+// 6c. ALLTAGSFALL UMZUG VON WIX, TEIL 2 (Inhaber 25.12.): Wix leitet 30 ältere Wohnungslinks selbst weiter (Liste aus dem Wix-Konto, 25.12.),
+//     z. B. /a/cs112f3 -> /a/cs3 und über zwei Stufen /a/pforzheim-gs9-f2 -> /a/gsf2 -> /a/gs2. Diese Links stehen in alten Angeboten und Mails.
+//     Die Seiten /faq, /datenloeschen (Anleitung für WhatsApp-Kontakte) und /inventar gab es nur auf Wix: gleicher Text, gleiche Adresse.
+//     Links mit Großbuchstaben (L8Street.com/a/BEL1 aus den Angebotstexten) gehen auf Wix, auf der neuen Website nur über die Fehlerseite.
+// -----------------------------------------------------------------
+export function web_alltag_pruefe_umzug_rest(ziel, liste = fehler) {
+  const lies = (d) => (fs.existsSync(path.join(ziel, d, 'index.html')) ? fs.readFileSync(path.join(ziel, d, 'index.html'), 'utf8') : '');
+  const text = (d) => lies(d).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const { umzugWege } = createRequire(import.meta.url)('../umzug_wix.js');
+  const wege = Object.fromEntries(umzugWege(['a/gs2', 'a/cs3', 'a/ka55f2', 'a/ka55f0'], {}).map(([alt, neu]) => [alt, neu]));
+  const soll = { 'a/cs112f3': 'a/cs3', 'a/gsf2': 'a/gs2', 'a/pforzheim-gs9-f2': 'a/gs2', 'a/reutlingen-ka55-f2-right': 'a/ka55f2', 'a/belrem1': '', 'help-center': 'hilfe' };
+  Object.entries(soll).filter(([alt, neu]) => wege[alt] !== neu).forEach(([alt, neu]) => liste.push(`Alter Wix-Link /${alt} muss auf „/${neu}“ führen, ist „${wege[alt]}“.`));
+  if ('a/ka55f2' in wege) liste.push('Alter Wix-Link /a/ka55f2: Die Wohnung hat heute eine eigene Seite und darf nicht weitergeleitet werden.');
+  if (!lies('a/cs112f3').includes('http-equiv="refresh" content="0; url=/a/cs3/"')) liste.push('Alter Wix-Link /a/cs112f3 leitet nicht auf /a/cs3/ weiter.');
+  if (!lies('help-center').includes('url=/hilfe/"')) liste.push('Alte Wix-Adresse /help-center leitet nicht auf /hilfe/ weiter.');
+  const seiten = { faq: ['Alle öffentlichen Parkplätze sind ab 19 Uhr kostenfrei', 'Anreise ab 16 Uhr bis 21 Uhr, Abreise bis 10 Uhr', 'zwischen 40 und 80 Euro'],
+    datenloeschen: ['WhatsApp-Nachricht mit dem Text „DATEN LÖSCHEN“', 'datenschutz@L8Street.com', 'Instruction for Data Deletion'],
+    inventar: ['Betten mit Lattenrost (beds w. frame): 2 Stück pro Schlafzimmer', 'Besteck (silverware): ca. 60 Stück', 'Router mit SIM + Kabel: 1 Stück'] };
+  Object.entries(seiten).forEach(([ordner, saetze]) => {
+    saetze.filter(s => !text(ordner).includes(s)).forEach(s => liste.push(`Seite /${ordner}/: „${s}“ fehlt (Stand Wix 25.12.).`));
+    if (lies(ordner) && !lies(ordner).includes('name="robots" content="noindex"')) liste.push(`Seite /${ordner}/: war auf Wix nicht für Google freigegeben (noindex) und soll es bleiben.`);
+  });
+  const fehlerseite = fs.existsSync(path.join(ziel, '404.html')) ? fs.readFileSync(path.join(ziel, '404.html'), 'utf8') : '';
+  const skript = (fehlerseite.match(/<script>([^<]*toLowerCase[^<]*)<\/script>/) || [])[1] || '';
+  const lande = (pathname) => { let u = ''; if (skript) vm.runInNewContext(skript, { location: { pathname, search: '?gclid=Cj0KCQiAx', hash: '', replace: (z) => { u = z; } } }); return u; };
+  if (lande('/a/BEL1') !== '/a/bel1?gclid=Cj0KCQiAx') liste.push(`Fehlerseite: Link mit Großbuchstaben /a/BEL1 landet nicht auf /a/bel1 (gelandet: „${lande('/a/BEL1')}“).`);
+  if (lande('/a/gibtesnicht') !== '') liste.push('Fehlerseite: klein geschriebene Adresse darf nicht noch einmal weiterleiten (Endlosschleife).');
+  if (!/href="\/"/.test(fehlerseite)) liste.push('Fehlerseite: Link zur Startseite fehlt.');
 }
 
 // -----------------------------------------------------------------

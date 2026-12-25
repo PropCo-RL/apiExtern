@@ -13,6 +13,7 @@ const { kiFreieZeitraeume, kiFreiText, kiFreiAbText, kiAnfragePfad, kiSchreibeLl
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
 const { umzugWege } = require('./umzug_wix');
+const { UMZUG_SEITEN_WIX, umzugFehlerseiteHtml } = require('./umzug_seiten');
 const { kartenFaktenHtml } = require('./wohnung_ansicht');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
@@ -479,7 +480,7 @@ async function buildSite() {
   fs.writeFileSync(path.join(process.cwd(), 'index.html'), homepageContent);
 
   // 4. RECHTLICHE SEITEN (Favicon-Stelle 4)
-  const generateLegalPage = (folderName, titleStr, bodyHtml) => {
+  const generateLegalPage = (folderName, titleStr, bodyHtml, kopfZusatz = '') => {
     const legalDir = path.join(process.cwd(), folderName);
     if (!fs.existsSync(legalDir)) fs.mkdirSync(legalDir, { recursive: true });
 
@@ -490,6 +491,7 @@ async function buildSite() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${titleStr} | L8 Street</title>
   <link rel="canonical" href="https://a.l8street.com/${folderName}/">
+  ${kopfZusatz}
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>
@@ -518,6 +520,9 @@ async function buildSite() {
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
   if (PAUSCHALEN_BODY) generateLegalPage('pauschalen', 'Pauschalen', PAUSCHALEN_BODY); // Preisliste zu den AGB, Punkt Haftung (bisher Wix)
+  // Seiten, die es nur auf Wix gab (Umzug, Inhaber 25.12.): gleicher Text, gleiche Adresse, weiter ohne Google-Freigabe
+  UMZUG_SEITEN_WIX.forEach(seite => generateLegalPage(seite.ordner, seite.titel, seite.html, '<meta name="robots" content="noindex">'));
+  fs.writeFileSync(path.join(process.cwd(), '404.html'), umzugFehlerseiteHtml({ FAVICON_HTML, SHARED_CSS, HEADER_HTML, FOOTER_HTML }));
   // Foto für den Kopf der Infoseiten: wie Startseite (KF6), sonst erstes echtes Wohnungsfoto
   const ersatzFoto = apartments.map(a => parseImages(a.images)[0] || '').find(u => u && !u.includes('placeholder')) || '';
   const infoFoto = startseiteFotoUrl(apartments) || (ersatzFoto.includes('googleusercontent.com') && !ersatzFoto.includes('=w') ? `${ersatzFoto}=w1600` : ersatzFoto);

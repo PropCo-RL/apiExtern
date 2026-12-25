@@ -96,6 +96,7 @@ test('Hilfen: Stadt aus Gruppennamen, alte Adresse a.l8street.com erkennen, Göp
   assert.equal(vorschau_stadt('Search'), '');
   assert.ok(vorschau_ist_alte_adresse('https://a.l8street.com/a/kf6/') && vorschau_ist_alte_adresse('http://a.l8street.com') && vorschau_ist_alte_adresse('https://a.l8street.com#x'));
   assert.ok(!vorschau_ist_alte_adresse('https://www.l8street.com/') && !vorschau_ist_alte_adresse('https://wa.me/4917684801295') && !vorschau_ist_alte_adresse(''));
+  assert.ok(vorschau_ist_eigene_seite('https://www.l8street.com?gclid=abc') && vorschau_ist_alte_adresse('https://a.l8street.com?gclid=abc')); // Copilot-Review PR 107
   assert.ok(vorschau_ist_eigene_seite('https://www.l8street.com/pforzheim/#angebot') && !vorschau_ist_eigene_seite('https://a.l8street.com/') && !vorschau_ist_eigene_seite('https://www.l8street.com.example.org/'));
   const karte = { kampagne: 'Search', gruppe: 'Heilbronn', stadt: 'Heilbronn', ziel: 'https://www.l8street.com/heilbronn/', titel: [{ text: 'Monteurzimmer Heilbronn' }], texte: [],
     links: [{ text: 'Weitere Wohnungen', url: 'https://www.l8street.com/goeppingen/', beschreibung: '' }], herkunft: 'Anzeigengruppe' };

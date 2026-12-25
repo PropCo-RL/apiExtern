@@ -133,10 +133,10 @@ export function vorschau_enthaelt(text, ort) {
 
 // Zusatzlinks müssen auf die eigene Website führen (Google-Ablehnung „Abweichendes Ziel“ für wa.me-Links, 08.12.)
 export function vorschau_ist_eigene_seite(url) {
-  return /^https:\/\/www\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
+  return /^https:\/\/www\.l8street\.com(\/|$|#|\?)/i.test(String(url || '').trim());
 }
 
 // Alte Adresse der Website bis 25.12. (leitet nur noch weiter)
 export function vorschau_ist_alte_adresse(url) {
-  return /^https?:\/\/a\.l8street\.com(\/|$|#)/i.test(String(url || '').trim());
+  return /^https?:\/\/a\.l8street\.com(\/|$|#|\?)/i.test(String(url || '').trim());
 }

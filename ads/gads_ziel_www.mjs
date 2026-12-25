@@ -22,9 +22,9 @@ export const EBENEN = [
 ];
 // Google verlangt jedes Feld aus WHERE auch in SELECT (Prüflauf 25.12.: EXPECTED_REFERENCED_FIELD_IN_SELECT_CLAUSE)
 const ELTERN_FELD = { campaign: 'campaign.resource_name, campaign.status, ', adGroup: 'ad_group.resource_name, ad_group.status, campaign.status, ' };
-const ASSET_FELDER = `asset.resource_name, asset.final_urls, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2,
+const ASSET_FELDER = `asset.resource_name, asset.final_urls, asset.final_mobile_urls, asset.sitelink_asset.link_text, asset.sitelink_asset.description1, asset.sitelink_asset.description2,
   asset.price_asset.type, asset.price_asset.price_qualifier, asset.price_asset.language_code, asset.price_asset.price_offerings`;
-const ABFRAGE_ANZEIGEN = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls, ad_group_ad.status, ad_group.status, campaign.status FROM ad_group_ad
+const ABFRAGE_ANZEIGEN = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.final_urls, ad_group_ad.ad.final_mobile_urls, ad_group_ad.status, ad_group.status, campaign.status FROM ad_group_ad
   WHERE ad_group_ad.status != 'REMOVED' AND ad_group.status != 'REMOVED' AND campaign.status != 'REMOVED'`;
 
 // ---------- Orchestrator ----------
@@ -50,7 +50,7 @@ function ziel_abfrage(ebene) {
 // ---------- Reine Logik (getestet) ----------
 export function ziel_lies_zeile(ebene, r) {
   return { ebene, eltern: ebene.eltern ? r[ebene.eltern]?.resourceName : null, link: r[ebene.link]?.resourceName, art: r[ebene.link]?.fieldType, asset: r.asset?.resourceName,
-    urls: r.asset?.finalUrls || [], sitelinkAsset: r.asset?.sitelinkAsset, priceAsset: r.asset?.priceAsset };
+    urls: r.asset?.finalUrls || [], mobileUrls: r.asset?.finalMobileUrls || [], sitelinkAsset: r.asset?.sitelinkAsset, priceAsset: r.asset?.priceAsset };
 }
 
 // a.l8street.com/<alles> -> www.l8street.com/<alles>; alles andere: null (nichts zu tun)
@@ -61,20 +61,28 @@ export function ziel_wandle_url(url) {
   return KONFIG.ZIEL + (rest.startsWith('/') ? rest : `/${rest}`);
 }
 
+const ziel_ist_alt = (urls) => (urls || []).some(u => ziel_wandle_url(u));
+const ziel_wandle_liste = (urls) => (urls || []).map(u => ziel_wandle_url(u) || u);
+
+// Mobile Adressen ziehen mit um: Google nimmt sie für Handy-Klicks, wenn eine gesetzt ist (Copilot-Review PR 107)
 export function ziel_baue_anzeigen_operationen(anzeigen) {
-  return (anzeigen || []).filter(a => a?.id && (a.finalUrls || []).some(u => ziel_wandle_url(u))).map(a => ({ adOperation: {
-    update: { resourceName: `customers/${GADS.KUNDE}/ads/${a.id}`, finalUrls: a.finalUrls.map(u => ziel_wandle_url(u) || u) }, updateMask: 'final_urls' } }));
+  return (anzeigen || []).filter(a => a?.id && (ziel_ist_alt(a.finalUrls) || ziel_ist_alt(a.finalMobileUrls))).map(a => {
+    const mobil = (a.finalMobileUrls || []).length > 0;
+    return { adOperation: { update: { resourceName: `customers/${GADS.KUNDE}/ads/${a.id}`, finalUrls: ziel_wandle_liste(a.finalUrls),
+      ...(mobil ? { finalMobileUrls: ziel_wandle_liste(a.finalMobileUrls) } : {}) }, updateMask: mobil ? 'final_urls,final_mobile_urls' : 'final_urls' } };
+  });
 }
 
 // Inhalt des neuen Assets; null, wenn nichts auf a.l8street.com zeigt
 function ziel_neues_asset(z) {
-  if (z.art === 'SITELINK' && z.sitelinkAsset && z.urls.some(u => ziel_wandle_url(u))) {
+  if (z.art === 'SITELINK' && z.sitelinkAsset && (ziel_ist_alt(z.urls) || ziel_ist_alt(z.mobileUrls))) {
     const sitelinkAsset = Object.fromEntries(['linkText', 'description1', 'description2'].filter(f => z.sitelinkAsset[f]).map(f => [f, z.sitelinkAsset[f]]));
-    return { finalUrls: z.urls.map(u => ziel_wandle_url(u) || u), sitelinkAsset };
+    return { finalUrls: ziel_wandle_liste(z.urls), ...((z.mobileUrls || []).length ? { finalMobileUrls: ziel_wandle_liste(z.mobileUrls) } : {}), sitelinkAsset };
   }
   const angebote = z.priceAsset?.priceOfferings || [];
-  if (z.art !== 'PRICE' || !angebote.some(o => ziel_wandle_url(o.finalUrl))) return null;
-  return { priceAsset: { ...z.priceAsset, priceOfferings: angebote.map(o => ({ ...o, finalUrl: ziel_wandle_url(o.finalUrl) || o.finalUrl })) } };
+  if (z.art !== 'PRICE' || !angebote.some(o => ziel_wandle_url(o.finalUrl) || ziel_wandle_url(o.finalMobileUrl))) return null;
+  return { priceAsset: { ...z.priceAsset, priceOfferings: angebote.map(o => ({ ...o, finalUrl: ziel_wandle_url(o.finalUrl) || o.finalUrl,
+    ...(o.finalMobileUrl ? { finalMobileUrl: ziel_wandle_url(o.finalMobileUrl) || o.finalMobileUrl } : {}) })) } };
 }
 
 // Dasselbe alte Asset an mehreren Stellen (z. B. „Search“ und „Search Heilbronn“) -> EIN neues Asset für alle,

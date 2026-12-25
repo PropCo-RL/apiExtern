@@ -97,3 +97,17 @@ test('Dasselbe Asset an zwei Kampagnen: ein neues Asset, an beide gehängt, beid
   assert.equal(ops.filter(o => o.campaignAssetOperation?.remove).length, 2);
   assert.equal(ops.find(o => o.adGroupAssetOperation?.create).adGroupAssetOperation.create.asset, neu[1]);
 });
+
+// Copilot-Review PR 107: Google nimmt für Handy-Klicks die eigene mobile Adresse, wenn eine gesetzt ist – die muss mit umziehen
+test('Mobile Adressen ziehen mit um: Preis-Angebot, Zusatzlink und Anzeige; nur mobil alt -> trotzdem umstellen', () => {
+  const preis = { ...PREIS_PF, priceAsset: { ...PREIS_PF.priceAsset, priceOfferings: PREIS_PF.priceAsset.priceOfferings.map(o =>
+    ({ ...o, finalUrl: o.finalUrl.replace('https://a.', 'https://www.'), finalMobileUrl: 'https://a.l8street.com/a/bel1/' })) } };
+  const neu = ziel_baue_asset_operationen([preis])[0].assetOperation.create;
+  assert.ok(neu.priceAsset.priceOfferings.every(o => o.finalMobileUrl === 'https://www.l8street.com/a/bel1/' && o.finalUrl.startsWith('https://www.l8street.com/')));
+  const link = ziel_baue_asset_operationen([{ ...LINKS_25_12[0], mobileUrls: ['https://a.l8street.com/pforzheim/#angebot'] }])[0].assetOperation.create;
+  assert.deepEqual(link.finalMobileUrls, ['https://www.l8street.com/pforzheim/#angebot']);
+  assert.equal(ziel_baue_asset_operationen([LINKS_25_12[0]])[0].assetOperation.create.finalMobileUrls, undefined);
+  const [op] = ziel_baue_anzeigen_operationen([{ id: '792916672225', finalUrls: ['https://www.l8street.com/pforzheim/'], finalMobileUrls: ['https://a.l8street.com/pforzheim/'] }]);
+  assert.deepEqual(op.adOperation.update.finalMobileUrls, ['https://www.l8street.com/pforzheim/']);
+  assert.equal(op.adOperation.updateMask, 'final_urls,final_mobile_urls');
+});

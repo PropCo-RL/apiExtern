@@ -13,6 +13,7 @@ const { kiFreieZeitraeume, kiFreiText, kiFreiAbText, kiAnfragePfad, kiSchreibeLl
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
 const { umzugWege } = require('./umzug_wix');
+const { UMZUG_SEITEN_WIX, umzugFehlerseiteHtml, umzugOhneGoogle } = require('./umzug_seiten');
 const { HAUPTADRESSE, ADRESSE_BESTAETIGUNG_HTML } = require('./adresse');
 const { kartenFaktenHtml } = require('./wohnung_ansicht');
 
@@ -520,6 +521,9 @@ async function buildSite() {
   generateLegalPage('agb', 'AGB - Allgemeine Geschäftsbedingungen', AGB_BODY);
   generateLegalPage('datenschutz', 'Datenschutzerklärung', DATENSCHUTZ_BODY);
   if (PAUSCHALEN_BODY) generateLegalPage('pauschalen', 'Pauschalen', PAUSCHALEN_BODY); // Preisliste zu den AGB, Punkt Haftung (bisher Wix)
+  // Seiten, die es nur auf Wix gab (Umzug, Inhaber 25.12.): gleicher Text, gleiche Adresse, weiter ohne Google-Freigabe
+  UMZUG_SEITEN_WIX.forEach(seite => { generateLegalPage(seite.ordner, seite.titel, seite.html); umzugOhneGoogle(path.join(process.cwd(), seite.ordner, 'index.html')); });
+  fs.writeFileSync(path.join(process.cwd(), '404.html'), umzugFehlerseiteHtml({ FAVICON_HTML, SHARED_CSS, HEADER_HTML, FOOTER_HTML }));
   // Foto für den Kopf der Infoseiten: wie Startseite (KF6), sonst erstes echtes Wohnungsfoto
   const ersatzFoto = apartments.map(a => parseImages(a.images)[0] || '').find(u => u && !u.includes('placeholder')) || '';
   const infoFoto = startseiteFotoUrl(apartments) || (ersatzFoto.includes('googleusercontent.com') && !ersatzFoto.includes('=w') ? `${ersatzFoto}=w1600` : ersatzFoto);

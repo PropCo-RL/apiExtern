@@ -904,7 +904,7 @@ export function web_alltag_pruefe_fotos(ziel, liste = fehler) {
   if (fotoDateiname(FOTOS[0]) !== '' || fotoDateiname('https://static.wixstatic.com.example.org/media/a.jpg') !== '') liste.push('Fotos: fremde Adresse gilt als Wix-Foto.');
   if (fotoDateiname('https://static.wixstatic.com/media/../../x.jpg') !== '') liste.push('Fotos: Adresse mit „..“ ergibt einen Dateinamen.');
   if (fotoEigen(FOTOS_WIX[1], da) !== FOTOS_WIX[1] || fotoEigen(FOTOS[0], da) !== FOTOS[0]) liste.push('Fotos: ohne Kopie muss die Adresse unverändert bleiben.');
-  if (!/^https:\/\/static\.wixstatic\.com\/media\/b4d81a_c2b3[^/]+~mv2\.jpeg\/v1\/fit\/w_1000,h_1000,q_75[^/]*\/[^/]+\.jpg$/.test(fotoQuelle(FOTOS_WIX[0]))) liste.push('Fotos: Adresse der verkleinerten Fassung stimmt nicht.');
+  if (!/^https:\/\/static\.wixstatic\.com\/media\/b4d81a_c2b3[^/]+~mv2\.jpeg\/v1\/fit\/w_1000,h_1000,q_75\/[^/]+\.jpg$/.test(fotoQuelle(FOTOS_WIX[0]))) liste.push('Fotos: Adresse der verkleinerten Fassung stimmt nicht.');
   // Kopieren: nur Wix-Fotos ohne Kopie, jedes einmal; gespeichert wird nur ein echtes JPEG (keine Fehlerseite von Wix)
   const offen = fotosFehlende([{ images: [...FOTOS_WIX, FOTOS[0]] }, { images: JSON.stringify([FOTOS_WIX[1]]) }, { images: '' }], da);
   if (offen.length !== 1 || offen[0].url !== FOTOS_WIX[1] || offen[0].name !== 'b4d81a_e0d3d99ceba44c659da3f07a65217050~mv2.jpg') liste.push(`Fotos: fehlende Kopien falsch ermittelt: ${JSON.stringify(offen)}`);

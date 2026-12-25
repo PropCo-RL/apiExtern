@@ -39,7 +39,7 @@ function fotoQuelle(url) {
   const name = fotoDateiname(url);
   if (!name) return '';
   const basis = String(url).trim().split(/[?#]/)[0].replace(/(\.(?:jpe?g|png|webp))\/.*$/i, '$1');
-  return `${basis}/v1/fit/w_${FOTOS_BREITE},h_${FOTOS_BREITE},q_75,enc_auto/${name}`;
+  return `${basis}/v1/fit/w_${FOTOS_BREITE},h_${FOTOS_BREITE},q_75/${name}`; // ohne enc_auto: sonst liefert Wix je nach Bild PNG statt JPEG
 }
 
 // Für Suchmaschinen (JSON-LD) muss die Adresse vollständig sein

@@ -1,6 +1,6 @@
 name: Bing und IndexNow melden
 
-# Meldet a.l8street.com bei Bing (Webmaster-API) und alle Sitemap-Adressen per IndexNow (Bing, ChatGPT-Suche, Yandex …).
+# Meldet www.l8street.com bei Bing (Webmaster-API) und alle Sitemap-Adressen per IndexNow (Bing, ChatGPT-Suche, Yandex …).
 # Ändert nichts an Website, Anzeigen oder Daten. Bing-Schritt ist nicht blockierend: unbestätigte Seite = nur Hinweis.
 on:
   schedule:
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 env:
-  SEITE: https://a.l8street.com/
-  SITEMAP: https://a.l8street.com/sitemap.xml
+  SEITE: https://www.l8street.com/
+  SITEMAP: https://www.l8street.com/sitemap.xml
 
 jobs:
   melden:
@@ -45,7 +45,7 @@ jobs:
           if [ -z "$URLS" ] || [ "$URLS" = "[]" ]; then echo "::warning::Sitemap leer oder nicht erreichbar."; exit 0; fi
           echo "$(echo "$URLS" | jq length) Adressen"
           STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' \
-            -d "{\"host\":\"a.l8street.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"https://a.l8street.com/$INDEXNOW_KEY.txt\",\"urlList\":$URLS}" \
+            -d "{\"host\":\"www.l8street.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"https://www.l8street.com/$INDEXNOW_KEY.txt\",\"urlList\":$URLS}" \
             https://api.indexnow.org/indexnow)
           echo "IndexNow HTTP $STATUS"
           case "$STATUS" in 200|202) ;; *) echo "::warning::IndexNow nicht angenommen (HTTP $STATUS).";; esac

@@ -35,6 +35,34 @@ jobs:
         # außerhalb des Seiten-Ordners, damit node_modules nicht mitveröffentlicht wird
         run: npm install --prefix "$RUNNER_TEMP/npm" --no-audit --no-fund google-auth-library@9
 
+      - name: Gemerkte neue Fotos zurückholen
+        # Kopien, die noch nicht im Repo liegen, bleiben zwischen den Bauten erhalten (sonst holt jeder Bau dieselben erneut)
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/fotos_gemerkt
+          key: fotos-gemerkt-${{ github.run_id }}
+          restore-keys: fotos-gemerkt-
+
+      - name: Neue Wohnungsfotos als eigene Kopie holen
+        # Inhaber 25.12.: Fotos weg von Wix. Fotos ohne Kopie in fotos/ werden verkleinert geholt; scheitert es, bleibt der Wix-Link.
+        id: fotos
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          FOTOS_HOECHSTENS: '80'
+          FOTOS_ZEIT_S: '150'
+          FOTOS_MERKEN: ${{ runner.temp }}/fotos_gemerkt
+        run: node fotos_kopieren.mjs
+
+      - name: Neue Fotos für den nächsten Bau merken
+        if: steps.fotos.outputs.neu != '' && steps.fotos.outputs.neu != '0'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/fotos_gemerkt
+          key: fotos-gemerkt-${{ github.run_id }}
+
       - name: Generierungs-Skript ausführen
         env:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}

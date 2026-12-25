@@ -16,6 +16,8 @@ const { umzugWege } = require('./umzug_wix');
 const { UMZUG_SEITEN_WIX, umzugFehlerseiteHtml, umzugOhneGoogle } = require('./umzug_seiten');
 const { HAUPTADRESSE, ADRESSE_BESTAETIGUNG_HTML } = require('./adresse');
 const { kartenFaktenHtml } = require('./wohnung_ansicht');
+const { fotosVorhanden, fotoEigen, fotoAbsolut } = require('./fotos_eigen');
+const FOTOS_DA = fotosVorhanden(); // eigene Kopien der Wix-Fotos (Ordner fotos/)
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
 
@@ -85,7 +87,8 @@ function parseImages(rawImages) {
   if (Array.isArray(images)) {
     images = images
       .map(img => (typeof img === 'string' ? img.trim() : ''))
-      .filter(img => img.length > 0 && /^https?:\/\//i.test(img));
+      .filter(img => img.length > 0 && /^https?:\/\//i.test(img))
+      .map(img => fotoEigen(img, FOTOS_DA));
   } else {
     images = [];
   }
@@ -322,7 +325,7 @@ async function buildSite() {
     if (stadt) kiEintraege.push({ titel: title, stadt, stadtKey, pfad: cleanPath, preis: apt.pricePerNight || apt.Preis || '', proPerson, zimmer: apt.bedrooms || apt.Schlafzimmer || '', betten: apt.beds || apt.Betten || '', freiText, zeitraeume, ortKey: stadtSchluessel(stadt), bild: images[0] ? optimizeImageUrl(images[0], 400) : '' }); // ohne Ersatzwerte – nicht raten
 
     const jsonLd = seoWohnungJsonLd({ title, pfad: cleanPath, city,
-      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => optimizeImageUrl(u, 800)), freiText: freiAb });
+      price, beds: apt.beds || apt.Betten, bedrooms, images: images.map(u => fotoAbsolut(optimizeImageUrl(u, 800))), freiText: freiAb });
     wohnungsSeiten.push({ datei: path.join(dir, 'index.html'), html: seoFuegeEin(htmlContent, jsonLd), pfad: cleanPath });
   });
   // Erst jetzt schreiben: „Wunschtermin hier belegt?“ braucht die Verfügbarkeit aller Wohnungen im Ort (wohnung_alternativen.js)

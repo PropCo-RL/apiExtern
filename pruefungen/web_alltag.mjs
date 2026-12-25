@@ -83,6 +83,9 @@ const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..
 const fehler = [];
 
 // Echte Fotos (öffentliche Bild-Links der Website), damit die Screenshots wie live aussehen
+// Echte Wix-Fotos der Website (25.12.2026): vom ersten liegt im Test eine eigene Kopie in fotos/, vom zweiten nicht
+export const FOTOS_WIX = ['https://static.wixstatic.com/media/b4d81a_c2b37726c6684e4291cacd688aad6994~mv2.jpeg',
+  'https://static.wixstatic.com/media/b4d81a_e0d3d99ceba44c659da3f07a65217050~mv2.jpeg'];
 const FOTOS = ["https://lh3.googleusercontent.com/d/13JNAlcBwMUorsIO9-NFWfoxTwkWKGk1r", "https://lh3.googleusercontent.com/d/17gS4bbLq9IM6Z-rgeGyI8NkdsROUC56p", "https://lh3.googleusercontent.com/d/19PJex1JaQbwSnnp3jAPSw5bOlrZJBCSh", "https://lh3.googleusercontent.com/d/19oPkAVErp0jWnb4yvvAvihD0O8r5oBTZ", "https://lh3.googleusercontent.com/d/1CezOr7y_tpOranOs0T-I_IHFXm4WjlBE", "https://lh3.googleusercontent.com/d/1DMafyadXXzNn-wNVm8E5h0cIkfjQfETJ"];
 
 // Testdaten wie im Sheet: 89 € für 8 Betten, gleicher Ort in zwei Schreibweisen, eine Wohnung ohne Bettenzahl
@@ -92,7 +95,7 @@ export const WEB_ALLTAG_WOHNUNGEN = [
   { Apartment: 'a/cs3', title: 'Monteurwohnung Pforzheim', city: 'Pforzheim', regions: '(Pforzheim), Muehlacker, Mühlacker, Niefern',
     internalTitle: 'CS3', displayAddress: 'Calwer Straße 112, 75175 Pforzheim', images: FOTOS.slice(1), pricePerNight: 89, beds: 6, bedrooms: 3 },
   { Apartment: 'a/mu1', title: 'Monteurwohnung Mühlacker', city: 'Mühlacker', regions: '(Muehlacker), Pforzheim, Tübingen',
-    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: FOTOS.slice(2), pricePerNight: 70 },
+    internalTitle: 'MU1', displayAddress: 'Teststraße 1, 75417 Mühlacker', images: [...FOTOS.slice(2), ...FOTOS_WIX], pricePerNight: 70 },
   { Apartment: 'a/st1', title: 'Monteurwohnung Stuttgart', city: 'Stuttgart', regions: '(Stuttgart), Sindelfingen, Böblingen',
     internalTitle: 'ST1', displayAddress: 'Testweg 5, 70173 Stuttgart', images: FOTOS.slice(3), pricePerNight: 99, beds: 6, bedrooms: 3 },
   // Gera: 14 Wohnungen (wie live über 12 je Stadt), eine mit nur einem Bett
@@ -155,6 +158,8 @@ export function web_alltag_baue(ziel) {
   for (const datei of fs.readdirSync(WURZEL)) {
     if (/\.(js|html|png)$/.test(datei) || datei.startsWith('home_s_')) fs.copyFileSync(path.join(WURZEL, datei), path.join(ziel, datei));
   }
+  fs.mkdirSync(path.join(ziel, 'fotos'), { recursive: true });
+  fs.writeFileSync(path.join(ziel, 'fotos', 'b4d81a_c2b37726c6684e4291cacd688aad6994~mv2.jpg'), 'x'); // eigene Kopie nur des ersten Wix-Fotos
   const stub = path.join(ziel, 'fetch_stub.mjs');
   fs.writeFileSync(stub, `globalThis.fetch = async (url) => ({ json: async () => String(url).includes('getAllApartments')
     ? ${JSON.stringify(WEB_ALLTAG_WOHNUNGEN)} : ${JSON.stringify(WEB_ALLTAG_VERFUEGBAR)} });`);
@@ -882,6 +887,32 @@ export function web_alltag_pruefe_bewertung_fest(ziel, liste = fehler) {
   if (/Zurück zur Übersicht|smartBack/.test(wohnung)) liste.push('Wohnungsseite: Knopf „Zurück zur Übersicht“ noch da.');
   web_alltag_pruefe_wohnung_preis(wohnung, liste);
   web_alltag_pruefe_titelfoto(liste);
+  web_alltag_pruefe_fotos(ziel, liste);
+}
+
+// Eigene Fotos (Inhaber 25.12.: Fotos weg von Wix, „Beide ja“): Liegt von einem Wix-Foto eine verkleinerte Kopie in fotos/,
+// zeigt die Seite die eigene Kopie; fehlt sie (neues Foto), bleibt der Wix-Link. Drive-Fotos bleiben, wie sie sind.
+export function web_alltag_pruefe_fotos(ziel, liste = fehler) {
+  const mu1 = fs.readFileSync(path.join(ziel, 'a', 'mu1', 'index.html'), 'utf8');
+  if (!mu1.includes('src="/fotos/b4d81a_c2b37726c6684e4291cacd688aad6994~mv2.jpg"')) liste.push('Fotos MU1: eigene Kopie wird in der Galerie nicht gezeigt.');
+  if (mu1.includes(FOTOS_WIX[0])) liste.push('Fotos MU1: Wix-Link steht noch da, obwohl es eine eigene Kopie gibt.');
+  if (!mu1.includes(FOTOS_WIX[1])) liste.push('Fotos MU1: Foto ohne eigene Kopie muss weiter von Wix kommen (sonst fehlt es).');
+  if (!mu1.includes(FOTOS[2])) liste.push('Fotos MU1: Drive-Foto fehlt oder wurde verändert.');
+  const { fotoDateiname, fotoEigen, fotoQuelle, fotoAbsolut, fotosFehlende, fotoIstJpeg } = createRequire(import.meta.url)(path.join(WURZEL, 'fotos_eigen.js'));
+  const da = new Set(['b4d81a_c2b37726c6684e4291cacd688aad6994~mv2.jpg']);
+  if (fotoDateiname(FOTOS_WIX[0].replace('.jpeg', '.png')) !== 'b4d81a_c2b37726c6684e4291cacd688aad6994~mv2.jpg') liste.push('Fotos: PNG von Wix bekommt keinen .jpg-Namen.');
+  if (fotoDateiname(FOTOS[0]) !== '' || fotoDateiname('https://static.wixstatic.com.example.org/media/a.jpg') !== '') liste.push('Fotos: fremde Adresse gilt als Wix-Foto.');
+  if (fotoDateiname('https://static.wixstatic.com/media/../../x.jpg') !== '') liste.push('Fotos: Adresse mit „..“ ergibt einen Dateinamen.');
+  if (fotoEigen(FOTOS_WIX[1], da) !== FOTOS_WIX[1] || fotoEigen(FOTOS[0], da) !== FOTOS[0]) liste.push('Fotos: ohne Kopie muss die Adresse unverändert bleiben.');
+  if (!/^https:\/\/static\.wixstatic\.com\/media\/b4d81a_c2b3[^/]+~mv2\.jpeg\/v1\/fit\/w_1000,h_1000,q_75\/[^/]+\.jpg$/.test(fotoQuelle(FOTOS_WIX[0]))) liste.push('Fotos: Adresse der verkleinerten Fassung stimmt nicht.');
+  // Kopieren: nur Wix-Fotos ohne Kopie, jedes einmal; gespeichert wird nur ein echtes JPEG (keine Fehlerseite von Wix)
+  const offen = fotosFehlende([{ images: [...FOTOS_WIX, FOTOS[0]] }, { images: JSON.stringify([FOTOS_WIX[1]]) }, { images: '' }], da);
+  if (offen.length !== 1 || offen[0].url !== FOTOS_WIX[1] || offen[0].name !== 'b4d81a_e0d3d99ceba44c659da3f07a65217050~mv2.jpg') liste.push(`Fotos: fehlende Kopien falsch ermittelt: ${JSON.stringify(offen)}`);
+  const ganz = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(3000), Buffer.from([0xff, 0xd9])]);
+  if (!fotoIstJpeg(ganz) || fotoIstJpeg(Buffer.from('<html>Fehler</html>'.repeat(200)))) liste.push('Fotos: JPEG-Prüfung falsch.');
+  if (fotoIstJpeg(ganz.subarray(0, 2500))) liste.push('Fotos: abgeschnittenes Foto (Verbindung abgebrochen, Endmarke fehlt) gilt als fertig.');
+  if (fotoIstJpeg(Buffer.from([0xff, 0xd8, 0xff]))) liste.push('Fotos: winzige Datei gilt als Foto.');
+  if (fotoAbsolut('/fotos/a.jpg') !== 'https://www.l8street.com/fotos/a.jpg' || fotoAbsolut(FOTOS[0]) !== FOTOS[0]) liste.push('Fotos: Adresse für Suchmaschinen nicht vollständig.');
 }
 
 // Titelfoto der Karte (Inhaber 18.12.): für Wohnungen mit unschönem ersten Foto (schwarzer Rand, Grundriss, Außenansicht)

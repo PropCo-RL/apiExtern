@@ -222,16 +222,16 @@ export function web_alltag_pruefe_seo(ziel, liste = fehler) {
   const lies = (d) => (fs.existsSync(path.join(ziel, d)) ? fs.readFileSync(path.join(ziel, d), 'utf8') : '');
   const sitemap = lies('sitemap.xml');
   ['/', '/pforzheim/', '/a/kf6/', '/impressum/'].forEach(u => {
-    if (!sitemap.includes(`<loc>https://a.l8street.com${u}</loc>`)) liste.push(`Sitemap: ${u} fehlt.`);
+    if (!sitemap.includes(`<loc>https://www.l8street.com${u}</loc>`)) liste.push(`Sitemap: ${u} fehlt.`);
   });
   if (sitemap.includes('/mhlacker/')) liste.push('Sitemap enthält eine Weiterleitungs-Adresse (/mhlacker/).');
-  if (!lies('robots.txt').includes('Sitemap: https://a.l8street.com/sitemap.xml')) liste.push('robots.txt ohne Sitemap-Verweis.');
+  if (!lies('robots.txt').includes('Sitemap: https://www.l8street.com/sitemap.xml')) liste.push('robots.txt ohne Sitemap-Verweis.');
   const treffer = lies('a/kf6/index.html').match(/<script type="application\/ld\+json">(.+?)<\/script>/);
   let daten = null;
   try { daten = treffer ? JSON.parse(treffer[1]) : null; } catch (e) { daten = null; }
   if (!daten) return liste.push('Wohnungsseite /a/kf6/: JSON-LD fehlt oder ist kaputt.');
   if (daten.address?.streetAddress || daten.address?.postalCode || daten.address?.addressLocality !== 'Pforzheim') liste.push('JSON-LD KF6: nur Ort erlaubt, keine Straße/PLZ.');
-  if (daten.url !== 'https://a.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
+  if (daten.url !== 'https://www.l8street.com/a/kf6/') liste.push(`JSON-LD KF6: url ${daten.url} passt nicht zur Seite.`);
   if (daten.aggregateRating) liste.push('JSON-LD darf keine Bewertungen enthalten (fremde Quellen).');
 }
 
@@ -495,11 +495,11 @@ export function web_alltag_pruefe_eindeutig(ziel, liste = fehler) {
   const kf6 = lies('a/kf6/index.html'), cs3 = lies('a/cs3/index.html');
   [['kf6', kf6], ['cs3', cs3]].forEach(([code, html]) => {
     const kanonisch = html.match(/<link rel="canonical" href="([^"]*)">/g) || [];
-    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://a.l8street.com/a/${code}/"`)) liste.push(`Wohnungsseite /a/${code}/: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
+    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://www.l8street.com/a/${code}/"`)) liste.push(`Wohnungsseite /a/${code}/: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
   });
   [['', 'index.html'], ['pforzheim/', 'pforzheim/index.html'], ['muehlacker/', 'muehlacker/index.html'], ['impressum/', 'impressum/index.html']].forEach(([pfad, datei]) => {
     const kanonisch = lies(datei).match(/<link rel="canonical" href="([^"]*)">/g) || [];
-    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://a.l8street.com/${pfad}"`)) liste.push(`Seite /${pfad}: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
+    if (kanonisch.length !== 1 || !kanonisch[0].includes(`href="https://www.l8street.com/${pfad}"`)) liste.push(`Seite /${pfad}: genau eine kanonische Adresse auf sich selbst fehlt (${kanonisch.join(' ')}).`);
   });
   if (titel(kf6) === titel(cs3)) liste.push(`KF6 und CS3 (beide „Monteurwohnung Pforzheim“) haben denselben Titel: ${titel(kf6)}`);
   if (titel(kf6) !== 'Monteurwohnung Pforzheim – Bertholdstraße 19 (4 Zimmer, 8 Betten) | L8 Street') liste.push(`Titel KF6 falsch: ${titel(kf6)}`);
@@ -578,7 +578,7 @@ export async function web_alltag_pruefe_formular(stadtseite, startseite, liste =
   if (!aus.weiter.startsWith('https://wa.me/4917684801295?text=') || !decodeURIComponent(aus.weiter).includes('unbefristet') || !decodeURIComponent(aus.weiter).includes('Pforzheim'))
     liste.push(`Formular: Dienst nicht erreichbar -> kein WhatsApp mit Angaben (${aus.weiter}).`);
   // Inhaber 07.12.: AGB-Haken wie bei Wix (a.l8street.com/agb), ohne Haken kein Absenden; Desktop kompakt (4 Felder in einer Zeile)
-  if (!/<input type="checkbox" id="anfrage-agb" required>[^<]*<a href="https:\/\/a\.l8street\.com\/agb"/.test(stadtseite)) liste.push('Formular: AGB-Haken mit Link auf a.l8street.com/agb fehlt.');
+  if (!/<input type="checkbox" id="anfrage-agb" required>[^<]*<a href="https:\/\/www\.l8street\.com\/agb"/.test(stadtseite)) liste.push('Formular: AGB-Haken mit Link auf www.l8street.com/agb fehlt.');
   const ohneAgb = await web_alltag_sende_formular(stadtseite, { agb: false }, 201);
   if (ohneAgb.gesendet.length || !/AGB/.test(ohneAgb.meldung)) liste.push('Formular: ohne AGB-Haken trotzdem gesendet.');
   // Inhaber 07.12. („big picture aus Kundensicht“): Reihenfolge wo – wann – wie viele – Kontakt; „unbefristet“ sitzt in der Bis-Beschriftung
@@ -623,7 +623,7 @@ export function web_alltag_pruefe_ki(ziel, liste = fehler) {
 
   const llms = lies('llms.txt');
   if (!llms) return liste.push('/llms.txt fehlt.');
-  const zeile = (pfad) => llms.split('\n').find(z => z.includes(`https://a.l8street.com/${pfad}/`)) || '';
+  const zeile = (pfad) => llms.split('\n').find(z => z.includes(`https://www.l8street.com/${pfad}/`)) || '';
   const kf6Zeile = zeile('a/kf6');
   ['Pforzheim', 'ab 11 € pro Person/Nacht bei 8 Personen (ganze Wohnung ab 89 € pro Nacht)', '8 Betten', 'Frei: 20.11.2026–01.12.2026, ab 17.12.2026'].forEach(t => {
     if (!kf6Zeile.includes(t)) liste.push(`llms.txt KF6: „${t}“ fehlt (Zeile: ${kf6Zeile || 'keine'}).`);
@@ -631,7 +631,7 @@ export function web_alltag_pruefe_ki(ziel, liste = fehler) {
   if (!zeile('a/cs3').includes('Frei: 30.11.2026–20.12.2026, ab 03.01.2027')) liste.push('llms.txt CS3: freie Zeiten fehlen oder falsch.');
   if (!zeile('a/mu1').includes('Freie Zeiten auf Anfrage')) liste.push('llms.txt MU1 (keine Verfügbarkeit): „Freie Zeiten auf Anfrage“ fehlt – nicht raten.');
   if (/Bertholdstraße|Calwer Straße|75177/.test(llms)) liste.push('llms.txt nennt Straße/PLZ – nur der Ort ist erlaubt.');
-  if (!llms.includes('https://a.l8street.com/pforzheim/#angebot')) liste.push('llms.txt: Anfrage-Link je Stadt (/pforzheim/#angebot) fehlt.');
+  if (!llms.includes('https://www.l8street.com/pforzheim/#angebot')) liste.push('llms.txt: Anfrage-Link je Stadt (/pforzheim/#angebot) fehlt.');
   if (!/keine Buchung/i.test(llms)) liste.push('llms.txt: Hinweis „Anfrage ist keine Buchung“ fehlt.');
 
   const robots = lies('robots.txt');
@@ -653,11 +653,11 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   const json = (d) => { try { return JSON.parse(lies(d)); } catch (e) { return null; } };
   const daten = json('api/wohnungen.json');
   if (!daten) return liste.push('/api/wohnungen.json fehlt oder ist kaputt.');
-  const wohnung = (k) => (daten.wohnungen || []).find(w => w.url === `https://a.l8street.com/a/${k}/`) || {};
+  const wohnung = (k) => (daten.wohnungen || []).find(w => w.url === `https://www.l8street.com/a/${k}/`) || {};
   const kf6 = wohnung('kf6');
   if (kf6.stadt !== 'Pforzheim' || kf6.preis_pro_nacht_eur !== 89 || kf6.betten !== 8 || kf6.status !== 'frei') liste.push(`wohnungen.json KF6: Stadt/Preis/Betten/Status falsch (${JSON.stringify(kf6).slice(0, 200)}).`);
   if (JSON.stringify(kf6.frei) !== JSON.stringify([{ von: '2026-11-20', bis: '2026-12-01' }, { von: '2026-12-17', bis: null }])) liste.push(`wohnungen.json KF6: freie Zeiten falsch (${JSON.stringify(kf6.frei)}).`);
-  if (kf6.anfrage_link !== 'https://a.l8street.com/pforzheim/?von={von}&bis={bis}&personen={personen}#angebot') liste.push(`wohnungen.json KF6: Anfrage-Link falsch (${kf6.anfrage_link}).`);
+  if (kf6.anfrage_link !== 'https://www.l8street.com/pforzheim/?von={von}&bis={bis}&personen={personen}#angebot') liste.push(`wohnungen.json KF6: Anfrage-Link falsch (${kf6.anfrage_link}).`);
   const mu1 = wohnung('mu1');
   if (mu1.status !== 'auf_anfrage' || (mu1.frei || []).length || 'betten' in mu1) liste.push(`wohnungen.json MU1 (keine Verfügbarkeit, keine Betten): geraten statt „auf_anfrage“ (${JSON.stringify(mu1).slice(0, 200)}).`);
   if (/Bertholdstraße|Calwer Straße|75177/.test(lies('api/wohnungen.json'))) liste.push('wohnungen.json nennt Straße/PLZ – nur der Ort ist erlaubt.');
@@ -669,7 +669,7 @@ export async function web_alltag_pruefe_ki_schnittstelle(ziel, liste = fehler) {
   const pflicht = senden?.requestBody?.content?.['application/json']?.schema?.required || [];
   if (['stadt', 'von', 'personen', 'kontakt', 'einverstanden'].some(f => !pflicht.includes(f))) liste.push(`/openapi.json: Pflichtfelder der Anfrage unvollständig (${pflicht.join(', ')}).`);
   const llms = lies('llms.txt');
-  ['https://a.l8street.com/api/wohnungen.json', 'https://a.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
+  ['https://www.l8street.com/api/wohnungen.json', 'https://www.l8street.com/openapi.json', '/ki-anfrage', '?von=2026-12-15&bis=2026-12-20&personen=4#angebot'].forEach(t => {
     if (!llms.includes(t)) liste.push(`llms.txt: „${t}“ fehlt (Schnittstelle für Assistenten).`);
   });
   if (!/ab 11 € pro Person\/Nacht bei 8 Personen/.test(llms)) liste.push('llms.txt KF6: Preis pro Person ohne „bei 8 Personen“ (Kundentest 09.12.: irreführend für 4 Personen).');
@@ -836,7 +836,7 @@ export function web_alltag_pruefe_infoseiten(ziel, start, liste = fehler) {
     const datei = path.join(ziel, o, 'index.html');
     if (!fs.existsSync(datei)) return liste.push(`Infoseite /${o}/ fehlt.`);
     const html = fs.readFileSync(datei, 'utf8');
-    if (!html.includes(`<link rel="canonical" href="https://a.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
+    if (!html.includes(`<link rel="canonical" href="https://www.l8street.com/${o}/">`) || !/<h1>/.test(html)) liste.push(`Infoseite /${o}/: Überschrift oder kanonische Adresse fehlt.`);
     if (!/<footer class="container l8-fuss"/.test(html) || !/wa\.me\/4917684801295/.test((html.match(/<main[\s\S]*?<\/main>/) || [''])[0])) liste.push(`Infoseite /${o}/: Fußzeile oder WhatsApp-Kontakt im Inhalt fehlt.`);
     if (!fuss.includes(`href="/${o}/"`)) liste.push(`Fußzeile: Link auf /${o}/ fehlt.`);
     const held = (html.match(/<section class="l8-info-held"[\s\S]*?<\/section>/) || [''])[0];

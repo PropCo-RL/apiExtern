@@ -259,6 +259,8 @@ export function web_alltag_pruefe_umzug(ziel, liste = fehler) {
   ['Matratzen (mattress): €292,50', 'Einbauküche (kitchen): €4500', 'Haustür €2.900', 'pro Apartment (bed bugs per apartment): €4.500', '75 €/Besuch', 'Nachtrennen Abfall: €24/ Tonne']
     .filter(s => !text.includes(s)).forEach(s => liste.push(`Pauschalen: „${s}“ fehlt (Stand Wix 23.12.).`));
   if (!lies('agb').includes('<a href="/pauschalen/">Pauschalen</a>')) liste.push('AGB: Link auf die Pauschalen fehlt (auf Wix vorhanden).');
+  // Umzug (Inhaber 25.12.): Bestätigung der Inhaberschaft wie im Kopf der Wix-Startseite
+  if (!/name="google-site-verification" content="-nkxwGMD2-gmpB5-7RucdXXnU1YOwa2oINgfa898Kgo"/.test(lies('.')) || !/name="msvalidate.01" content="5E8BCC3B964986D11A0329B07BDABB45"/.test(lies('.'))) liste.push('Startseite: Bestätigung für Google Search Console und Bing (bisher im Kopf der Wix-Startseite) fehlt – ohne sie verliert www.l8street.com beim Umzug die Bestätigung.');
 }
 
 // -----------------------------------------------------------------
@@ -499,6 +501,9 @@ export function web_alltag_pruefe_zaehler(html, liste = fehler) {
   if (echt.gesendet.some(b => /Cj0K|gclid/.test(b.text) || !b.url.startsWith('https://besuch-zaehler-'))) liste.push('Zähler: Klick-ID im Inhalt oder falsche Adresse.');
   if (echt.dataLayer.length) liste.push('Zähler: ohne Zustimmung wurde etwas an GA4 gemeldet.');
   if (web_alltag_zaehle(html, { hostname: 'localhost', pathname: '/', search: '' }).gesendet.length) liste.push('Zähler: zählt auch außerhalb von a.l8street.com.');
+  // Umzug (Inhaber 25.12.): dieselbe Website läuft bald auch unter www.l8street.com – Besuche dort zählen genauso, fremde Kopien weiter nicht
+  if (!web_alltag_zaehle(html, { hostname: 'www.l8street.com', pathname: '/heilbronn/', search: '' }).gesendet.length) liste.push('Zähler: Besuch unter www.l8street.com wird nicht gezählt (Umzug).');
+  if (web_alltag_zaehle(html, { hostname: 'a.l8street.com.example.org', pathname: '/', search: '' }).gesendet.length) liste.push('Zähler: zählt auf fremder Adresse, die nur ähnlich heißt.');
 }
 
 // -----------------------------------------------------------------

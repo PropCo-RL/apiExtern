@@ -13,6 +13,7 @@ const { kiFreieZeitraeume, kiFreiText, kiFreiAbText, kiAnfragePfad, kiSchreibeLl
 const { kiSchreibeWohnungenJson, kiSchreibeOpenApi } = require('./ki_schnittstelle');
 const { portalSeiteHtml } = require('./portal_seite');
 const { umzugWege } = require('./umzug_wix');
+const { HAUPTADRESSE, ADRESSE_BESTAETIGUNG_HTML } = require('./adresse');
 const { kartenFaktenHtml } = require('./wohnung_ansicht');
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec";
@@ -209,7 +210,7 @@ function schreibeWeiterleitung(alt, neu, titel) {
   <script>location.replace('${ziel}' + location.search + location.hash);</script>
   <noscript><meta http-equiv="refresh" content="0; url=${ziel}"></noscript>
   <meta name="robots" content="noindex">
-  <link rel="canonical" href="https://a.l8street.com${ziel}">
+  <link rel="canonical" href="${HAUPTADRESSE}${ziel}">
   <title>${titel} | L8 Street</title>
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
@@ -392,7 +393,7 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monteurwohnungen in ${regionData.name} | L8 Street</title>
-  <link rel="canonical" href="https://a.l8street.com/${regionKey}/">
+  <link rel="canonical" href="${HAUPTADRESSE}/${regionKey}/">
   ${FAVICON_HTML}
   <meta name="description" content="Monteurunterkünfte & Monteurwohnungen in ${regionData.name} mieten. Eigene Küche, Bad, WLAN & Waschmaschine inklusive. Jetzt Verfügbarkeit prüfen & buchen.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
@@ -442,7 +443,8 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Monteurwohnungen L8 Street</title>
-  <link rel="canonical" href="https://a.l8street.com/">
+  <link rel="canonical" href="${HAUPTADRESSE}/">
+  ${ADRESSE_BESTAETIGUNG_HTML}
   ${FAVICON_HTML}
   <meta name="description" content="Mieten Sie voll ausgestattete Monteurwohnungen & Monteurunterkünfte in über 20 Städten. Inklusive Küche, Bad, WLAN & Parkmöglichkeiten.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
@@ -489,7 +491,7 @@ async function buildSite() {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${titleStr} | L8 Street</title>
-  <link rel="canonical" href="https://a.l8street.com/${folderName}/">
+  <link rel="canonical" href="${HAUPTADRESSE}/${folderName}/">
   ${FAVICON_HTML}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.slate.min.css">
   <style>

@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const KI_BASIS = 'https://a.l8street.com';
+const KI_BASIS = require('./adresse').HAUPTADRESSE;
 const KI_DIENST = require('./anfrage_formular').ANFRAGE_URL.replace(/\/anfrage$/, ''); // gleicher Dienst wie das Formular
 const KI_TAGE_VORAUS = 180; // freie Zeiten nur für das nächste halbe Jahr nennen
 const KI_HOECHSTENS = 3;    // höchstens 3 freie Zeiträume je Wohnung

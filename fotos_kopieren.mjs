@@ -2,7 +2,8 @@
 // FOTOS KOPIEREN (Inhaber 25.12.2026: Fotos weg von Wix)
 // Holt von jedem Wix-Foto der Wohnungen, das noch keine Kopie in fotos/ hat, die verkleinerte Fassung (1000 px, JPEG).
 // Aufruf: node fotos_kopieren.mjs [datei-mit-adressen.txt]  – ohne Datei: Fotoliste aus dem Inventar (getAllApartments).
-// Läuft vor jedem Bau (build-pages.yml, höchstens 80 Fotos × 20 s in 8er-Blöcken = unter 4 Min.): neue Fotos sind beim nächsten Bau dabei.
+// Läuft vor jedem Bau (build-pages.yml: höchstens 80 Fotos und 150 s, Inventar 30 s – bleibt unter den 4 Min. des Schritts):
+// neue Fotos sind beim nächsten Bau als eigene Kopie dabei.
 // Scheitert ein Foto, bleibt auf der Seite der Wix-Link (fotos_eigen.js) – der Bau läuft weiter.
 // Merk-Ordner (FOTOS_MERKEN, im Bau per Cache aufgehoben): Kopien, die noch nicht im Repo liegen, bleiben so zwischen den
 // Bauten erhalten und werden nicht bei jedem Bau neu geholt.
@@ -14,16 +15,19 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { FOTOS_ORDNER, fotosVorhanden, fotoQuelle, fotosFehlende, fotoIstJpeg } = require('./fotos_eigen.js');
 const KONFIG = { API_URL: 'https://script.google.com/macros/s/AKfycbyMD7mGXRmW9IQFIK9gRLUBRWwprCudXEhfWEDDGk9iyvNe0yyK6w5gIuhLXZOFue8Z3w/exec',
-  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 20000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000), MERKEN: process.env.FOTOS_MERKEN || '' };
+  GLEICHZEITIG: 8, ZEIT_JE_FOTO_MS: 20000, HOECHSTENS: Number(process.env.FOTOS_HOECHSTENS || 2000), MERKEN: process.env.FOTOS_MERKEN || '',
+  ZEIT_INVENTAR_MS: 30000, ZEIT_GESAMT_MS: Number(process.env.FOTOS_ZEIT_S || 3600) * 1000 };
 
 // 1. Orchestrator
 async function fotos_kopieren_starte() {
   const ordner = path.join(path.dirname(new URL(import.meta.url).pathname), FOTOS_ORDNER);
   fs.mkdirSync(ordner, { recursive: true });
   fotos_kopieren_merk_ordner(KONFIG.MERKEN, ordner);
-  const offen = fotosFehlende(await fotos_kopieren_lies_wohnungen(process.argv[2]), fotosVorhanden(ordner)).slice(0, KONFIG.HOECHSTENS);
+  const ende = Date.now() + KONFIG.ZEIT_GESAMT_MS;
+  const offen = fotosFehlende(await fotos_kopieren_lies_wohnungen(process.argv[2]), fotosVorhanden(ordner));
   const zahl = { OK: 0, FEHLER: 0 };
-  for (let i = 0; i < offen.length; i += KONFIG.GLEICHZEITIG) {
+  // Grenze zählt geholte Fotos, nicht Versuche: dauerhaft kaputte Links (gelöschtes Bild) versperren neuen Fotos nicht den Platz
+  for (let i = 0; i < offen.length && zahl.OK < KONFIG.HOECHSTENS && Date.now() < ende; i += KONFIG.GLEICHZEITIG) {
     const block = await Promise.all(offen.slice(i, i + KONFIG.GLEICHZEITIG).map(foto => fotos_kopieren_hole(foto, ordner)));
     block.forEach(status => { zahl[status]++; });
   }
@@ -36,7 +40,7 @@ async function fotos_kopieren_starte() {
 async function fotos_kopieren_lies_wohnungen(datei) {
   if (datei) return [{ images: fs.readFileSync(datei, 'utf8').split('\n') }];
   try {
-    const antwort = await fetch(`${KONFIG.API_URL}?action=getAllApartments`);
+    const antwort = await fetch(`${KONFIG.API_URL}?action=getAllApartments`, { signal: AbortSignal.timeout(KONFIG.ZEIT_INVENTAR_MS) });
     const wohnungen = await antwort.json();
     return Array.isArray(wohnungen) ? wohnungen : [];
   } catch (fehler) {

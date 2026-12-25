@@ -51,6 +51,7 @@ jobs:
         timeout-minutes: 4
         env:
           FOTOS_HOECHSTENS: '80'
+          FOTOS_ZEIT_S: '150'
           FOTOS_MERKEN: ${{ runner.temp }}/fotos_gemerkt
         run: node fotos_kopieren.mjs
 

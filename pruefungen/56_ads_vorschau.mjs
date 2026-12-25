@@ -29,8 +29,9 @@ URTEIL: OK         (sonst, auch bei kleinen Schönheitsfehlern)`;
 async function ads_vorschau_starte() {
   let karten, richtlinien;
   try {
-    karten = await vorschau_lies_karten();
-    richtlinien = await richtlinien_lies_befund((process.env.GEAENDERTE_DATEIEN || '').split('\n').map(d => d.trim()).filter(Boolean));
+    const dateien = (process.env.GEAENDERTE_DATEIEN || '').split('\n').map(d => d.trim()).filter(Boolean);
+    karten = await vorschau_lies_karten(dateien);
+    richtlinien = await richtlinien_lies_befund(dateien);
   } catch (f) {
     return ads_vorschau_ende(`::error::Google Ads nicht lesbar: ${f.message}`, 2);
   }

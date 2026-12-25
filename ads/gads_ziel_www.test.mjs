@@ -65,7 +65,7 @@ test('Preise Gruppe Pforzheim: neues Preis-Asset mit www je Wohnung, Preise und 
 
 test('Konto-Ebene und Fremdes: Konto-Link wird am Konto ersetzt; WhatsApp-Link und Zeile ohne Verknüpfung bleiben unberührt', () => {
   const konto = link(KONTO, null, `${K}/customerAssets/446700000009~SITELINK`, 'Alle Standorte', 'https://a.l8street.com/');
-  const ops = ziel_baue_asset_operationen([konto, link(GRUPPE, G_PF, `${K}/adGroupAssets/1~2~SITELINK`, 'WhatsApp', 'https://wa.me/4915100000000'),
+  const ops = ziel_baue_asset_operationen([konto, link(GRUPPE, G_PF, `${K}/adGroupAssets/192140250216~446756163553~SITELINK`, 'Anfrage per WhatsApp', 'https://wa.me/4917684801295'),
     { ...LINKS_25_12[1], link: undefined }]);
   assert.equal(ops.length, 3);
   assert.deepEqual(ops[1], { customerAssetOperation: { create: { asset: ops[0].assetOperation.create.resourceName, fieldType: 'SITELINK' } } });
@@ -85,10 +85,10 @@ test('Antwort von Google lesen: Kampagnen-, Gruppen- und Konto-Zeile ergeben Ebe
   assert.equal(ziel_lies_zeile(KONTO, { customerAsset: { resourceName: 'x', fieldType: 'PRICE' }, asset: { priceAsset: PREIS_PF.priceAsset } }).eltern, null);
 });
 
-// gads_standorte.mjs hängt die Zusatzlinks der Kampagne „Search“ als DASSELBE Asset auch an „Search Heilbronn“ (26129284641 = Beispiel-Kennung)
+// gads_standorte.mjs hängt die Zusatzlinks der Kampagne „Search“ als DASSELBE Asset auch an „Search Heilbronn“ (24626757041 = „Search Heilbronn“, Stand 13.12.)
 test('Dasselbe Asset an zwei Kampagnen: ein neues Asset, an beide gehängt, beide alten Verknüpfungen gelöst', () => {
-  const HN = `${K}/campaigns/26129284641`, altesAsset = `${K}/assets/446731478296`;
-  const zeilen = [{ ...LINKS_25_12[0], asset: altesAsset }, { ...LINKS_25_12[0], asset: altesAsset, eltern: HN, link: `${K}/campaignAssets/26129284641~446731478296~SITELINK` },
+  const HN = `${K}/campaigns/24626757041`, altesAsset = `${K}/assets/446731478296`;
+  const zeilen = [{ ...LINKS_25_12[0], asset: altesAsset }, { ...LINKS_25_12[0], asset: altesAsset, eltern: HN, link: `${K}/campaignAssets/24626757041~446731478296~SITELINK` },
     { ...LINKS_25_12[2], asset: `${K}/assets/446756163551` }];
   const ops = ziel_baue_asset_operationen(zeilen);
   const neu = ops.filter(o => o.assetOperation).map(o => o.assetOperation.create.resourceName);

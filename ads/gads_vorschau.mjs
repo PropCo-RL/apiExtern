@@ -11,18 +11,21 @@
 import { gads_hole_token, gads_frage_ab } from './gads_api.mjs';
 import { stadt_lies_stand, stadt_baue_plan } from './gads_stadt_anzeige.mjs';
 import { ziel_wandle_url } from './gads_ziel_www.mjs';
+import { richtlinien_plan_laeuft } from './gads_richtlinien.mjs';
 
 // Orte, die in Zusatzlinks/Zielen einer anderen Stadt nichts zu suchen haben (eigene Städte + alte Wix-Orte)
 export const ORTE = ['Pforzheim', 'Karlsruhe', 'Heidelberg', 'Heilbronn', 'Gera', 'Mannheim', 'Kaiserslautern', 'Göppingen', 'Stuttgart', 'Sindelfingen', 'Ludwigsburg'];
 const GRENZEN = { titel: 30, text: 90, link: 25 };
 
 // ---------- Orchestrator ----------
-export async function vorschau_lies_karten() {
+// dateien = geänderte Dateien des PRs: die Umrechnung auf www zählt nur, wenn der Merge den schreibenden Lauf (gads.yml) auslöst
+export async function vorschau_lies_karten(dateien) {
   if (!process.env.G_ADS_KEY || !process.env.GCP_SA_KEY) throw new Error('Secrets G_ADS_KEY und/oder Dienstkonto-Schlüssel fehlen.');
   const token = await gads_hole_token();
   const stand = await vorschau_lies_stand(token);
   const plan = stadt_baue_plan(await stadt_lies_stand(token));
-  return vorschau_baue_karten(vorschau_wende_umzug_an(vorschau_wende_plan_an(stand, plan)));
+  const nachPlan = vorschau_wende_plan_an(stand, plan);
+  return vorschau_baue_karten(richtlinien_plan_laeuft(dateien) ? vorschau_wende_umzug_an(nachPlan) : nachPlan);
 }
 
 async function vorschau_lies_stand(token) {

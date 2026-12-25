@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { RE, D, OUTPUT } from './Portal_Testdaten.mjs';
-import { dienst_bearbeite } from './Portal_Dienst_Starten.mjs';
+import { dienst_bearbeite, dienst_erlaubte_herkunft } from './Portal_Dienst_Starten.mjs';
 import { anmeldung_leite_schluessel_ab } from './Portal_Anmeldung_Pruefen.mjs';
 
 const HERKUNFT = { origin: 'https://a.l8street.com' };
@@ -49,6 +49,19 @@ test('Höchstens 3 Mails je Adresse in 15 Minuten', async () => {
   const u = umgebung();
   for (let i = 0; i < 5; i++) await post(u, '/anmelden', { email: 'kunde3@beispiel.de' });
   assert.strictEqual(u.mails.length, 3);
+});
+
+// Umzug a.l8street.com -> www.l8street.com (Inhaber 23.12.): Portal läuft in der Übergangszeit unter beiden Adressen
+test('Umzug: Anmeldung von a. und www. möglich, fremde Adressen nicht', async () => {
+  for (const adresse of ['https://a.l8street.com', 'https://www.l8street.com']) {
+    const anfrage = { methode: 'POST', pfad: '/anmelden', kopf: { origin: adresse }, text: JSON.stringify({ email: 'fremd@beispiel.de' }) };
+    assert.strictEqual((await dienst_bearbeite(anfrage, umgebung())).status, 202);
+    assert.strictEqual(dienst_erlaubte_herkunft(adresse), adresse);
+  }
+  for (const fremd of ['http://www.l8street.com', 'https://www.l8street.com.boese.de', undefined]) {
+    assert.strictEqual((await dienst_bearbeite({ methode: 'GET', pfad: '/stand', kopf: { origin: fremd } }, umgebung())).status, 403);
+    assert.strictEqual(dienst_erlaubte_herkunft(fremd), 'https://a.l8street.com');
+  }
 });
 
 test('Fremde Herkunft, ohne Sitzung, falsche Eingabe', async () => {

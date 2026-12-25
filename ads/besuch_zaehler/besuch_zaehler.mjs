@@ -17,7 +17,7 @@ const MAIL_ZEITEN = []; // Versand-Zeitpunkte der Benachrichtigungen (Formular +
 
 export const KONFIG = {
   projekt: 'l8-datenspeicherung-langzeit', datensatz: 'google_ads', tabelle: 'website_besuche',
-  herkunftErlaubt: 'https://a.l8street.com', maxBytes: 1024, maxSeite: 200, mailWarteMs: 8000
+  herkunftErlaubt: ['https://a.l8street.com', 'https://www.l8street.com'], maxBytes: 1024, maxSeite: 200, mailWarteMs: 8000
 };
 
 // ---------- Orchestrator ----------
@@ -27,7 +27,7 @@ export async function besuch_bearbeite_anfrage(methode, kopf, text, jetzt, schre
   if (methode === 'OPTIONS') return 204;
   const route = String(pfad).split('?')[0];
   const istKi = route === '/ki-anfrage', istFormular = route === '/anfrage';
-  if (methode !== 'POST' || (!istKi && kopf.origin !== KONFIG.herkunftErlaubt)) return 403;
+  if (methode !== 'POST' || (!istKi && !KONFIG.herkunftErlaubt.includes(kopf.origin))) return 403;
   if (istKi && ki_grenze_erreicht(kiZeiten, jetzt)) return 429;
   const daten = besuch_lies_json(text);
   const zeile = istKi ? ki_anfrage_baue_zeile(daten, jetzt) : istFormular ? anfrage_baue_zeile(daten, jetzt) : besuch_baue_zeile(daten, kopf['user-agent'], jetzt);
@@ -69,6 +69,11 @@ export function besuch_ki_antwort(status) {
 }
 
 // ---------- reine Logik (getestet) ----------
+// Browser verlangen in der Antwort genau eine Adresse (Umzug auf www.l8street.com, Inhaber 23.12.): immer der eigene Eintrag aus KONFIG, nie der Wert des Besuchers
+export function besuch_erlaubte_herkunft(origin) {
+  return KONFIG.herkunftErlaubt.find(adresse => adresse === origin) || KONFIG.herkunftErlaubt[0];
+}
+
 export function besuch_lies_json(text) {
   if (!text || text.length > KONFIG.maxBytes) return null;
   try {
@@ -146,6 +151,11 @@ async function besuch_schreibe_bigquery(zeile, ziel) {
 }
 
 // ---------- HTTP ----------
+export function besuch_baue_kopf(origin) {
+  return { 'Access-Control-Allow-Origin': besuch_erlaubte_herkunft(origin), Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST',
+    'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' };
+}
+
 function besuch_starte_dienst() {
   http.createServer((anfrage, antwort) => {
     let text = '';
@@ -157,8 +167,7 @@ function besuch_starte_dienst() {
       } catch (fehler) {
         console.error(String(fehler.message || fehler).slice(0, 400));
       }
-      antwort.writeHead(status, { 'Access-Control-Allow-Origin': KONFIG.herkunftErlaubt, 'Access-Control-Allow-Methods': 'POST',
-        'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json; charset=utf-8' });
+      antwort.writeHead(status, besuch_baue_kopf(anfrage.headers.origin));
       antwort.end(String(anfrage.url).split('?')[0] === '/ki-anfrage' ? besuch_ki_antwort(status) : '');
     });
   }).listen(Number(process.env.PORT) || 8080);

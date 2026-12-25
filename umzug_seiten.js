@@ -5,6 +5,8 @@
 // Links mit Großbuchstaben (L8Street.com/a/BEL1 aus Angebotstexten) gehen auf die klein geschriebene Adresse.
 // Aufruf aus generate.js: UMZUG_SEITEN_WIX -> generateLegalPage, umzugFehlerseiteHtml -> /404.html.
 // =================================================================
+const fs = require('fs');
+
 const UMZUG_SEITEN_WIX = [
   { ordner: 'faq', titel: 'Häufige Fragen', html: `
       <h1>FAQ</h1>
@@ -104,4 +106,10 @@ function umzugFehlerseiteHtml(teile) {
 </html>`;
 }
 
-module.exports = { UMZUG_SEITEN_WIX, umzugFehlerseiteHtml };
+// Fertige Seite wie auf Wix von Google ausnehmen (noindex) – steht dann auch nicht in der Sitemap
+function umzugOhneGoogle(datei) {
+  const html = fs.readFileSync(datei, 'utf8');
+  fs.writeFileSync(datei, html.replace('</title>', '</title>\n  <meta name="robots" content="noindex">'));
+}
+
+module.exports = { UMZUG_SEITEN_WIX, umzugFehlerseiteHtml, umzugOhneGoogle };
